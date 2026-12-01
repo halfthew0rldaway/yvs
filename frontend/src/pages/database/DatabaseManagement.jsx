@@ -50,7 +50,8 @@ export default function DatabaseManagement() {
         "activityLogs",
         "loaner",
         "rma",
-        "wikis"
+        "wikis",
+        "sops"
     ]);
 
     const [isExporting, setIsExporting] = useState(false);
@@ -122,10 +123,18 @@ export default function DatabaseManagement() {
         {
             id: "wikis",
             name: "Basis Pengetahuan (Repair Wiki)",
-            desc: "SOP langkah perbaikan hardware motherboard, layar, dan thermal",
+            desc: "SOP langkah perbaikan hardware, printer, & artikel edukasi publik",
             icon: BookOpen,
             countKey: "wiki",
             color: "text-teal-600 bg-teal-50 border-teal-100"
+        },
+        {
+            id: "sops",
+            name: "Dokumen SOP Operasional",
+            desc: "Standar operasional baku bengkel, frontliner, teknisi, & K3",
+            icon: FileText,
+            countKey: "sop",
+            color: "text-sky-600 bg-sky-50 border-sky-100"
         }
     ];
 

@@ -152,6 +152,17 @@ export default function RepairWikiList() {
         fetchWikis();
     }
 
+    async function handleDeleteSop(id) {
+        try {
+            await api.delete(`/sop/${id}`);
+            toast.success("Dokumen SOP berhasil dihapus");
+            setActiveSopDetail(null);
+            fetchSops();
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Gagal menghapus dokumen SOP");
+        }
+    }
+
     async function handleDeleteWiki(id) {
         try {
             await api.delete(`/repair-wiki/${id}`);
@@ -563,6 +574,7 @@ export default function RepairWikiList() {
                     setSopToEdit(sop);
                     setIsSopFormOpen(true);
                 }}
+                onDelete={(id) => handleDeleteSop(id)}
             />
 
             <SopFormModal

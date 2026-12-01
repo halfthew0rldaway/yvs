@@ -372,8 +372,25 @@ async function update(req, res) {
 // REMOVE SOP
 async function remove(req, res) {
     try {
-        const id = parseInt(req.params.id);
+        const id = parseInt(req.params.id, 10);
+        if (!Number.isInteger(id)) {
+            return res.status(400).json({ success: false, message: "ID dokumen SOP tidak valid" });
+        }
+        const existing = await prisma.sopDocument.findUnique({ where: { id } });
+        if (!existing) {
+            return res.status(404).json({ success: false, message: "Dokumen SOP tidak ditemukan" });
+        }
         await prisma.sopDocument.delete({ where: { id } });
+        if (prisma.activityLog?.create) {
+            await prisma.activityLog.create({
+                data: {
+                    user_id: req.user?.id || null,
+                    user_nama: req.user?.nama || req.user?.username || "Staff",
+                    action: `Menghapus dokumen SOP [${existing.kode}]: "${existing.judul}"`,
+                    entity: `SOP #${id}`,
+                },
+            }).catch(() => {});
+        }
         res.json({ success: true, message: "Dokumen SOP berhasil dihapus" });
     } catch (error) {
         res.status(500).json({ success: false, message: "Gagal menghapus SOP" });

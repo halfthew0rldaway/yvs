@@ -8,14 +8,17 @@ import {
     Printer, 
     Calendar, 
     Edit3, 
+    Trash2,
     Tag, 
     Layers, 
     Sparkles, 
     AlertCircle 
 } from "lucide-react";
+import ConfirmModal from "../../components/ConfirmModal";
 
-export default function SopDetailModal({ isOpen, onClose, sop, onEdit, canModify = false }) {
+export default function SopDetailModal({ isOpen, onClose, sop, onEdit, onDelete, canModify = false }) {
     const [activeTab, setActiveTab] = useState("ringkas"); // "ringkas" | "lengkap"
+    const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
     if (!isOpen || !sop) return null;
 
@@ -174,6 +177,16 @@ export default function SopDetailModal({ isOpen, onClose, sop, onEdit, canModify
                                 <span>Edit SOP</span>
                             </button>
                         )}
+                        {canModify && onDelete && (
+                            <button
+                                type="button"
+                                onClick={() => setShowDeleteConfirm(true)}
+                                className="px-3.5 py-2 bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+                            >
+                                <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+                                <span>Hapus</span>
+                            </button>
+                        )}
                         <button
                             type="button"
                             onClick={onClose}
@@ -185,6 +198,20 @@ export default function SopDetailModal({ isOpen, onClose, sop, onEdit, canModify
                 </div>
 
             </div>
+
+            <ConfirmModal
+                isOpen={showDeleteConfirm}
+                title="Hapus Dokumen SOP"
+                message={`Apakah Anda yakin ingin menghapus dokumen SOP [${sop.kode}] "${sop.judul}"? Tindakan ini tercatat di Audit Log dan tidak dapat dibatalkan.`}
+                confirmText="Hapus SOP"
+                cancelText="Batal"
+                isDanger={true}
+                onConfirm={() => {
+                    setShowDeleteConfirm(false);
+                    onDelete(sop.id);
+                }}
+                onCancel={() => setShowDeleteConfirm(false)}
+            />
         </div>
     );
 }

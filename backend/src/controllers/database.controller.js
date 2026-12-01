@@ -86,7 +86,8 @@ async function getStats(req, res) {
             activityLogCount,
             loanerCount,
             rmaCount,
-            wikiCount
+            wikiCount,
+            sopCount
         ] = await Promise.all([
             prisma.customer.count().catch(() => 0),
             prisma.perangkat.count().catch(() => 0),
@@ -97,11 +98,12 @@ async function getStats(req, res) {
             prisma.activityLog.count().catch(() => 0),
             prisma.loanerDevice.count().catch(() => 0),
             prisma.supplierRma.count().catch(() => 0),
-            prisma.repairWiki.count().catch(() => 0)
+            prisma.repairWiki.count().catch(() => 0),
+            prisma.sopDocument.count().catch(() => 0)
         ]);
 
         const totalRecords = customerCount + perangkatCount + tiketCount + invoiceCount + 
-            sparepartCount + restockCount + activityLogCount + loanerCount + rmaCount + wikiCount;
+            sparepartCount + restockCount + activityLogCount + loanerCount + rmaCount + wikiCount + sopCount;
 
         // 4. Last backup activity
         let lastBackup = null;
@@ -131,7 +133,8 @@ async function getStats(req, res) {
                 activityLog: activityLogCount,
                 loaner: loanerCount,
                 rma: rmaCount,
-                wiki: wikiCount
+                wiki: wikiCount,
+                sop: sopCount
             },
             tablesBreakdown,
             lastBackup: lastBackup ? {
@@ -385,6 +388,12 @@ async function exportData(req, res) {
         if (modules.includes("wikis")) {
             const wikis = await prisma.repairWiki.findMany({ orderBy: { id: "asc" } });
             dataMap["Pustaka_Wiki"] = wikis;
+        }
+
+        // 9. Dokumen SOP Operasional
+        if (modules.includes("sops")) {
+            const sops = await prisma.sopDocument.findMany({ orderBy: { id: "asc" } });
+            dataMap["Dokumen_SOP"] = sops;
         }
 
         // Record backup in Activity Log
