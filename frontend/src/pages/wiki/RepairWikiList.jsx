@@ -174,6 +174,34 @@ export default function RepairWikiList() {
         }
     }
 
+    if (isSopFormOpen) {
+        return (
+            <SopFormModal
+                isOpen={isSopFormOpen}
+                onClose={() => {
+                    setIsSopFormOpen(false);
+                    setSopToEdit(null);
+                }}
+                sopToEdit={sopToEdit}
+                onSuccess={() => fetchSops()}
+            />
+        );
+    }
+
+    if (isCreateWikiOpen) {
+        return (
+            <RepairWikiModal
+                isOpen={isCreateWikiOpen}
+                onClose={() => {
+                    setIsCreateWikiOpen(false);
+                    setWikiToEdit(null);
+                }}
+                wikiToEdit={wikiToEdit}
+                onSuccess={() => fetchWikis()}
+            />
+        );
+    }
+
     return (
         <div className="space-y-6">
             
@@ -214,17 +242,19 @@ export default function RepairWikiList() {
                             </button>
                         )
                     ) : (
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setWikiToEdit(null);
-                                setIsCreateWikiOpen(true);
-                            }}
-                            className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-xs flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 w-fit max-w-max"
-                        >
-                            <Plus className="w-4 h-4 shrink-0" />
-                            <span className="whitespace-nowrap">Tulis Kasus Hardware</span>
-                        </button>
+                        isAdmin && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setWikiToEdit(null);
+                                    setIsCreateWikiOpen(true);
+                                }}
+                                className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-xs flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 w-fit max-w-max"
+                            >
+                                <Plus className="w-4 h-4 shrink-0" />
+                                <span className="whitespace-nowrap">Tulis Kasus Hardware</span>
+                            </button>
+                        )
                     )}
                 </div>
             </div>
@@ -563,7 +593,7 @@ export default function RepairWikiList() {
                 </div>
             )}
 
-            {/* Modals for SOP */}
+            {/* Detail Modals for SOP & Hardware Wiki */}
             <SopDetailModal
                 isOpen={Boolean(activeSopDetail)}
                 onClose={() => setActiveSopDetail(null)}
@@ -577,17 +607,6 @@ export default function RepairWikiList() {
                 onDelete={(id) => handleDeleteSop(id)}
             />
 
-            <SopFormModal
-                isOpen={isSopFormOpen}
-                onClose={() => {
-                    setIsSopFormOpen(false);
-                    setSopToEdit(null);
-                }}
-                sopToEdit={sopToEdit}
-                onSuccess={() => fetchSops()}
-            />
-
-            {/* Modals for Hardware Wiki */}
             <RepairWikiDetailModal
                 isOpen={Boolean(activeWikiDetail)}
                 onClose={() => setActiveWikiDetail(null)}
@@ -599,16 +618,6 @@ export default function RepairWikiList() {
                     setIsCreateWikiOpen(true);
                 }}
                 onDelete={(id) => handleDeleteWiki(id)}
-            />
-
-            <RepairWikiModal
-                isOpen={isCreateWikiOpen}
-                onClose={() => {
-                    setIsCreateWikiOpen(false);
-                    setWikiToEdit(null);
-                }}
-                wikiToEdit={wikiToEdit}
-                onSuccess={() => fetchWikis()}
             />
 
         </div>
