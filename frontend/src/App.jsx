@@ -33,6 +33,7 @@ const InvoiceForm = lazyWithRetry(() => import("./pages/invoice/InvoiceForm"));
 const InvoiceDetail = lazyWithRetry(() => import("./pages/invoice/InvoiceDetail"));
 const Tracking = lazyWithRetry(() => import("./pages/tracking/Tracking"));
 const CustomerRegistration = lazyWithRetry(() => import("./pages/tracking/CustomerRegistration"));
+const PublicGuides = lazyWithRetry(() => import("./pages/tracking/PublicGuides"));
 const UserList = lazyWithRetry(() => import("./pages/user/UserList"));
 const RoleManagement = lazyWithRetry(() => import("./pages/user/RoleManagement"));
 const RepairWikiList = lazyWithRetry(() => import("./pages/wiki/RepairWikiList"));
@@ -164,6 +165,8 @@ export default function App() {
                     <Route path="/download" element={<DownloadApp />} />
                     <Route path="/tracking" element={<Tracking />} />
                     <Route path="/tracking/register" element={<CustomerRegistration />} />
+                    <Route path="/tracking/panduan" element={<PublicGuides />} />
+                    <Route path="/tracking/panduan/:slug" element={<PublicGuides />} />
 
                     {/* Protected routes */}
                     <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />

@@ -82,7 +82,8 @@ function requireTicketMutation(req, res, next) {
     };
     const required = [];
     const fieldPermissions = {
-        keluhan: ["tickets.intake"], checklist_intake: ["tickets.intake"],
+        keluhan: ["tickets.intake"], kelengkapan: ["tickets.intake"],
+        harapan_pelanggan: ["tickets.intake"], checklist_intake: ["tickets.intake"],
         kelengkapan_detail: ["tickets.intake"], tipe_kunci: ["tickets.intake"],
         password_perangkat: ["tickets.intake"], izin_bongkar: ["tickets.intake"],
         izin_akses_os: ["tickets.intake"], izin_backup_mandiri: ["tickets.intake"],

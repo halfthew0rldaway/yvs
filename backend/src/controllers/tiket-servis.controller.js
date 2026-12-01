@@ -586,6 +586,8 @@ async function update(req, res) {
             status, 
             teknisi_id, 
             keluhan, 
+            kelengkapan,
+            harapan_pelanggan,
             catatan_admin, 
             kategori_perbaikan, 
             durasi_garansi, 
@@ -685,6 +687,8 @@ async function update(req, res) {
                 password_perangkat !== undefined ||
                 defect_map !== undefined ||
                 keluhan !== undefined ||
+                kelengkapan !== undefined ||
+                harapan_pelanggan !== undefined ||
                 kelengkapan_detail !== undefined;
 
             const isTransitioningToDiambil = tiket.status === "selesai" && status === "diambil";
@@ -702,10 +706,46 @@ async function update(req, res) {
             }
         }
 
+        // Validasi perubahan data intake (keluhan, kelengkapan, harapan pelanggan)
+        let nextKeluhan;
+        if (keluhan !== undefined) {
+            const trimmedKeluhan = String(keluhan ?? "").trim();
+            if (trimmedKeluhan.length < 10 || trimmedKeluhan.length > 1000) {
+                return res.status(400).json({
+                    message: "Keluhan pelanggan harus antara 10 hingga 1000 karakter.",
+                });
+            }
+            nextKeluhan = trimmedKeluhan;
+        }
+
+        let nextKelengkapan;
+        if (kelengkapan !== undefined) {
+            const trimmedKelengkapan = String(kelengkapan ?? "").trim();
+            if (trimmedKelengkapan.length > 500) {
+                return res.status(400).json({
+                    message: "Kelengkapan perangkat maksimal 500 karakter.",
+                });
+            }
+            nextKelengkapan = trimmedKelengkapan || null;
+        }
+
+        let nextHarapan;
+        if (harapan_pelanggan !== undefined) {
+            const trimmedHarapan = String(harapan_pelanggan ?? "").trim();
+            if (trimmedHarapan.length > 500) {
+                return res.status(400).json({
+                    message: "Harapan pelanggan maksimal 500 karakter.",
+                });
+            }
+            nextHarapan = trimmedHarapan || null;
+        }
+
         const updateData = {
             status: status || undefined,
             teknisi_id: teknisi_id !== undefined ? (teknisi_id ? Number(teknisi_id) : null) : undefined,
-            keluhan: keluhan || undefined,
+            keluhan: nextKeluhan !== undefined ? nextKeluhan : undefined,
+            kelengkapan: nextKelengkapan !== undefined ? nextKelengkapan : undefined,
+            harapan_pelanggan: nextHarapan !== undefined ? nextHarapan : undefined,
             kategori_perbaikan: kategori_perbaikan !== undefined ? kategori_perbaikan : undefined,
             durasi_garansi: durasi_garansi !== undefined ? durasi_garansi : undefined,
             checklist_intake: checklist_intake !== undefined ? (typeof checklist_intake === 'string' ? JSON.parse(checklist_intake) : checklist_intake) : undefined,
@@ -943,6 +983,33 @@ async function update(req, res) {
                 teknisi: { select: { id: true, nama: true, foto_profile: true } },
             },
         });
+
+        // Catat jejak audit bila data intake (keluhan / kelengkapan / harapan) diubah
+        const intakeChanges = [];
+        const truncateSnippet = (val, max = 90) => {
+            const s = String(val || "").replace(/\s+/g, " ").trim();
+            if (!s) return "(kosong)";
+            return s.length > max ? `${s.slice(0, max - 1)}…` : s;
+        };
+        if (nextKeluhan !== undefined && nextKeluhan !== (tiket.keluhan || "")) {
+            intakeChanges.push(`Keluhan: "${truncateSnippet(tiket.keluhan)}" → "${truncateSnippet(nextKeluhan)}"`);
+        }
+        if (nextKelengkapan !== undefined && (nextKelengkapan || "") !== (tiket.kelengkapan || "")) {
+            intakeChanges.push(`Kelengkapan: "${truncateSnippet(tiket.kelengkapan)}" → "${truncateSnippet(nextKelengkapan)}"`);
+        }
+        if (nextHarapan !== undefined && (nextHarapan || "") !== (tiket.harapan_pelanggan || "")) {
+            intakeChanges.push(`Harapan: "${truncateSnippet(tiket.harapan_pelanggan)}" → "${truncateSnippet(nextHarapan)}"`);
+        }
+        if (intakeChanges.length > 0 && prisma.activityLog?.create) {
+            await prisma.activityLog.create({
+                data: {
+                    user_id: req.user?.id || null,
+                    user_nama: req.user?.nama || req.user?.username || "Staff",
+                    action: `Memperbarui data intake Tiket #${updated.nomor_tiket} — ${intakeChanges.join(" | ")}`,
+                    entity: `TiketServis #${updated.id}`,
+                },
+            }).catch(() => {});
+        }
 
         // Insert log catatan admin if provided
         if (catatan_admin && hasPermission(req.authorization, "tickets.approval")) {

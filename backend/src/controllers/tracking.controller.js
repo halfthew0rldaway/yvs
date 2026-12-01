@@ -546,4 +546,108 @@ async function getPublicPromotions(req, res) {
     }
 }
 
-module.exports = { track, submitRating, respondDiagnosisApproval, signCustomerInvoice, getPublicPromotions };
+function serializePublicArticle(wiki, includeBody = false) {
+    const rawExcerpt = wiki.public_summary || wiki.gejala || "";
+    const summary = rawExcerpt.length > 220 ? `${rawExcerpt.slice(0, 219).trim()}…` : rawExcerpt;
+    const base = {
+        id: wiki.id,
+        slug: wiki.public_slug || `panduan-${wiki.id}`,
+        judul: wiki.judul,
+        kategori: wiki.kategori,
+        merek: wiki.merek || null,
+        model_seri: wiki.model_seri && wiki.model_seri !== "Umum" ? wiki.model_seri : null,
+        target_persona: wiki.target_persona || "Umum",
+        summary,
+        estimasi_waktu: wiki.estimasi_waktu || null,
+        author_nama: wiki.user?.nama ? String(wiki.user.nama).split("(")[0].trim() : "Tim Teknisi YVS",
+        published_at: wiki.published_at || wiki.created_at,
+        updated_at: wiki.updated_at,
+    };
+    if (!includeBody) return base;
+    return {
+        ...base,
+        gejala: wiki.gejala,
+        penyebab: wiki.penyebab || null,
+        solusi_langkah: wiki.solusi_langkah,
+    };
+}
+
+async function getPublicArticles(req, res) {
+    try {
+        const { search, persona, kategori } = req.query;
+        const where = { is_public: true };
+
+        if (persona && persona !== "all") {
+            where.target_persona = { equals: String(persona).trim() };
+        }
+        if (kategori && kategori !== "all") {
+            where.kategori = { equals: String(kategori).trim() };
+        }
+        if (search && String(search).trim()) {
+            const q = String(search).trim().slice(0, 80);
+            where.OR = [
+                { judul: { contains: q } },
+                { public_summary: { contains: q } },
+                { gejala: { contains: q } },
+                { merek: { contains: q } },
+                { target_persona: { contains: q } },
+            ];
+        }
+
+        const rows = await prisma.repairWiki.findMany({
+            where,
+            include: { user: { select: { nama: true } } },
+            orderBy: [{ published_at: "desc" }, { created_at: "desc" }],
+            take: 48,
+        });
+
+        res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
+        return res.json({
+            articles: rows.map((row) => serializePublicArticle(row, false)),
+            total: rows.length,
+        });
+    } catch (error) {
+        return res.status(500).json({ message: "Gagal memuat panduan & artikel publik." });
+    }
+}
+
+async function getPublicArticleBySlug(req, res) {
+    try {
+        const rawSlug = String(req.params.slug || "").trim();
+        if (!rawSlug) {
+            return res.status(400).json({ message: "Artikel tidak ditemukan." });
+        }
+
+        const numericFallback = /^panduan-(\d+)$/.exec(rawSlug);
+        const wiki = await prisma.repairWiki.findFirst({
+            where: {
+                is_public: true,
+                OR: [
+                    { public_slug: rawSlug },
+                    ...(numericFallback ? [{ id: Number(numericFallback[1]) }] : []),
+                ],
+            },
+            include: { user: { select: { nama: true } } },
+        });
+
+        if (!wiki) {
+            return res.status(404).json({ message: "Artikel tidak ditemukan atau belum diterbitkan." });
+        }
+
+        res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
+        return res.json({ article: serializePublicArticle(wiki, true) });
+    } catch (error) {
+        return res.status(500).json({ message: "Gagal memuat detail artikel." });
+    }
+}
+
+module.exports = {
+    track,
+    submitRating,
+    respondDiagnosisApproval,
+    signCustomerInvoice,
+    getPublicPromotions,
+    getPublicArticles,
+    getPublicArticleBySlug,
+    serializePublicArticle,
+};

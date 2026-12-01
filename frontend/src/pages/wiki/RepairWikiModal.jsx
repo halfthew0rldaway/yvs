@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
-import { X, BookOpen, Save, Wrench, AlertCircle } from "lucide-react";
+import { X, BookOpen, Save, Globe, Lock } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../../services/api";
+import { useAuth } from "../../hooks/useAuth";
 import CustomSelect from "../../components/common/CustomSelect";
 
 const KATEGORI_OPTIONS = [
@@ -12,12 +13,26 @@ const KATEGORI_OPTIONS = [
     "Pembersihan & Pasta",
     "Audio & Port",
     "Baterai & Charger",
+    "Printer & Peripheral",
+    "Edukasi & Perawatan",
     "Lainnya"
+];
+
+const PERSONA_OPTIONS = [
+    "Umum",
+    "Pelajar & Mahasiswa",
+    "Pekerja Kantoran",
+    "Desainer & Kreator",
+    "Gamer & Workstation",
+    "Pengguna Printer & UMKM"
 ];
 
 const DIFFICULTY_OPTIONS = ["Mudah", "Menengah", "Mahir"];
 
 export default function RepairWikiModal({ isOpen, onClose, wikiToEdit = null, onSuccess }) {
+    const { user, hasPermission } = useAuth();
+    const canPublishPublic = Boolean(user?.is_super_admin || hasPermission("marketing.manage"));
+
     const [formData, setFormData] = useState({
         judul: "",
         merek: "",
@@ -29,7 +44,10 @@ export default function RepairWikiModal({ isOpen, onClose, wikiToEdit = null, on
         komponen_terkait: "",
         gejala: "",
         penyebab: "",
-        solusi_langkah: ""
+        solusi_langkah: "",
+        is_public: false,
+        public_summary: "",
+        target_persona: "Umum"
     });
     const [submitting, setSubmitting] = useState(false);
 
@@ -46,7 +64,10 @@ export default function RepairWikiModal({ isOpen, onClose, wikiToEdit = null, on
                 komponen_terkait: wikiToEdit.komponen_terkait || "",
                 gejala: wikiToEdit.gejala || "",
                 penyebab: wikiToEdit.penyebab || "",
-                solusi_langkah: wikiToEdit.solusi_langkah || ""
+                solusi_langkah: wikiToEdit.solusi_langkah || "",
+                is_public: Boolean(wikiToEdit.is_public),
+                public_summary: wikiToEdit.public_summary || "",
+                target_persona: wikiToEdit.target_persona || "Umum"
             });
         } else {
             setFormData({
@@ -60,7 +81,10 @@ export default function RepairWikiModal({ isOpen, onClose, wikiToEdit = null, on
                 komponen_terkait: "",
                 gejala: "",
                 penyebab: "",
-                solusi_langkah: "1. Bongkar unit dan lepas konektor baterai utama.\n2. Lakukan pengukuran tegangan pada jalur 19V/Vin.\n3. Periksa kondisi komponen terkait.\n4. Lakukan penggantian / perbaikan.\n5. Rakit kembali dan uji fungsionalitas."
+                solusi_langkah: "1. Bongkar unit dan lepas konektor baterai utama.\n2. Lakukan pengukuran tegangan pada jalur 19V/Vin.\n3. Periksa kondisi komponen terkait.\n4. Lakukan penggantian / perbaikan.\n5. Rakit kembali dan uji fungsionalitas.",
+                is_public: false,
+                public_summary: "",
+                target_persona: "Umum"
             });
         }
     }, [wikiToEdit, isOpen]);
@@ -74,13 +98,18 @@ export default function RepairWikiModal({ isOpen, onClose, wikiToEdit = null, on
             return;
         }
 
+        const payload = { ...formData };
+        if (!canPublishPublic) {
+            delete payload.is_public;
+        }
+
         try {
             setSubmitting(true);
             if (wikiToEdit) {
-                await api.put(`/repair-wiki/${wikiToEdit.id}`, formData);
+                await api.put(`/repair-wiki/${wikiToEdit.id}`, payload);
                 toast.success("Panduan wiki berhasil diperbarui!");
             } else {
-                await api.post("/repair-wiki", formData);
+                await api.post("/repair-wiki", payload);
                 toast.success("Panduan wiki berhasil disimpan!");
             }
             onSuccess();
@@ -279,6 +308,68 @@ export default function RepairWikiModal({ isOpen, onClose, wikiToEdit = null, on
                             onChange={(e) => setFormData({ ...formData, solusi_langkah: e.target.value })}
                             className="w-full px-3.5 py-2.5 bg-slate-50 text-slate-900 font-mono text-xs border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 leading-relaxed"
                         />
+                    </div>
+
+                    {/* Kurasi Publikasi Portal Pelanggan (Komputerawet) */}
+                    <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                        <div className="flex items-start justify-between gap-3">
+                            <div className="flex items-start gap-2.5">
+                                <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${formData.is_public ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-600"}`}>
+                                    {formData.is_public ? <Globe className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+                                </div>
+                                <div>
+                                    <p className="text-xs font-bold text-slate-800">
+                                        Kurasi Portal Pelanggan (`/tracking/panduan`)
+                                    </p>
+                                    <p className="text-2xs text-slate-500 mt-0.5 leading-relaxed">
+                                        {canPublishPublic
+                                            ? "Aktifkan bila artikel ini layak tayang untuk edukasi pelanggan & SEO Komputerawet (rahasia internal tetap disembunyikan)."
+                                            : "Isi target tipe pelanggan & ringkasan sebagai draft. Admin atau Pimpinan dapat menerbitkannya ke portal pelanggan."}
+                                    </p>
+                                </div>
+                            </div>
+                            {canPublishPublic && (
+                                <label className="inline-flex items-center gap-2 shrink-0 cursor-pointer select-none pt-0.5">
+                                    <input
+                                        type="checkbox"
+                                        checked={formData.is_public}
+                                        onChange={(e) => setFormData({ ...formData, is_public: e.target.checked })}
+                                        className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                                    />
+                                    <span className="text-xs font-semibold text-slate-700">Terbitkan</span>
+                                </label>
+                            )}
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label className="block text-2xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                                    Tipe Pelanggan / Pembaca
+                                </label>
+                                <CustomSelect
+                                    value={formData.target_persona}
+                                    onChange={(e) => setFormData({ ...formData, target_persona: e.target.value })}
+                                    label="Pilih Tipe Pelanggan"
+                                >
+                                    {PERSONA_OPTIONS.map((opt) => (
+                                        <option key={opt} value={opt}>{opt}</option>
+                                    ))}
+                                </CustomSelect>
+                            </div>
+                            <div>
+                                <label className="block text-2xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                                    Ringkasan Singkat Publik (Opsional)
+                                </label>
+                                <input
+                                    type="text"
+                                    maxLength={320}
+                                    placeholder="Ringkasan 1-2 kalimat untuk kartu artikel & Google..."
+                                    value={formData.public_summary}
+                                    onChange={(e) => setFormData({ ...formData, public_summary: e.target.value })}
+                                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 text-xs"
+                                />
+                            </div>
+                        </div>
                     </div>
 
                     {/* Footer Buttons */}

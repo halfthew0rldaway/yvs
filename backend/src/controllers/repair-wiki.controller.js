@@ -1,13 +1,52 @@
 const prisma = require("../config/database");
 const { parsePagination, buildPaginationResponse } = require("../utils/pagination");
 const { normalizeBrand, normalizeWikiCategory, normalizeText } = require("../utils/normalize");
+const { hasPermission } = require("../services/authorization.service");
+
+function canPublishPublicWiki(authorization) {
+    return Boolean(authorization?.is_super_admin || hasPermission(authorization, "marketing.manage"));
+}
+
+function buildPublicSlugBase(judul) {
+    const base = String(judul || "panduan-yvs")
+        .toLowerCase()
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 120);
+    return base || "panduan-yvs";
+}
+
+async function generateUniquePublicSlug(judul, excludeId = null) {
+    const base = buildPublicSlugBase(judul);
+    let candidate = base;
+    for (let attempt = 0; attempt < 10; attempt++) {
+        const existing = await prisma.repairWiki.findFirst({
+            where: {
+                public_slug: candidate,
+                ...(excludeId ? { id: { not: excludeId } } : {})
+            },
+            select: { id: true }
+        });
+        if (!existing) return candidate;
+        candidate = `${base}-${attempt + 2}`;
+    }
+    return `${base}-${Date.now().toString(36)}`;
+}
 
 // Mengambil seluruh entri wiki reparasi (dengan filter dan pagination)
 async function getAll(req, res) {
     try {
-        const { search, merek, kategori, tingkat_kesulitan } = req.query;
+        const { search, merek, kategori, tingkat_kesulitan, visibility } = req.query;
         const { isPaginated, page, limit, skip } = parsePagination(req.query);
         const where = {};
+
+        if (visibility === "public") {
+            where.is_public = true;
+        } else if (visibility === "internal") {
+            where.is_public = false;
+        }
 
         if (merek && merek !== "all") {
             where.merek = { equals: merek };
@@ -154,15 +193,29 @@ async function create(req, res) {
             tingkat_kesulitan,
             estimasi_waktu,
             tingkat_sukses,
-            sumber_tiket_id
+            sumber_tiket_id,
+            is_public,
+            public_summary,
+            target_persona
         } = req.body;
 
         if (!judul || !gejala || !solusi_langkah) {
             return res.status(400).json({ message: "Judul, Gejala, dan Langkah Solusi wajib diisi!" });
         }
 
+        const wantsPublic = is_public === true || is_public === "true";
+        if (wantsPublic && !canPublishPublicWiki(req.authorization)) {
+            return res.status(403).json({
+                message: "Hanya Admin atau Pimpinan yang berwenang menerbitkan artikel ke Portal Pelanggan. Simpan sebagai draft internal terlebih dahulu."
+            });
+        }
+
         const cleanMerek = merek ? normalizeBrand(merek) : null;
         const cleanKategori = normalizeWikiCategory(kategori);
+        const cleanJudul = normalizeText(judul);
+        const cleanSummary = public_summary ? String(public_summary).trim().slice(0, 320) : null;
+        const cleanPersona = target_persona ? String(target_persona).trim().slice(0, 100) : null;
+        const publicSlug = wantsPublic ? await generateUniquePublicSlug(cleanJudul) : null;
 
         let resolvedBrandId = brand_id ? Number(brand_id) : null;
         if (!resolvedBrandId && cleanMerek) {
@@ -178,7 +231,7 @@ async function create(req, res) {
                 merek: cleanMerek,
                 model_seri: model_seri ? normalizeText(model_seri) : "Umum",
                 kategori: cleanKategori,
-                judul: normalizeText(judul),
+                judul: cleanJudul,
                 gejala,
                 penyebab: penyebab || null,
                 solusi_langkah,
@@ -187,6 +240,11 @@ async function create(req, res) {
                 estimasi_waktu: estimasi_waktu || "1-2 Jam",
                 tingkat_sukses: tingkat_sukses ? Number(tingkat_sukses) : 90,
                 sumber_tiket_id: sumber_tiket_id ? Number(sumber_tiket_id) : null,
+                is_public: wantsPublic,
+                public_slug: publicSlug,
+                public_summary: cleanSummary,
+                target_persona: cleanPersona,
+                published_at: wantsPublic ? new Date() : null,
                 user_id: req.user.id
             },
             include: {
@@ -303,12 +361,34 @@ async function update(req, res) {
             komponen_terkait,
             tingkat_kesulitan,
             estimasi_waktu,
-            tingkat_sukses
+            tingkat_sukses,
+            is_public,
+            public_summary,
+            target_persona
         } = req.body;
 
         const existing = await prisma.repairWiki.findUnique({ where: { id } });
         if (!existing) {
             return res.status(404).json({ message: "Entri wiki tidak ditemukan" });
+        }
+
+        let nextIsPublic = undefined;
+        let nextSlug = undefined;
+        let nextPublishedAt = undefined;
+        if (is_public !== undefined) {
+            const requestedPublic = is_public === true || is_public === "true";
+            if (requestedPublic !== Boolean(existing.is_public)) {
+                if (!canPublishPublicWiki(req.authorization)) {
+                    return res.status(403).json({
+                        message: "Hanya Admin atau Pimpinan yang dapat mengubah status publikasi Portal Pelanggan."
+                    });
+                }
+                nextIsPublic = requestedPublic;
+                if (requestedPublic) {
+                    nextSlug = existing.public_slug || await generateUniquePublicSlug(judul || existing.judul, id);
+                    nextPublishedAt = existing.published_at || new Date();
+                }
+            }
         }
 
         const updated = await prisma.repairWiki.update({
@@ -325,6 +405,11 @@ async function update(req, res) {
                 tingkat_kesulitan: tingkat_kesulitan !== undefined ? tingkat_kesulitan : undefined,
                 estimasi_waktu: estimasi_waktu !== undefined ? estimasi_waktu : undefined,
                 tingkat_sukses: tingkat_sukses !== undefined ? Number(tingkat_sukses) : undefined,
+                is_public: nextIsPublic,
+                public_slug: nextSlug,
+                published_at: nextPublishedAt,
+                public_summary: public_summary !== undefined ? (public_summary ? String(public_summary).trim().slice(0, 320) : null) : undefined,
+                target_persona: target_persona !== undefined ? (target_persona ? String(target_persona).trim().slice(0, 100) : null) : undefined,
             },
             include: {
                 user: { select: { id: true, nama: true } },

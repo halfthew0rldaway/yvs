@@ -399,6 +399,67 @@ export default function TiketServisDetail() {
     const [isCustomerModalOpen, setIsCustomerModalOpen] = useState(false);
     const [isPerangkatModalOpen, setIsPerangkatModalOpen] = useState(false);
 
+    // Inline Edit Intake Data (Keluhan, Harapan Pelanggan, Kelengkapan)
+    const [isEditingKelengkapan, setIsEditingKelengkapan] = useState(false);
+    const [editKelengkapanVal, setEditKelengkapanVal] = useState("");
+    const [isSavingKelengkapan, setIsSavingKelengkapan] = useState(false);
+
+    const [isEditingKeluhan, setIsEditingKeluhan] = useState(false);
+    const [editKeluhanVal, setEditKeluhanVal] = useState("");
+    const [editHarapanVal, setEditHarapanVal] = useState("");
+    const [isSavingKeluhan, setIsSavingKeluhan] = useState(false);
+
+    async function handleSaveKelengkapan() {
+        if (editKelengkapanVal.trim().length > 500) {
+            toast.error("Kelengkapan perangkat maksimal 500 karakter.");
+            return;
+        }
+        try {
+            setIsSavingKelengkapan(true);
+            const res = await api.put(`/tiket-servis/${id}`, {
+                kelengkapan: editKelengkapanVal.trim(),
+            });
+            setTiket((prev) => (prev ? { ...prev, kelengkapan: res.data?.data?.kelengkapan ?? (editKelengkapanVal.trim() || null) } : prev));
+            setIsEditingKelengkapan(false);
+            toast.success("Kelengkapan perangkat diperbarui & dicatat ke audit log.");
+        } catch (err) {
+            toast.error(err.response?.data?.message || "Gagal memperbarui kelengkapan perangkat.");
+        } finally {
+            setIsSavingKelengkapan(false);
+        }
+    }
+
+    async function handleSaveKeluhan() {
+        const cleanKeluhan = editKeluhanVal.trim();
+        if (cleanKeluhan.length < 10) {
+            toast.error("Keluhan pelanggan minimal 10 karakter.");
+            return;
+        }
+        if (cleanKeluhan.length > 1000) {
+            toast.error("Keluhan pelanggan maksimal 1000 karakter.");
+            return;
+        }
+        try {
+            setIsSavingKeluhan(true);
+            const res = await api.put(`/tiket-servis/${id}`, {
+                keluhan: cleanKeluhan,
+                harapan_pelanggan: editHarapanVal.trim(),
+            });
+            const updatedKeluhan = res.data?.data?.keluhan ?? cleanKeluhan;
+            const updatedHarapan = res.data?.data?.harapan_pelanggan ?? (editHarapanVal.trim() || null);
+            setTiket((prev) => (prev ? { ...prev, keluhan: updatedKeluhan, harapan_pelanggan: updatedHarapan } : prev));
+            setIsEditingKeluhan(false);
+            toast.success("Keluhan pelanggan diperbarui & dicatat ke audit log.");
+            if (tiket?.perangkat) {
+                fetchWikiSuggestions(tiket.perangkat.merek, tiket.perangkat.model, updatedKeluhan);
+            }
+        } catch (err) {
+            toast.error(err.response?.data?.message || "Gagal memperbarui keluhan pelanggan.");
+        } finally {
+            setIsSavingKeluhan(false);
+        }
+    }
+
     // Dynamic Multi-Device Checklist Resolution (Laptop, PC, Printer, Smartphone, dll)
     const deviceCategory = useMemo(() => {
         return getDeviceCategory(tiket?.perangkat?.jenis_perangkat || tiket?.jenis_perangkat);
@@ -1626,12 +1687,89 @@ export default function TiketServisDetail() {
                                 <p className="meta-value-muted break-words">{tiket.perangkat?.jenis_perangkat} • SN: <span className="font-mono break-all">{tiket.perangkat?.serial_number || "-"}</span></p>
                             </div>
                         </div>
-                        {tiket.kelengkapan && (
+                        {(tiket.kelengkapan || (hasPermission("tickets.intake") && !isLocked)) && (
                             <div className="flex items-start gap-2.5 sm:gap-3">
                                 <Package className="meta-icon text-slate-400" />
                                 <div className="min-w-0 flex-1">
-                                    <p className="meta-label mb-0.5">Kelengkapan Perangkat</p>
-                                    <p className="text-2xs xs:text-xs sm:text-sm text-slate-800 bg-slate-50 p-2.5 sm:p-3 rounded-lg sm:rounded-xl border border-slate-100 mt-1 break-words">{tiket.kelengkapan}</p>
+                                    <div className="flex items-center justify-between gap-2 mb-0.5 flex-wrap">
+                                        <p className="meta-label">Kelengkapan Perangkat</p>
+                                        {hasPermission("tickets.intake") && !isLocked && !isEditingKelengkapan && (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setEditKelengkapanVal(tiket.kelengkapan || "");
+                                                    setIsEditingKelengkapan(true);
+                                                }}
+                                                className="inline-flex items-center gap-1 px-2 py-0.5 text-2xs font-medium text-blue-600 hover:text-blue-800 hover:bg-blue-50 border border-blue-200 rounded-md transition-colors cursor-pointer"
+                                            >
+                                                <Edit className="w-3 h-3" />
+                                                <span>{tiket.kelengkapan ? "Edit" : "Tambah"}</span>
+                                            </button>
+                                        )}
+                                        {isLocked && (
+                                            <span className="inline-flex items-center gap-1 text-3xs font-medium text-slate-400">
+                                                <Lock className="w-2.5 h-2.5" /> Terkunci
+                                            </span>
+                                        )}
+                                    </div>
+                                    {isEditingKelengkapan ? (
+                                        <div className="mt-1.5 space-y-2 bg-blue-50/40 p-2.5 sm:p-3 rounded-xl border border-blue-200">
+                                            <div className="flex flex-wrap gap-1.5">
+                                                {["Unit Only", "Adaptor / Charger", "Tas / Sleeve", "Kabel Power", "Mouse", "Dus / Box"].map((chip) => (
+                                                    <button
+                                                        key={chip}
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setEditKelengkapanVal((prev) => {
+                                                                const trimmed = prev.trim();
+                                                                if (!trimmed) return chip;
+                                                                if (trimmed.toLowerCase().includes(chip.toLowerCase())) return prev;
+                                                                return `${trimmed}, ${chip}`;
+                                                            });
+                                                        }}
+                                                        className="px-2 py-0.5 text-2xs font-medium bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 rounded-md transition-colors cursor-pointer"
+                                                    >
+                                                        + {chip}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                            <textarea
+                                                rows={2}
+                                                maxLength={500}
+                                                value={editKelengkapanVal}
+                                                onChange={(e) => setEditKelengkapanVal(e.target.value)}
+                                                placeholder="Contoh: Unit Laptop, Adaptor Original, Tas Hitam..."
+                                                className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                            />
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <p className="text-3xs text-slate-500">
+                                                    QR stiker tetap valid. Perubahan tercatat di Audit Log.
+                                                </p>
+                                                <div className="flex items-center gap-1.5">
+                                                    <button
+                                                        type="button"
+                                                        disabled={isSavingKelengkapan}
+                                                        onClick={() => setIsEditingKelengkapan(false)}
+                                                        className="px-2.5 py-1 text-2xs font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg cursor-pointer"
+                                                    >
+                                                        Batal
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        disabled={isSavingKelengkapan}
+                                                        onClick={handleSaveKelengkapan}
+                                                        className="px-3 py-1 text-2xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-lg cursor-pointer"
+                                                    >
+                                                        {isSavingKelengkapan ? "Menyimpan..." : "Simpan"}
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <p className="text-2xs xs:text-xs sm:text-sm text-slate-800 bg-slate-50 p-2.5 sm:p-3 rounded-lg sm:rounded-xl border border-slate-100 mt-1 break-words">
+                                            {tiket.kelengkapan || <span className="italic text-slate-400">Belum ada catatan kelengkapan (klik Tambah untuk melengkapi).</span>}
+                                        </p>
+                                    )}
                                 </div>
                             </div>
                         )}
@@ -1923,9 +2061,87 @@ export default function TiketServisDetail() {
                         <div className="flex items-start gap-2.5 sm:gap-3 min-w-0">
                             <ClipboardList className="meta-icon text-slate-400" />
                             <div className="flex-1 min-w-0">
-                                <p className="meta-label mb-1">Keluhan Pelanggan</p>
-                                <p className="text-slate-800 text-2xs xs:text-xs sm:text-sm bg-slate-50 p-2.5 sm:p-3 rounded-lg sm:rounded-xl border border-slate-100 mt-1 whitespace-pre-line break-words">{tiket.keluhan}</p>
-                                {tiket.harapan_pelanggan && <p className="mt-2 text-2xs xs:text-xs sm:text-sm text-blue-800 bg-blue-50 p-2.5 sm:p-3 rounded-lg sm:rounded-xl border border-blue-100 whitespace-pre-line break-words"><span className="font-semibold">Harapan pelanggan: </span>{tiket.harapan_pelanggan}</p>}
+                                <div className="flex items-center justify-between gap-2 mb-1 flex-wrap">
+                                    <p className="meta-label">Keluhan Pelanggan</p>
+                                    {hasPermission("tickets.intake") && !isLocked && !isEditingKeluhan && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setEditKeluhanVal(tiket.keluhan || "");
+                                                setEditHarapanVal(tiket.harapan_pelanggan || "");
+                                                setIsEditingKeluhan(true);
+                                            }}
+                                            className="inline-flex items-center gap-1 px-2 py-0.5 text-2xs font-medium text-blue-600 hover:text-blue-800 hover:bg-blue-50 border border-blue-200 rounded-md transition-colors cursor-pointer"
+                                        >
+                                            <Edit className="w-3 h-3" />
+                                            <span>Edit</span>
+                                        </button>
+                                    )}
+                                    {isLocked && (
+                                        <span className="inline-flex items-center gap-1 text-3xs font-medium text-slate-400">
+                                            <Lock className="w-2.5 h-2.5" /> Terkunci
+                                        </span>
+                                    )}
+                                </div>
+                                {isEditingKeluhan ? (
+                                    <div className="mt-1 space-y-2.5 bg-blue-50/40 p-2.5 sm:p-3 rounded-xl border border-blue-200">
+                                        <div>
+                                            <div className="flex items-center justify-between mb-1">
+                                                <label className="text-2xs font-semibold text-slate-700">Keluhan Utama <span className="text-rose-500">*</span></label>
+                                                <span className={`text-3xs font-mono ${editKeluhanVal.trim().length < 10 ? "text-amber-600" : "text-slate-400"}`}>
+                                                    {editKeluhanVal.trim().length}/1000
+                                                </span>
+                                            </div>
+                                            <textarea
+                                                rows={3}
+                                                maxLength={1000}
+                                                value={editKeluhanVal}
+                                                onChange={(e) => setEditKeluhanVal(e.target.value)}
+                                                placeholder="Deskripsikan keluhan pelanggan secara jelas (min. 10 karakter)..."
+                                                className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-2xs font-semibold text-slate-700 mb-1">Harapan Pelanggan (Opsional)</label>
+                                            <textarea
+                                                rows={2}
+                                                maxLength={500}
+                                                value={editHarapanVal}
+                                                onChange={(e) => setEditHarapanVal(e.target.value)}
+                                                placeholder="Contoh: Data skripsi aman, selesai sebelum hari Jumat..."
+                                                className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                            />
+                                        </div>
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <p className="text-3xs text-slate-500">
+                                                QR stiker tetap valid. Perubahan tercatat di Audit Log.
+                                            </p>
+                                            <div className="flex items-center gap-1.5">
+                                                <button
+                                                    type="button"
+                                                    disabled={isSavingKeluhan}
+                                                    onClick={() => setIsEditingKeluhan(false)}
+                                                    className="px-2.5 py-1 text-2xs font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg cursor-pointer"
+                                                >
+                                                    Batal
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={isSavingKeluhan || editKeluhanVal.trim().length < 10}
+                                                    onClick={handleSaveKeluhan}
+                                                    className="px-3 py-1 text-2xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-lg cursor-pointer"
+                                                >
+                                                    {isSavingKeluhan ? "Menyimpan..." : "Simpan"}
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <>
+                                        <p className="text-slate-800 text-2xs xs:text-xs sm:text-sm bg-slate-50 p-2.5 sm:p-3 rounded-lg sm:rounded-xl border border-slate-100 mt-1 whitespace-pre-line break-words">{tiket.keluhan}</p>
+                                        {tiket.harapan_pelanggan && <p className="mt-2 text-2xs xs:text-xs sm:text-sm text-blue-800 bg-blue-50 p-2.5 sm:p-3 rounded-lg sm:rounded-xl border border-blue-100 whitespace-pre-line break-words"><span className="font-semibold">Harapan pelanggan: </span>{tiket.harapan_pelanggan}</p>}
+                                    </>
+                                )}
                             </div>
                         </div>
                         {tiket.foto_kondisi && JSON.parse(tiket.foto_kondisi).length > 0 && (

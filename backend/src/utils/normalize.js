@@ -380,17 +380,35 @@ function normalizeLoanerCategory(rawCat) {
 function normalizeWikiCategory(rawCat) {
     if (!rawCat || typeof rawCat !== "string") return "Motherboard / Power";
     const lower = rawCat.trim().toLowerCase();
+    if (lower.includes("printer") || lower.includes("peripheral") || lower.includes("tinta") || lower.includes("cartridge")) {
+        return "Printer & Peripheral";
+    }
+    if (lower.includes("edukasi") || lower.includes("perawatan") || lower.includes("panduan") || lower.includes("tips")) {
+        return "Edukasi & Perawatan";
+    }
     if (lower.includes("motherboard") || lower.includes("power") || lower.includes("mobo") || lower.includes("mati")) {
         return "Motherboard / Power";
     }
     if (lower.includes("layar") || lower.includes("display") || lower.includes("lcd") || lower.includes("led")) {
         return "Layar / Display";
     }
+    if (lower.includes("engsel") || lower.includes("casing") || lower.includes("body") || lower.includes("hinge")) {
+        return "Engsel / Casing";
+    }
     if (lower.includes("keyboard") || lower.includes("touchpad") || lower.includes("trackpad")) {
         return "Keyboard & Touchpad";
     }
+    if (lower.includes("pembersihan") || lower.includes("pasta") || lower.includes("repaste")) {
+        return "Pembersihan & Pasta";
+    }
     if (lower.includes("kipas") || lower.includes("fan") || lower.includes("thermal") || lower.includes("overheat")) {
         return "Kipas & Thermal";
+    }
+    if (lower.includes("audio") || lower.includes("port") || lower.includes("usb") || lower.includes("speaker")) {
+        return "Audio & Port";
+    }
+    if (lower.includes("baterai") || lower.includes("battery") || lower.includes("charger") || lower.includes("adaptor")) {
+        return "Baterai & Charger";
     }
     if (lower.includes("storage") || lower.includes("os") || lower.includes("penyimpanan") || lower.includes("windows") || lower.includes("ssd") || lower.includes("hdd")) {
         return "Storage & OS";

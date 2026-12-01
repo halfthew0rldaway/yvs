@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { Menu, X, Search } from "lucide-react";
 import { MagneticWrap, smoothScrollToTarget } from "./MotionPrimitives";
 
@@ -119,6 +120,12 @@ export default function EditorialNavbar({ onFocusTrack }) {
                                 </button>
                             );
                         })}
+                        <Link
+                            to="/tracking/panduan"
+                            className="relative min-h-[44px] px-4 py-2 inline-flex items-center text-sm font-medium text-[var(--yvs-muted)] hover:text-[var(--yvs-ink)] transition-colors rounded-lg whitespace-nowrap"
+                        >
+                            Panduan awet
+                        </Link>
                     </nav>
 
                     {/* Quiet Secondary Nav Action (Hero owns the filled blue primary CTA) */}
@@ -172,6 +179,14 @@ export default function EditorialNavbar({ onFocusTrack }) {
                                     <span>{item.label}</span>
                                 </button>
                             ))}
+
+                            <Link
+                                to="/tracking/panduan"
+                                onClick={() => setMobileOpen(false)}
+                                className="w-full min-h-[48px] flex items-center justify-between px-3 py-2.5 rounded-xl text-base font-semibold text-[var(--yvs-accent)] hover:bg-blue-50/70 transition-colors"
+                            >
+                                <span>Panduan awet &amp; artikel</span>
+                            </Link>
 
                             <div className="pt-3 mt-2 border-t border-[var(--yvs-rule)]">
                                 <a

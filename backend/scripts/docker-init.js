@@ -91,6 +91,23 @@ async function main() {
             // Update default workshop location to Pekayon coordinates (-6.26064, 106.98744) with 500m geofence
             await prisma.$executeRawUnsafe(`UPDATE ${tbl} SET nama_kantor = 'Workshop Utama Pekayon', latitude = -6.26064, longitude = 106.98744, radius_meter = 500, is_geofence_active = 1 WHERE latitude BETWEEN -6.2800 AND -6.2080 OR nama_kantor = 'Workshop Utama' OR nama_kantor = 'Workshop Utama Pekayon';`).catch(() => {});
         }
+        for (const tbl of ["RepairWiki", "repair_wiki", "repairwiki"]) {
+            await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN IF NOT EXISTS is_public TINYINT(1) NOT NULL DEFAULT 0;`).catch(async () => {
+                await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN is_public TINYINT(1) NOT NULL DEFAULT 0;`).catch(() => {});
+            });
+            await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN IF NOT EXISTS public_slug VARCHAR(180) NULL;`).catch(async () => {
+                await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN public_slug VARCHAR(180) NULL;`).catch(() => {});
+            });
+            await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN IF NOT EXISTS public_summary VARCHAR(320) NULL;`).catch(async () => {
+                await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN public_summary VARCHAR(320) NULL;`).catch(() => {});
+            });
+            await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN IF NOT EXISTS target_persona VARCHAR(100) NULL;`).catch(async () => {
+                await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN target_persona VARCHAR(100) NULL;`).catch(() => {});
+            });
+            await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN IF NOT EXISTS published_at DATETIME NULL;`).catch(async () => {
+                await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN published_at DATETIME NULL;`).catch(() => {});
+            });
+        }
     } catch (e) {
         // Kolom sudah ada atau variasi casing diabaikan
     }

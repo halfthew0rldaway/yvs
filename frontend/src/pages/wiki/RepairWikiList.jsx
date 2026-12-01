@@ -36,6 +36,8 @@ const KATEGORI_WIKI_TABS = [
     { id: "Storage & OS", label: "Storage & OS" },
     { id: "Pembersihan & Pasta", label: "Pembersihan & Pasta" },
     { id: "Audio & Port", label: "Audio & Port" },
+    { id: "Printer & Peripheral", label: "Printer & Peripheral" },
+    { id: "Edukasi & Perawatan", label: "Edukasi & Perawatan" },
 ];
 
 const KATEGORI_SOP_TABS = [
@@ -511,9 +513,16 @@ export default function RepairWikiList() {
                                             <span className="px-2 py-0.5 rounded-md text-2xs font-semibold bg-blue-50 text-blue-700 border border-blue-100 truncate max-w-[170px]">
                                                 {item.merek || "Umum"} {item.model_seri ? `• ${item.model_seri}` : ""}
                                             </span>
-                                            <span className={`px-2 py-0.5 rounded-md text-3xs font-semibold border shrink-0 ${DIFFICULTY_MAP[item.tingkat_kesulitan] || DIFFICULTY_MAP.Menengah}`}>
-                                                {item.tingkat_kesulitan}
-                                            </span>
+                                            <div className="flex items-center gap-1.5 shrink-0">
+                                                {item.is_public && (
+                                                    <span className="px-2 py-0.5 rounded-md text-3xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                        Publik
+                                                    </span>
+                                                )}
+                                                <span className={`px-2 py-0.5 rounded-md text-3xs font-semibold border ${DIFFICULTY_MAP[item.tingkat_kesulitan] || DIFFICULTY_MAP.Menengah}`}>
+                                                    {item.tingkat_kesulitan}
+                                                </span>
+                                            </div>
                                         </div>
 
                                         <h3 className="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition-colors line-clamp-2">
