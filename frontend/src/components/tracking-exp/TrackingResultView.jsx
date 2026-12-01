@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import QRCode from "qrcode";
 import api from "../../services/api";
@@ -33,6 +34,7 @@ import {
     Image as ImageIcon,
     Copy,
     Award,
+    BookOpen,
     SearchX,
 } from "lucide-react";
 import { isVideo, getMediaUrl } from "../../utils/mediaUtils";
@@ -1229,6 +1231,25 @@ function TicketDetailExperience({ initialTicket, onBackToList, onUpdateTicket })
                             )}
                         </div>
                     )}
+
+                    {/* Panduan Komputer Awet Contextual Card (Visible across all 5 ticket stages) */}
+                    <Link
+                        to="/tracking/panduan"
+                        className="group block pt-3 border-t border-slate-200 shrink-0"
+                    >
+                        <div className="p-3 rounded-xl bg-blue-50/60 hover:bg-blue-50 border border-blue-200/80 hover:border-blue-300 transition-colors space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-900">
+                                    <BookOpen className="w-3.5 h-3.5 text-blue-600 shrink-0" aria-hidden="true" />
+                                    <span>Panduan Komputer Awet</span>
+                                </span>
+                                <ChevronRight className="w-3.5 h-3.5 text-blue-600 group-hover:translate-x-0.5 transition-transform shrink-0" aria-hidden="true" />
+                            </div>
+                            <p className="text-xs text-slate-600 leading-snug">
+                                Tips merawat {(t.jenis_perangkat || "perangkat").toLowerCase()} agar lebih tahan lama langsung dari teknisi YVS.
+                            </p>
+                        </div>
+                    </Link>
                 </aside>
 
                 {/* RIGHT COCKPIT: Edge-Expanding Multi-Column Stage Details */}
@@ -2152,14 +2173,23 @@ export default function TrackingResultView({
                         </div>
                     </div>
 
-                    <button
-                        type="button"
-                        onClick={onSearchAnother}
-                        className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--yvs-paper-2)] hover:bg-blue-50 border border-[var(--yvs-rule)] hover:border-blue-300 text-[var(--yvs-ink)] hover:text-[var(--yvs-accent)] text-xs sm:text-sm font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
-                    >
-                        <Search className="w-4 h-4 text-[var(--yvs-accent)]" aria-hidden="true" />
-                        <span>Lacak tiket lain</span>
-                    </button>
+                    <div className="flex items-center gap-2 shrink-0">
+                        <Link
+                            to="/tracking/panduan"
+                            className="hidden sm:inline-flex min-h-[44px] items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-300 text-slate-700 hover:text-blue-700 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap"
+                        >
+                            <BookOpen className="w-4 h-4 text-blue-600" aria-hidden="true" />
+                            <span>Panduan awet</span>
+                        </Link>
+                        <button
+                            type="button"
+                            onClick={onSearchAnother}
+                            className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--yvs-paper-2)] hover:bg-blue-50 border border-[var(--yvs-rule)] hover:border-blue-300 text-[var(--yvs-ink)] hover:text-[var(--yvs-accent)] text-xs sm:text-sm font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                        >
+                            <Search className="w-4 h-4 text-[var(--yvs-accent)]" aria-hidden="true" />
+                            <span>Lacak tiket lain</span>
+                        </button>
+                    </div>
                 </div>
             </header>
 
