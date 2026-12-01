@@ -456,35 +456,63 @@ function MediaDocumentation({
     );
 
     const visible = filterCategory ? items.filter((it) => it.cat === filterCategory) : items;
+
+    useEffect(() => {
+        if (lightboxIdx < 0 || !visible.length) return;
+        const onKeyDown = (e) => {
+            if (e.key === "Escape") {
+                setLightboxIdx(-1);
+            } else if (e.key === "ArrowRight" && visible.length > 1) {
+                setLightboxIdx((i) => (i + 1) % visible.length);
+            } else if (e.key === "ArrowLeft" && visible.length > 1) {
+                setLightboxIdx((i) => (i - 1 + visible.length) % visible.length);
+            }
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+    }, [lightboxIdx, visible.length]);
+
     if (!visible.length) return null;
 
     const isCard = variant === "card";
+    const isWideCard = variant === "wide-card";
+
+    const gridClass = isWideCard
+        ? visible.length === 1
+            ? "grid grid-cols-1 max-w-md gap-3"
+            : visible.length === 2
+              ? "grid grid-cols-2 max-w-2xl gap-3"
+              : visible.length === 3
+                ? "grid grid-cols-2 sm:grid-cols-3 gap-3"
+                : visible.length === 4
+                  ? "grid grid-cols-2 sm:grid-cols-4 gap-3"
+                  : "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3"
+        : isCard
+          ? `grid gap-2.5 flex-1 content-start ${visible.length === 1 ? "grid-cols-1" : "grid-cols-2"}`
+          : "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3";
 
     return (
         <div
             className={
-                isCard
-                    ? "bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 flex flex-col gap-3 h-full"
+                isCard || isWideCard
+                    ? "bg-slate-50/80 border border-slate-200 rounded-2xl p-4 sm:p-5 flex flex-col gap-3"
                     : "space-y-3 pt-4 border-t border-slate-200"
             }
         >
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-display font-bold text-sm sm:text-base text-slate-900 flex items-center gap-2 min-w-0">
                     <ImageIcon className="w-4 h-4 text-blue-600 shrink-0" aria-hidden="true" />
                     <span className="truncate">{heading || "Dokumentasi foto & video"}</span>
                 </h3>
-                <span className="text-xs font-medium tabular-nums text-slate-600 shrink-0">
-                    {visible.length} berkas
-                </span>
+                <div className="flex items-center gap-2 text-xs text-slate-500 shrink-0">
+                    <span className="hidden sm:inline">Klik foto untuk perbesar</span>
+                    <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 font-semibold tabular-nums text-slate-700">
+                        {visible.length} berkas
+                    </span>
+                </div>
             </div>
 
-            <div
-                className={
-                    isCard
-                        ? `grid gap-2.5 flex-1 content-start ${visible.length === 1 ? "grid-cols-1" : "grid-cols-2"}`
-                        : "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3"
-                }
-            >
+            <div className={gridClass}>
                 {visible.map((item, idx) => {
                     const url = getMediaUrl(item.url);
                     const vid = isVideo(item.url);
@@ -494,9 +522,7 @@ function MediaDocumentation({
                             key={`${item.url}-${idx}`}
                             type="button"
                             onClick={() => setLightboxIdx(idx)}
-                            className={`group relative rounded-xl overflow-hidden bg-slate-100 border border-slate-200 hover:border-blue-500 transition-colors cursor-pointer text-left ${
-                                isCard ? "aspect-[4/3]" : "aspect-[4/3]"
-                            }`}
+                            className="group relative rounded-xl overflow-hidden bg-slate-100 border border-slate-200 hover:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 transition-colors cursor-pointer text-left aspect-[4/3]"
                         >
                             {vid ? (
                                 <div className="w-full h-full bg-slate-900 flex items-center justify-center">
@@ -514,11 +540,11 @@ function MediaDocumentation({
                                     loading="lazy"
                                     decoding="async"
                                     onError={() => setImgErrors((p) => ({ ...p, [item.url]: true }))}
-                                    className="w-full h-full object-cover"
+                                    className="w-full h-full object-cover motion-safe:group-hover:scale-[1.03] motion-safe:transition-transform duration-200"
                                 />
                             )}
-                            <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-slate-900/75 text-white text-xs font-medium">
-                                {item.catLabel}
+                            <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-slate-900/75 text-white text-2xs font-medium backdrop-blur-[2px]">
+                                #{idx + 1} · {item.catLabel}
                             </span>
                         </button>
                     );
@@ -1208,122 +1234,154 @@ function TicketDetailExperience({ initialTicket, onBackToList, onUpdateTicket })
                 {/* RIGHT COCKPIT: Edge-Expanding Multi-Column Stage Details */}
                 <div className="bg-white p-4 lg:p-4 xl:p-5 min-w-0 flex flex-col justify-between gap-3.5 lg:h-full lg:min-h-0 lg:overflow-y-auto custom-scrollbar">
                     {/* STAGE 1: DITERIMA */}
-                    {activeStepKey === "diterima" && (
-                        <div className="space-y-4">
-                            <div className="flex flex-wrap items-baseline justify-between gap-2 pb-3 border-b border-slate-200">
-                                <h2 className="font-display font-bold text-base sm:text-lg text-slate-900">
-                                    Catatan penerimaan &amp; kondisi awal
-                                </h2>
-                                <span className="text-xs font-semibold text-blue-600">
-                                    Tahap 01 · Diterima
-                                </span>
-                            </div>
+                    {activeStepKey === "diterima" && (() => {
+                        const hasLeftDetails = kelengkapanList.length > 0 || Boolean(t.defect_map);
+                        const intakeChecklistObj = t.checklist_intake
+                            ? typeof t.checklist_intake === "string"
+                                ? (() => {
+                                      try {
+                                          return JSON.parse(t.checklist_intake);
+                                      } catch {
+                                          return {};
+                                      }
+                                  })()
+                                : t.checklist_intake
+                            : null;
+                        const intakeCat = getDeviceCategory(t.jenis_perangkat);
+                        const intakeChecklistItems = intakeChecklistObj
+                            ? getHardwareChecklistForCategory(intakeCat) || []
+                            : [];
+                        const hasChecklist = intakeChecklistItems.length > 0;
+                        const hasStructuredRow = hasLeftDetails || hasChecklist;
 
-                            <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-                                <div className="xl:col-span-6 space-y-4 min-w-0">
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        <div className="space-y-1">
-                                            <h3 className="text-xs font-semibold text-slate-500">Keluhan pelanggan</h3>
-                                            <p className="text-sm text-slate-900 leading-relaxed whitespace-pre-line">
-                                                {t.keluhan || "-"}
-                                            </p>
-                                        </div>
-                                        <div className="space-y-1 md:border-l md:border-slate-200 md:pl-4">
-                                            <h3 className="text-xs font-semibold text-slate-500">Catatan kelengkapan</h3>
-                                            <p className="text-sm text-slate-900 leading-relaxed whitespace-pre-line">
-                                                {t.kelengkapan || "-"}
-                                            </p>
-                                        </div>
+                        return (
+                            <div className="space-y-4">
+                                <div className="flex flex-wrap items-baseline justify-between gap-2 pb-3 border-b border-slate-200">
+                                    <h2 className="font-display font-bold text-base sm:text-lg text-slate-900">
+                                        Catatan penerimaan &amp; kondisi awal
+                                    </h2>
+                                    <span className="text-xs font-semibold text-blue-600">
+                                        Tahap 01 · Diterima
+                                    </span>
+                                </div>
+
+                                {/* Top Balanced Summary Strip (zero vertical whitespace void) */}
+                                <div
+                                    className={`grid grid-cols-1 gap-3 items-stretch ${
+                                        t.harapan_pelanggan ? "md:grid-cols-3" : "md:grid-cols-2"
+                                    }`}
+                                >
+                                    <div className="rounded-xl bg-slate-50/80 border border-slate-200/80 p-3.5 sm:p-4 space-y-1">
+                                        <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                            Keluhan pelanggan
+                                        </h3>
+                                        <p className="text-sm font-medium text-slate-900 leading-relaxed whitespace-pre-line break-words">
+                                            {t.keluhan || "-"}
+                                        </p>
                                     </div>
-
-                                    {kelengkapanList.length > 0 && (
-                                        <div className="space-y-2 pt-3 border-t border-slate-200">
-                                            <h3 className="font-display font-bold text-sm text-slate-900">
-                                                Daftar barang titipan
+                                    <div className="rounded-xl bg-slate-50/80 border border-slate-200/80 p-3.5 sm:p-4 space-y-1">
+                                        <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                            Catatan kelengkapan
+                                        </h3>
+                                        <p className="text-sm font-medium text-slate-900 leading-relaxed whitespace-pre-line break-words">
+                                            {t.kelengkapan || "Unit standar tanpa catatan tambahan"}
+                                        </p>
+                                    </div>
+                                    {t.harapan_pelanggan && (
+                                        <div className="rounded-xl bg-blue-50/60 border border-blue-200/80 p-3.5 sm:p-4 space-y-1">
+                                            <h3 className="text-xs font-semibold uppercase tracking-wide text-blue-700">
+                                                Harapan pelanggan
                                             </h3>
-                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                                {kelengkapanList.map((item, idx) => (
-                                                    <div
-                                                        key={idx}
-                                                        className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 text-xs sm:text-sm"
-                                                    >
-                                                        <span
-                                                            className={
-                                                                item?.ada
-                                                                    ? "text-slate-900 font-medium"
-                                                                    : "text-slate-600 line-through"
-                                                            }
-                                                        >
-                                                            {item?.item || "Barang"}
-                                                        </span>
-                                                        <span
-                                                            className={`text-xs font-semibold px-2 py-0.5 rounded-md ${
-                                                                item?.ada
-                                                                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                                                                    : "bg-slate-200 text-slate-600"
-                                                            }`}
-                                                        >
-                                                            {item?.ada ? "Ada" : "Tidak"}
-                                                        </span>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    {t.defect_map && (
-                                        <div className="pt-3 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                            <div className="flex items-center gap-3">
-                                                <PenTool className="w-4 h-4 text-blue-600 shrink-0" aria-hidden="true" />
-                                                <div>
-                                                    <p className="font-bold text-sm text-slate-900">Peta kondisi fisik unit</p>
-                                                    <p className="text-xs text-slate-600">
-                                                        Catatan goresan/fisik saat penerimaan.
-                                                    </p>
-                                                </div>
-                                            </div>
-                                            <DefectMapBadge
-                                                value={
-                                                    typeof t.defect_map === "string"
-                                                        ? (() => {
-                                                              try {
-                                                                  return JSON.parse(t.defect_map);
-                                                              } catch {
-                                                                  return null;
-                                                              }
-                                                          })()
-                                                        : t.defect_map
-                                                }
-                                                onClick={() => setIsDefectModalOpen(true)}
-                                            />
+                                            <p className="text-sm font-medium text-slate-900 leading-relaxed whitespace-pre-line break-words">
+                                                {t.harapan_pelanggan}
+                                            </p>
                                         </div>
                                     )}
                                 </div>
 
-                                <div className="xl:col-span-6 space-y-4 min-w-0">
-                                    {t.checklist_intake && (() => {
-                                        const obj =
-                                            typeof t.checklist_intake === "string"
-                                                ? (() => {
-                                                      try {
-                                                          return JSON.parse(t.checklist_intake);
-                                                      } catch {
-                                                          return {};
-                                                      }
-                                                  })()
-                                                : t.checklist_intake;
-                                        const cat = getDeviceCategory(t.jenis_perangkat);
-                                        const items = getHardwareChecklistForCategory(cat) || [];
-                                        if (!items.length) return null;
-                                        return (
-                                            <div className="space-y-2.5">
+                                {/* Structured Intake Details (only rendered when populated, auto-balanced width) */}
+                                {hasStructuredRow && (
+                                    <div
+                                        className={`grid grid-cols-1 gap-4 items-start ${
+                                            hasLeftDetails && hasChecklist ? "xl:grid-cols-12" : ""
+                                        }`}
+                                    >
+                                        {hasLeftDetails && (
+                                            <div className={`space-y-4 min-w-0 ${hasChecklist ? "xl:col-span-6" : ""}`}>
+                                                {kelengkapanList.length > 0 && (
+                                                    <div className="space-y-2">
+                                                        <h3 className="font-display font-bold text-sm text-slate-900">
+                                                            Daftar barang titipan
+                                                        </h3>
+                                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                                            {kelengkapanList.map((item, idx) => (
+                                                                <div
+                                                                    key={idx}
+                                                                    className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 text-xs sm:text-sm"
+                                                                >
+                                                                    <span
+                                                                        className={
+                                                                            item?.ada
+                                                                                ? "text-slate-900 font-medium"
+                                                                                : "text-slate-600 line-through"
+                                                                        }
+                                                                    >
+                                                                        {item?.item || "Barang"}
+                                                                    </span>
+                                                                    <span
+                                                                        className={`text-xs font-semibold px-2 py-0.5 rounded-md ${
+                                                                            item?.ada
+                                                                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                                                                : "bg-slate-200 text-slate-600"
+                                                                        }`}
+                                                                    >
+                                                                        {item?.ada ? "Ada" : "Tidak"}
+                                                                    </span>
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                    </div>
+                                                )}
+
+                                                {t.defect_map && (
+                                                    <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                                        <div className="flex items-center gap-3">
+                                                            <PenTool className="w-4 h-4 text-blue-600 shrink-0" aria-hidden="true" />
+                                                            <div>
+                                                                <p className="font-bold text-sm text-slate-900">Peta kondisi fisik unit</p>
+                                                                <p className="text-xs text-slate-600">
+                                                                    Catatan goresan/fisik saat penerimaan.
+                                                                </p>
+                                                            </div>
+                                                        </div>
+                                                        <DefectMapBadge
+                                                            value={
+                                                                typeof t.defect_map === "string"
+                                                                    ? (() => {
+                                                                          try {
+                                                                              return JSON.parse(t.defect_map);
+                                                                          } catch {
+                                                                              return null;
+                                                                          }
+                                                                      })()
+                                                                    : t.defect_map
+                                                            }
+                                                            onClick={() => setIsDefectModalOpen(true)}
+                                                        />
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+
+                                        {hasChecklist && (
+                                            <div className={`space-y-2.5 min-w-0 ${hasLeftDetails ? "xl:col-span-6" : ""}`}>
                                                 <h3 className="font-display font-bold text-sm text-slate-900 flex items-center gap-2">
                                                     <ClipboardCheck className="w-4 h-4 text-blue-600" aria-hidden="true" />
-                                                    <span>Pengecekan fungsi saat diterima ({cat})</span>
+                                                    <span>Pengecekan fungsi saat diterima ({intakeCat})</span>
                                                 </h3>
                                                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
-                                                    {items.map((item) => {
-                                                        const ok = getChecklistValue(obj, item.key, item.legacyKey);
+                                                    {intakeChecklistItems.map((item) => {
+                                                        const ok = getChecklistValue(intakeChecklistObj, item.key, item.legacyKey);
                                                         return (
                                                             <div
                                                                 key={item.key}
@@ -1344,22 +1402,23 @@ function TicketDetailExperience({ initialTicket, onBackToList, onUpdateTicket })
                                                     })}
                                                 </div>
                                             </div>
-                                        );
-                                    })()}
+                                        )}
+                                    </div>
+                                )}
 
-                                    <MediaDocumentation
-                                        fotoKondisi={t.foto_kondisi}
-                                        fotoDiagnosis={t.foto_diagnosis}
-                                        fotoSelesai={t.foto_selesai}
-                                        logPerbaikan={t.log_perbaikan}
-                                        filterCategory="intake"
-                                        heading="Foto kondisi awal (Sebelum)"
-                                        variant="card"
-                                    />
-                                </div>
+                                {/* Full-Width Adaptive Photo Strip (5 photos sit in 1 clean horizontal row on desktop) */}
+                                <MediaDocumentation
+                                    fotoKondisi={t.foto_kondisi}
+                                    fotoDiagnosis={t.foto_diagnosis}
+                                    fotoSelesai={t.foto_selesai}
+                                    logPerbaikan={t.log_perbaikan}
+                                    filterCategory="intake"
+                                    heading="Foto kondisi awal (Sebelum)"
+                                    variant="wide-card"
+                                />
                             </div>
-                        </div>
-                    )}
+                        );
+                    })()}
 
                     {/* STAGE 2: DIAGNOSA */}
                     {activeStepKey === "diagnosis" && (

@@ -1,7 +1,7 @@
 import { memo, useEffect, useState } from "react";
 import {
     Search,
-    Camera,
+    QrCode,
     Clock,
     SearchX,
     PackageSearch,
@@ -263,7 +263,7 @@ const HeroTrackingStage = memo(function HeroTrackingStage({
                                         ? "Contoh: SRV-2026-073"
                                         : "Contoh: 081234567890"
                                 }
-                                className={`yvs-exp-track-input w-full h-[56px] pl-4 pr-28 bg-white border rounded-xl font-mono font-semibold text-[var(--yvs-ink)] placeholder:font-sans placeholder:font-normal placeholder:text-[var(--yvs-muted)] transition-colors ${
+                                className={`yvs-exp-track-input w-full h-[56px] pl-4 pr-14 xs:pr-28 sm:pr-44 bg-white border rounded-xl font-mono font-semibold text-[var(--yvs-ink)] placeholder:font-sans placeholder:font-normal placeholder:text-[var(--yvs-muted)] transition-colors ${
                                     inlineError
                                         ? "border-rose-500"
                                         : "border-[var(--yvs-rule)] hover:border-slate-400"
@@ -275,12 +275,13 @@ const HeroTrackingStage = memo(function HeroTrackingStage({
                             <button
                                 type="button"
                                 onClick={onOpenScanner}
-                                aria-label="Pindai atau unggah gambar QR pada lembar nota"
-                                title="Pindai kamera atau unggah gambar QR nota servis"
-                                className="absolute right-2 inset-y-0 my-auto z-20 h-[44px] px-3 rounded-lg bg-[var(--yvs-paper-2)] hover:bg-blue-50 text-[var(--yvs-ink)] hover:text-[var(--yvs-accent)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                                aria-label="Pindai kamera atau unggah gambar QR pada lembar nota"
+                                title="Scan kamera langsung atau unggah foto/screenshot QR nota servis"
+                                className="absolute right-2 inset-y-0 my-auto z-20 h-[42px] px-2.5 sm:px-3.5 rounded-lg bg-[var(--yvs-paper-2)] hover:bg-blue-50 border border-[var(--yvs-rule)] hover:border-blue-300 text-[var(--yvs-ink)] hover:text-[var(--yvs-accent)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                             >
-                                <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
-                                <span className="hidden xs:inline">Pindai QR</span>
+                                <QrCode className="w-4 h-4 shrink-0 text-[var(--yvs-accent)]" aria-hidden="true" />
+                                <span className="hidden sm:inline">Scan / Upload QR</span>
+                                <span className="hidden xs:inline sm:hidden">QR / Foto</span>
                             </button>
                         </div>
 
@@ -310,7 +311,7 @@ const HeroTrackingStage = memo(function HeroTrackingStage({
                     </form>
 
                     {/* Reserved Helper / Inline Validation Row */}
-                    {inlineError && (
+                    {inlineError ? (
                         <p
                             id="yvs-track-inline-error"
                             role="alert"
@@ -318,6 +319,10 @@ const HeroTrackingStage = memo(function HeroTrackingStage({
                         >
                             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                             <span>{inlineError}</span>
+                        </p>
+                    ) : (
+                        <p className="text-xs text-[var(--yvs-muted)]">
+                            Tip: Selain ketik nomor, Anda bisa klik <strong className="font-semibold text-[var(--yvs-ink)]">Scan / Upload QR</strong> untuk pindai kamera atau unggah screenshot QR nota.
                         </p>
                     )}
 
