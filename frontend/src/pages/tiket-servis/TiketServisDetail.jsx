@@ -721,18 +721,14 @@ export default function TiketServisDetail() {
         // Feature 2.1: Intercept status transition to selesai or diambil if QC not passed
         if ((targetStatus === "selesai" || targetStatus === "diambil") && !tiket.checklist_qc?.passed_qc) {
             const currentQc = tiket.checklist_qc || {};
-            setQcModalData({
-                power_test: Boolean(currentQc.power_test ?? currentQc.baterai),
-                display_test: Boolean(currentQc.display_test),
-                keyboard_touchpad: Boolean(currentQc.keyboard_touchpad ?? (currentQc.keyboard && currentQc.touchpad)),
-                audio_multimedia: Boolean(currentQc.audio_multimedia ?? (currentQc.sound || currentQc.webcam)),
-                port_io_connectivity: Boolean(currentQc.port_io_connectivity ?? (currentQc.usb_port || currentQc.wifi_lan)),
-                os_thermal_performance: Boolean(currentQc.os_thermal_performance ?? (currentQc.os_status || currentQc.software)),
-                clean_wow: Boolean(currentQc.clean_wow ?? currentQc.cleaning_done ?? currentQc.kebersihan),
-                accessories_handover: Boolean(currentQc.accessories_handover),
+            const initialQc = {
                 passed_qc: false,
                 catatan_qc: currentQc.catatan_qc || ""
+            };
+            activeQcItems.forEach((item) => {
+                initialQc[item.key] = getChecklistValue(currentQc, item.key, item.legacyKey);
             });
+            setQcModalData(initialQc);
             let existingSelesaiPhotos = [];
             if (tiket?.foto_selesai) {
                 try {
@@ -3805,7 +3801,7 @@ export default function TiketServisDetail() {
                                         </span>
                                     </div>
                                     <p className="text-3xs xs:text-2xs sm:text-xs text-slate-500 break-words">
-                                        Pengujian {QC_CHECKLIST_ITEMS.length} poin kendali mutu fungsional & pembersihan menyeluruh (Standar WOW Service)
+                                        Pengujian {activeQcItems.length} poin kendali mutu fungsional ({deviceCategory.toUpperCase()}) & pembersihan menyeluruh (Standar WOW Service)
                                     </p>
                                 </div>
                             </div>
@@ -3833,11 +3829,11 @@ export default function TiketServisDetail() {
                                             passed_qc: true,
                                             catatan_qc: qcModalData.catatan_qc || "Unit telah lulus uji kelayakan seluruh poin kendali mutu fungsional dan dibersihkan menyeluruh."
                                         };
-                                        QC_CHECKLIST_ITEMS.forEach(item => {
+                                        activeQcItems.forEach(item => {
                                             allApproved[item.key] = true;
                                         });
                                         setQcModalData(allApproved);
-                                        toast.success(`Semua ${QC_CHECKLIST_ITEMS.length} poin QC ditandai lulus!`);
+                                        toast.success(`Semua ${activeQcItems.length} poin QC (${deviceCategory.toUpperCase()}) ditandai lulus!`);
                                     }}
                                     className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-3xs xs:text-2xs sm:text-xs font-bold transition-all shadow-sm cursor-pointer shrink-0"
                                 >
@@ -3846,9 +3842,9 @@ export default function TiketServisDetail() {
                                 </button>
                             </div>
 
-                            {/* 8 Checkpoints Grid */}
+                            {/* Category-Specific Checkpoints Grid */}
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5">
-                                {QC_CHECKLIST_ITEMS.map((item) => {
+                                {activeQcItems.map((item) => {
                                     const isChecked = Boolean(qcModalData[item.key]);
                                     const ItemIcon = item.Icon;
                                     return (
@@ -3886,7 +3882,11 @@ export default function TiketServisDetail() {
                                 <textarea
                                     value={qcModalData.catatan_qc}
                                     onChange={(e) => setQcModalData({ ...qcModalData, catatan_qc: e.target.value })}
-                                    placeholder="Contoh: Unit dites streaming 15 menit suhu normal 60°C, adaptor charger bawaan disertakan rapi..."
+                                    placeholder={deviceCategory === "printer"
+                                        ? "Contoh: Hasil nozzle check 100% solid, tarik 10 lembar lancar tanpa paper jam, kabel power & USB lengkap..."
+                                        : deviceCategory === "dvr"
+                                        ? "Contoh: Seluruh channel tampil normal, HDD merekam stabil, adaptor 12V & mouse DVR lengkap..."
+                                        : "Contoh: Unit dites stabil 15 menit suhu normal, part & kelengkapan bawaan disertakan rapi..."}
                                     rows={2}
                                     className="w-full px-2.5 sm:px-3 py-2 bg-white border border-slate-200 rounded-lg sm:rounded-xl text-3xs xs:text-2xs sm:text-xs text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all resize-none shadow-2xs"
                                 />

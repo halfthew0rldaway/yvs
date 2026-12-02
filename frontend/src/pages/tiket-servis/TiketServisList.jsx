@@ -815,7 +815,7 @@ export default function TiketServisList() {
 
                 {/* Mini Workload Strip for Lead / Assign Staff */}
                 {canAssign && teknisiWorkload.length > 0 && (
-                    <div className="bg-slate-50/70 border border-slate-200/80 rounded-xl p-2.5 sm:px-3 flex items-center gap-2 overflow-x-auto scrollbar-none">
+                    <div className="w-full min-w-0 max-w-full bg-slate-50/70 border border-slate-200/80 rounded-xl p-2.5 sm:px-3 flex items-center gap-2 overflow-x-auto scrollbar-none">
                         <span className="text-2xs font-bold text-slate-500 uppercase tracking-wider shrink-0 flex items-center gap-1.5">
                             <Wrench className="w-3.5 h-3.5 text-blue-600" />
                             Beban Teknisi:

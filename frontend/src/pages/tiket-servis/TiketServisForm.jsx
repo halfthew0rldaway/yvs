@@ -15,7 +15,14 @@ import DefectMapperModal from "../../components/DefectMapperModal";
 import { SLA_PENGECEKAN_PACKAGES } from "../../components/SlaBadge";
 import PhotoUploadSection from "../../components/PhotoUploadSection";
 import MediaProcessingModal from "../../components/MediaProcessingModal";
-import { getDeviceIcon, getDeviceCategory, getIntakePresetsForCategory } from "../../utils/checklistItems";
+import {
+    getDeviceIcon,
+    getDeviceCategory,
+    getIntakePresetsForCategory,
+    getPriorityOptionsForCategory,
+    getVaultConfigForCategory,
+    getPrivacyProtocolForCategory
+} from "../../utils/checklistItems";
 import CustomSelect from "../../components/common/CustomSelect";
 import useRealtimeEvent from "../../hooks/useRealtime";
 import { sortTechniciansForTicket, formatTechnicianOptionLabel, getSpecialtyMeta } from "../../utils/technicianSpecialties";
@@ -1151,7 +1158,7 @@ export default function TiketServisForm() {
                                             key={chip}
                                             type="button"
                                             onClick={() => appendChip("keluhan", chip)}
-                                            className="px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 hover:border-blue-200 text-2xs font-medium transition-colors cursor-pointer"
+                                            className="px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 hover:border-blue-200 text-2xs font-medium transition-colors cursor-pointer text-left break-words max-w-full"
                                         >
                                             + {chip}
                                         </button>
@@ -1181,7 +1188,7 @@ export default function TiketServisForm() {
                                             key={chip}
                                             type="button"
                                             onClick={() => appendChip("kelengkapan", chip)}
-                                            className="px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 hover:border-blue-200 text-2xs font-medium transition-colors cursor-pointer"
+                                            className="px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 hover:border-blue-200 text-2xs font-medium transition-colors cursor-pointer text-left break-words max-w-full"
                                         >
                                             + {chip}
                                         </button>
@@ -1278,27 +1285,22 @@ export default function TiketServisForm() {
                         <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">
                             Prioritas Penanganan Pelanggan
                         </label>
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                            {[
-                                { key: "Standar", label: "Standar", desc: "Reguler & seimbang" },
-                                { key: "Data Aman", label: "Data Aman", desc: "Proteksi data pelanggan" },
-                                { key: "Cepat Selesai", label: "Cepat Selesai", desc: "Kebutuhan mendesak" },
-                                { key: "Biaya Hemat", label: "Biaya Hemat", desc: "Efisiensi anggaran" }
-                            ].map((p) => {
+                        <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-4 gap-2.5">
+                            {getPriorityOptionsForCategory(selectedPerangkatDetail?.jenis_perangkat).map((p) => {
                                 const isSelected = form.prioritas_pelanggan === p.key;
                                 return (
                                     <button
                                         key={p.key}
                                         type="button"
                                         onClick={() => setForm({ ...form, prioritas_pelanggan: p.key })}
-                                        className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between min-h-[76px] ${
+                                        className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between min-h-[76px] min-w-0 cursor-pointer ${
                                             isSelected 
                                                 ? "bg-blue-50 border-blue-400 ring-2 ring-blue-500/20 text-blue-900 shadow-xs" 
                                                 : "bg-white border-slate-200 hover:bg-slate-50 text-slate-700 shadow-xs"
                                         }`}
                                     >
-                                        <div className="font-bold text-xs">{p.label}</div>
-                                        <div className="text-3xs text-slate-500 mt-1 leading-tight">{p.desc}</div>
+                                        <div className="font-bold text-xs break-words">{p.label}</div>
+                                        <div className="text-3xs text-slate-500 mt-1 leading-tight break-words">{p.desc}</div>
                                     </button>
                                 );
                             })}
@@ -1307,7 +1309,7 @@ export default function TiketServisForm() {
 
                     {/* Feature 7: SLA Service Level Agreement Package */}
                     <div className="pt-3 border-t border-slate-200">
-                        <div className="flex items-center justify-between mb-2">
+                        <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-1 mb-2">
                             <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
                                 Paket Estimasi SLA Pengecekan & Diagnosis
                             </label>
@@ -1360,156 +1362,170 @@ export default function TiketServisForm() {
                     </div>
                 </div>
 
-                {/* Feature 4: Device Credential Vault / PIN & Lock */}
-                <div className="bg-slate-50/80 p-5 rounded-2xl border border-slate-200 space-y-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200">
-                        <div className="flex items-center gap-2">
-                            <KeyRound className="w-5 h-5 text-indigo-600" />
-                            <h3 className="text-sm font-bold text-slate-900">Keamanan & Kredensial Perangkat (Vault)</h3>
-                        </div>
-                        <span className="inline-flex items-center gap-1.5 text-2xs font-medium text-slate-500 bg-white px-2.5 py-1 rounded-full border border-slate-200">
-                            <ShieldCheck className="w-3.5 h-3.5 text-indigo-500" />
-                            Hanya terlihat oleh Teknisi & Admin
-                        </span>
-                    </div>
+                {/* Feature 4: Device Credential Vault / PIN & Lock (Category-Aware) */}
+                {(() => {
+                    const vaultCfg = getVaultConfigForCategory(selectedPerangkatDetail?.jenis_perangkat);
+                    const privacyCfg = getPrivacyProtocolForCategory(selectedPerangkatDetail?.jenis_perangkat);
+                    const lockLabels = {
+                        "Tidak Ada": "Tidak Ada (Tanpa Kunci/Password)",
+                        "PIN": "PIN Angka",
+                        "Password": "Password / Kata Sandi",
+                        "Pola Kunci": "Pola Gambar (Pattern)"
+                    };
+                    const activeLockValue = vaultCfg.lockTypes.includes(form.tipe_kunci) ? form.tipe_kunci : "Tidak Ada";
+                    return (
+                        <>
+                            <div className="bg-slate-50/80 p-4 sm:p-5 rounded-2xl border border-slate-200 space-y-4">
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200">
+                                    <div className="flex items-center gap-2 min-w-0">
+                                        <KeyRound className="w-5 h-5 text-indigo-600 shrink-0" />
+                                        <h3 className="text-sm font-bold text-slate-900 break-words">{vaultCfg.title}</h3>
+                                    </div>
+                                    <span className="inline-flex items-center gap-1.5 text-2xs font-medium text-slate-500 bg-white px-2.5 py-1 rounded-full border border-slate-200 w-fit shrink-0">
+                                        <ShieldCheck className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                                        Hanya terlihat oleh Teknisi & Admin
+                                    </span>
+                                </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                                Tipe Penguncian Layar
-                            </label>
-                            <CustomSelect
-                                value={form.tipe_kunci}
-                                onChange={(e) => setForm({ ...form, tipe_kunci: e.target.value })}
-                                label="Pilih Tipe Kunci Layar"
-                            >
-                                <option value="Tidak Ada">Tidak Ada (Tanpa Kunci/Password)</option>
-                                <option value="PIN">PIN Angka</option>
-                                <option value="Password">Password / Kata Sandi</option>
-                                <option value="Pola Kunci">Pola Gambar (Pattern)</option>
-                            </CustomSelect>
-                        </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+                                            {vaultCfg.fieldLabel}
+                                        </label>
+                                        <CustomSelect
+                                            value={activeLockValue}
+                                            onChange={(e) => setForm({ ...form, tipe_kunci: e.target.value })}
+                                            label={`Pilih ${vaultCfg.fieldLabel}`}
+                                        >
+                                            {vaultCfg.lockTypes.map((lt) => (
+                                                <option key={lt} value={lt}>{lockLabels[lt] || lt}</option>
+                                            ))}
+                                        </CustomSelect>
+                                    </div>
 
-                        {form.tipe_kunci !== "Tidak Ada" && (
-                            <div>
-                                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                                    {form.tipe_kunci === "PIN" ? "Kode PIN Layar" : form.tipe_kunci === "Password" ? "Password Akun / BIOS" : "Catatan Pola Kunci"}
-                                </label>
-                                <div className="relative">
+                                    {activeLockValue !== "Tidak Ada" && (
+                                        <div>
+                                            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+                                                {activeLockValue === "PIN" ? "Kode PIN" : activeLockValue === "Password" ? "Password / Kata Sandi" : "Catatan Pola Kunci"}
+                                            </label>
+                                            <div className="relative">
+                                                <input
+                                                    type={showPassword ? "text" : "password"}
+                                                    value={form.password_perangkat}
+                                                    onChange={(e) => setForm({ ...form, password_perangkat: e.target.value })}
+                                                    placeholder={
+                                                        activeLockValue === "PIN" 
+                                                            ? "Contoh: 123456" 
+                                                            : activeLockValue === "Password" 
+                                                                ? "Masukkan password akses..." 
+                                                                : "Contoh: Pola huruf 'Z' dari kiri atas"
+                                                    }
+                                                    className="w-full pl-4 pr-11 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none transition-all font-mono shadow-sm"
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setShowPassword(!showPassword)}
+                                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors p-1"
+                                                    title={showPassword ? "Sembunyikan" : "Tampilkan"}
+                                                >
+                                                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                                <p className="text-2xs text-slate-400 leading-relaxed">
+                                    {vaultCfg.note}
+                                </p>
+                            </div>
+
+                            {/* Protokol Izin & Privasi Pelanggan (Category-Aware) */}
+                            <div className="bg-slate-50/80 p-4 sm:p-5 rounded-2xl border border-slate-200 space-y-4">
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200">
+                                    <div className="flex items-center gap-2 min-w-0">
+                                        <Shield className="w-5 h-5 text-emerald-600 shrink-0" />
+                                        <h3 className="text-sm font-bold text-slate-900 break-words">Protokol Izin & Batasan Privasi</h3>
+                                    </div>
+                                    <span className="text-2xs font-medium text-slate-500 bg-white px-2.5 py-1 rounded-full border border-slate-200 w-fit shrink-0">
+                                        Persetujuan Formal Intake
+                                    </span>
+                                </div>
+
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                    <label className={`p-3.5 rounded-xl border cursor-pointer select-none transition-all flex flex-col justify-between min-w-0 ${
+                                        form.izin_bongkar 
+                                            ? "bg-emerald-50/70 border-emerald-300 text-emerald-950 font-semibold shadow-xs" 
+                                            : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50 shadow-xs"
+                                    }`}>
+                                        <div className="flex items-start gap-2.5 min-w-0">
+                                            <input
+                                                type="checkbox"
+                                                checked={form.izin_bongkar}
+                                                onChange={(e) => setForm({ ...form, izin_bongkar: e.target.checked })}
+                                                className="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500 cursor-pointer mt-0.5 shrink-0"
+                                            />
+                                            <div className="min-w-0">
+                                                <p className="text-xs font-bold text-slate-900 break-words">{privacyCfg.bongkarTitle}</p>
+                                                <p className="text-2xs text-slate-500 font-normal mt-0.5 leading-relaxed break-words">{privacyCfg.bongkarDesc}</p>
+                                            </div>
+                                        </div>
+                                    </label>
+
+                                    <label className={`p-3.5 rounded-xl border cursor-pointer select-none transition-all flex flex-col justify-between min-w-0 ${
+                                        form.izin_akses_os 
+                                            ? "bg-emerald-50/70 border-emerald-300 text-emerald-950 font-semibold shadow-xs" 
+                                            : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50 shadow-xs"
+                                    }`}>
+                                        <div className="flex items-start gap-2.5 min-w-0">
+                                            <input
+                                                type="checkbox"
+                                                checked={form.izin_akses_os}
+                                                onChange={(e) => setForm({ ...form, izin_akses_os: e.target.checked })}
+                                                className="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500 cursor-pointer mt-0.5 shrink-0"
+                                            />
+                                            <div className="min-w-0">
+                                                <p className="text-xs font-bold text-slate-900 break-words">{privacyCfg.aksesTitle}</p>
+                                                <p className="text-2xs text-slate-500 font-normal mt-0.5 leading-relaxed break-words">{privacyCfg.aksesDesc}</p>
+                                            </div>
+                                        </div>
+                                    </label>
+
+                                    <label className={`p-3.5 rounded-xl border cursor-pointer select-none transition-all flex flex-col justify-between min-w-0 ${
+                                        form.izin_backup_mandiri 
+                                            ? "bg-emerald-50/70 border-emerald-300 text-emerald-950 font-semibold shadow-xs" 
+                                            : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50 shadow-xs"
+                                    }`}>
+                                        <div className="flex items-start gap-2.5 min-w-0">
+                                            <input
+                                                type="checkbox"
+                                                checked={form.izin_backup_mandiri}
+                                                onChange={(e) => setForm({ ...form, izin_backup_mandiri: e.target.checked })}
+                                                className="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500 cursor-pointer mt-0.5 shrink-0"
+                                            />
+                                            <div className="min-w-0">
+                                                <p className="text-xs font-bold text-slate-900 break-words">{privacyCfg.backupTitle}</p>
+                                                <p className="text-2xs text-slate-500 font-normal mt-0.5 leading-relaxed break-words">{privacyCfg.backupDesc}</p>
+                                            </div>
+                                        </div>
+                                    </label>
+                                </div>
+
+                                <div>
+                                    <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+                                        Batasan Izin Khusus Pelanggan (Jika Ada)
+                                    </label>
                                     <input
-                                        type={showPassword ? "text" : "password"}
-                                        value={form.password_perangkat}
-                                        onChange={(e) => setForm({ ...form, password_perangkat: e.target.value })}
-                                        placeholder={
-                                            form.tipe_kunci === "PIN" 
-                                                ? "Contoh: 123456" 
-                                                : form.tipe_kunci === "Password" 
-                                                    ? "Masukkan password OS / login..." 
-                                                    : "Contoh: Pola huruf 'Z' dari kiri atas"
-                                        }
-                                        className="w-full pl-4 pr-11 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none transition-all font-mono shadow-sm"
+                                        type="text"
+                                        value={form.batasan_izin}
+                                        onChange={(e) => setForm({ ...form, batasan_izin: e.target.value })}
+                                        placeholder={privacyCfg.batasanPlaceholder}
+                                        className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 outline-none transition-all shadow-sm"
                                     />
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowPassword(!showPassword)}
-                                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors p-1"
-                                        title={showPassword ? "Sembunyikan" : "Tampilkan"}
-                                    >
-                                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                                    </button>
                                 </div>
                             </div>
-                        )}
-                    </div>
-                    <p className="text-2xs text-slate-400">
-                        * PIN/Password dibutuhkan oleh teknisi untuk melakukan pengujian fungsi internal (Keyboard, Audio, Kamera, WiFi, dan QC Akhir).
-                    </p>
-                </div>
-
-                {/* Protokol Izin & Privasi Pelanggan */}
-                <div className="bg-slate-50/80 p-5 rounded-2xl border border-slate-200 space-y-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200">
-                        <div className="flex items-center gap-2">
-                            <Shield className="w-5 h-5 text-emerald-600" />
-                            <h3 className="text-sm font-bold text-slate-900">Protokol Izin & Batasan Privasi</h3>
-                        </div>
-                        <span className="text-2xs font-medium text-slate-500 bg-white px-2.5 py-1 rounded-full border border-slate-200">
-                            Persetujuan Formal Intake
-                        </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <label className={`p-3.5 rounded-xl border cursor-pointer select-none transition-all flex flex-col justify-between ${
-                            form.izin_bongkar 
-                                ? "bg-emerald-50/70 border-emerald-300 text-emerald-950 font-semibold shadow-xs" 
-                                : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50 shadow-xs"
-                        }`}>
-                            <div className="flex items-start gap-2.5">
-                                <input
-                                    type="checkbox"
-                                    checked={form.izin_bongkar}
-                                    onChange={(e) => setForm({ ...form, izin_bongkar: e.target.checked })}
-                                    className="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500 cursor-pointer mt-0.5"
-                                />
-                                <div>
-                                    <p className="text-xs font-bold text-slate-900">Izin Bongkar Hardware</p>
-                                    <p className="text-2xs text-slate-500 font-normal mt-0.5 leading-relaxed">Membuka casing & inspeksi motherboard / komponen internal</p>
-                                </div>
-                            </div>
-                        </label>
-
-                        <label className={`p-3.5 rounded-xl border cursor-pointer select-none transition-all flex flex-col justify-between ${
-                            form.izin_akses_os 
-                                ? "bg-emerald-50/70 border-emerald-300 text-emerald-950 font-semibold shadow-xs" 
-                                : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50 shadow-xs"
-                        }`}>
-                            <div className="flex items-start gap-2.5">
-                                <input
-                                    type="checkbox"
-                                    checked={form.izin_akses_os}
-                                    onChange={(e) => setForm({ ...form, izin_akses_os: e.target.checked })}
-                                    className="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500 cursor-pointer mt-0.5"
-                                />
-                                <div>
-                                    <p className="text-xs font-bold text-slate-900">Izin Akses OS</p>
-                                    <p className="text-2xs text-slate-500 font-normal mt-0.5 leading-relaxed">Login ke Windows/OS untuk pengetesan fungsi hardware & QC</p>
-                                </div>
-                            </div>
-                        </label>
-
-                        <label className={`p-3.5 rounded-xl border cursor-pointer select-none transition-all flex flex-col justify-between ${
-                            form.izin_backup_mandiri 
-                                ? "bg-emerald-50/70 border-emerald-300 text-emerald-950 font-semibold shadow-xs" 
-                                : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50 shadow-xs"
-                        }`}>
-                            <div className="flex items-start gap-2.5">
-                                <input
-                                    type="checkbox"
-                                    checked={form.izin_backup_mandiri}
-                                    onChange={(e) => setForm({ ...form, izin_backup_mandiri: e.target.checked })}
-                                    className="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500 cursor-pointer mt-0.5"
-                                />
-                                <div>
-                                    <p className="text-xs font-bold text-slate-900">Izin / Konfirmasi Backup</p>
-                                    <p className="text-2xs text-slate-500 font-normal mt-0.5 leading-relaxed">Pelanggan memahami status data & backup mandiri / persetujuan teknisi</p>
-                                </div>
-                            </div>
-                        </label>
-                    </div>
-
-                    <div>
-                        <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                            Batasan Izin Khusus Pelanggan (Jika Ada)
-                        </label>
-                        <input
-                            type="text"
-                            value={form.batasan_izin}
-                            onChange={(e) => setForm({ ...form, batasan_izin: e.target.value })}
-                            placeholder="Contoh: Jangan buka partisi D:/Kerja atau folder foto pribadi..."
-                            className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 outline-none transition-all shadow-sm"
-                        />
-                    </div>
-                </div>
+                        </>
+                    );
+                })()}
 
                 {/* Foto Kondisi Fisik Perangkat (Maks 10) */}
                 <PhotoUploadSection

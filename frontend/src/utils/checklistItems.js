@@ -557,3 +557,118 @@ export function getIntakePresetsForCategory(categoryOrJenis) {
     const cat = getDeviceCategory(categoryOrJenis);
     return INTAKE_PRESETS_BY_CATEGORY[cat] || INTAKE_PRESETS_BY_CATEGORY.other;
 }
+
+export function getPriorityOptionsForCategory(categoryOrJenis) {
+    const cat = getDeviceCategory(categoryOrJenis);
+    const secondOption = cat === "printer"
+        ? { key: "Data Aman", label: "Part & Tinta Terjaga", desc: "Jaga kebersihan & komponen bawaan" }
+        : cat === "console"
+        ? { key: "Data Aman", label: "Save & Akun Aman", desc: "Jaga save data & akun game" }
+        : cat === "dvr"
+        ? { key: "Data Aman", label: "Rekaman Aman", desc: "Proteksi rekaman & setting CCTV" }
+        : { key: "Data Aman", label: "Data Aman", desc: "Proteksi data pelanggan" };
+
+    return [
+        { key: "Standar", label: "Standar", desc: "Reguler & seimbang" },
+        secondOption,
+        { key: "Cepat Selesai", label: "Cepat Selesai", desc: "Kebutuhan mendesak" },
+        { key: "Biaya Hemat", label: "Biaya Hemat", desc: "Efisiensi anggaran" }
+    ];
+}
+
+export function getVaultConfigForCategory(categoryOrJenis) {
+    const cat = getDeviceCategory(categoryOrJenis);
+    switch (cat) {
+        case "printer":
+            return {
+                title: "Keamanan & Akses Printer (Opsional)",
+                fieldLabel: "PIN / Password Admin / WiFi Printer",
+                lockTypes: ["Tidak Ada", "PIN", "Password"],
+                note: "* Opsional: isi hanya jika printer memakai PIN/Password menu admin web atau WiFi Direct."
+            };
+        case "storage_peripheral":
+            return {
+                title: "Keamanan & Enkripsi Media Penyimpanan",
+                fieldLabel: "Kunci Enkripsi / BitLocker Drive",
+                lockTypes: ["Tidak Ada", "Password", "PIN"],
+                note: "* Diperlukan teknisi hanya jika HDD/SSD/Flashdisk terkunci BitLocker atau password enkripsi."
+            };
+        case "dvr":
+            return {
+                title: "Keamanan & Akses Admin DVR / NVR",
+                fieldLabel: "Tipe Penguncian Menu DVR",
+                lockTypes: ["Tidak Ada", "Password", "PIN", "Pola Kunci"],
+                note: "* PIN/Password/Pola admin DVR dibutuhkan teknisi untuk cek rekaman HDD, channel & QC akhir."
+            };
+        case "console":
+            return {
+                title: "Keamanan & PIN Parental Konsol",
+                fieldLabel: "Tipe Penguncian Konsol",
+                lockTypes: ["Tidak Ada", "PIN", "Password"],
+                note: "* Diperlukan teknisi jika konsol memakai PIN parental atau kunci profil untuk uji game & HDMI."
+            };
+        default:
+            return {
+                title: "Keamanan & Kredensial Perangkat (Vault)",
+                fieldLabel: "Tipe Penguncian Layar / OS",
+                lockTypes: ["Tidak Ada", "PIN", "Password", "Pola Kunci"],
+                note: "* PIN/Password dibutuhkan teknisi untuk melakukan pengujian fungsi internal dan QC Akhir."
+            };
+    }
+}
+
+export function getPrivacyProtocolForCategory(categoryOrJenis) {
+    const cat = getDeviceCategory(categoryOrJenis);
+    switch (cat) {
+        case "printer":
+            return {
+                bongkarTitle: "Izin Bongkar Unit Printer",
+                bongkarDesc: "Membuka casing, carriage, selang infus & komponen mekanik",
+                aksesTitle: "Izin Uji Cetak & Reset Counter",
+                aksesDesc: "Melakukan test print, head cleaning & reset EEPROM bila diperlukan",
+                backupTitle: "Konfirmasi Tinta & Part Bawaan",
+                backupDesc: "Pelanggan memahami penggunaan tinta uji & status part bawaan",
+                batasanPlaceholder: "Contoh: Jangan reset counter tanpa konfirmasi, jangan kuras tabung tinta..."
+            };
+        case "storage_peripheral":
+            return {
+                bongkarTitle: "Izin Buka Enclosure / Casing",
+                bongkarDesc: "Membuka casing eksternal untuk inspeksi board & konektor SATA/USB",
+                aksesTitle: "Izin Scan & Baca Direktori",
+                aksesDesc: "Membaca struktur partisi & verifikasi file hasil recovery",
+                backupTitle: "Konfirmasi Risiko Media Rusak",
+                backupDesc: "Pelanggan memahami kondisi health storage & prosedur penyelamatan data",
+                batasanPlaceholder: "Contoh: Prioritaskan folder Kerja & Foto 2025, jangan format drive..."
+            };
+        case "dvr":
+            return {
+                bongkarTitle: "Izin Bongkar Casing DVR",
+                bongkarDesc: "Membuka sasis unit untuk cek mainboard, CMOS & kabel SATA HDD",
+                aksesTitle: "Izin Akses Menu & Setting DVR",
+                aksesDesc: "Masuk ke menu sistem DVR untuk cek channel, jaringan & rekaman",
+                backupTitle: "Konfirmasi Rekaman CCTV",
+                backupDesc: "Pelanggan memahami status rekaman pada HDD & opsi reset password",
+                batasanPlaceholder: "Contoh: Jangan hapus rekaman tanggal tertentu, pertahankan IP statis..."
+            };
+        case "console":
+            return {
+                bongkarTitle: "Izin Bongkar Konsol",
+                bongkarDesc: "Membuka casing untuk pembersihan thermal, kipas & port HDMI",
+                aksesTitle: "Izin Uji Game & Sistem",
+                aksesDesc: "Menjalankan game & menu konsol untuk stress test suhu & stik",
+                backupTitle: "Konfirmasi Save Data & Akun",
+                backupDesc: "Pelanggan memahami status save data game & login akun konsol",
+                batasanPlaceholder: "Contoh: Jangan reset factory konsol, jaga akun PSN/Nintendo tetap ada..."
+            };
+        default:
+            return {
+                bongkarTitle: "Izin Bongkar Hardware",
+                bongkarDesc: "Membuka casing & inspeksi motherboard / komponen internal",
+                aksesTitle: "Izin Akses OS",
+                aksesDesc: "Login ke Windows/OS untuk pengetesan fungsi hardware & QC",
+                backupTitle: "Izin / Konfirmasi Backup",
+                backupDesc: "Pelanggan memahami status data & backup mandiri / persetujuan teknisi",
+                batasanPlaceholder: "Contoh: Jangan buka partisi D:/Kerja atau folder foto pribadi..."
+            };
+    }
+}
