@@ -315,6 +315,8 @@ export default function AttendancePage() {
     const [pendingReviewCount, setPendingReviewCount] = useState(0);
     const [loadingReviews, setLoadingReviews] = useState(false);
     const [reviewFilter, setReviewFilter] = useState("menunggu_review"); // 'menunggu_review' | 'all' | 'valid' | 'ditolak'
+    const [reviewPage, setReviewPage] = useState(1);
+    const REVIEW_PAGE_SIZE = 5;
 
     // Preview Photo Modal State
     const [previewPhotoUrl, setPreviewPhotoUrl] = useState(null);
@@ -646,6 +648,7 @@ export default function AttendancePage() {
         try {
             const res = await api.get(`/attendance/pending-reviews?status_filter=${reviewFilter}`);
             setPendingReviews(res.data.list || []);
+            setReviewPage(1);
             setPendingReviewCount(res.data.pendingCount || 0);
         } catch (err) {
             console.error("Gagal memuat daftar review presensi tugas luar:", err);
@@ -3179,7 +3182,7 @@ export default function AttendancePage() {
                             ].map((f) => (
                                 <button
                                     key={f.key}
-                                    onClick={() => setReviewFilter(f.key)}
+                                    onClick={() => { setReviewFilter(f.key); setReviewPage(1); }}
                                     className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                                         reviewFilter === f.key
                                             ? "bg-slate-900 text-white shadow-xs"
@@ -3220,8 +3223,9 @@ export default function AttendancePage() {
                             </p>
                         </div>
                     ) : (
+                        <>
                         <div className="space-y-3.5">
-                            {pendingReviews.map((item) => (
+                            {pendingReviews.slice((reviewPage - 1) * REVIEW_PAGE_SIZE, reviewPage * REVIEW_PAGE_SIZE).map((item) => (
                                 <div
                                     key={item.id}
                                     className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-2xs hover:shadow-xs transition-all space-y-4"
@@ -3306,51 +3310,53 @@ export default function AttendancePage() {
                                     </div>
 
                                     {/* Card Content Grid */}
-                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-                                        {/* Left 2 cols: Reason, GPS, Review note */}
-                                        <div className="md:col-span-2 space-y-3">
-                                            {/* Reason Box */}
-                                            <div className="p-3 bg-amber-50/70 border border-amber-200/90 rounded-xl space-y-1">
-                                                <span className="text-3xs font-extrabold text-amber-900 uppercase tracking-wider">
-                                                    {item.status === "pulang_cepat"
-                                                        ? "Alasan Kepulangan Lebih Awal:"
-                                                        : "Alasan / Penugasan Luar Karyawan:"}
-                                                </span>
-                                                <p className="text-xs font-medium text-slate-800 leading-relaxed italic">
-                                                    "{item.catatan || item.alasan_tugas_luar || "Tidak ada keterangan tertulis"}"
-                                                </p>
-                                            </div>
-
-                                            {/* Location & GPS Info */}
-                                            <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-xl space-y-2 text-xs">
-                                                <div className="flex items-center justify-between">
-                                                    <span className="text-slate-500 font-semibold flex items-center gap-1.5">
-                                                        <MapPin className="w-3.5 h-3.5 text-blue-600" />
-                                                        <span>Jarak dari Workshop Pekayon:</span>
+                                    <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_240px] gap-4 items-stretch">
+                                        {/* Left col: Reason, GPS, Review note */}
+                                        <div className="flex flex-col justify-between gap-3 min-w-0">
+                                            <div className="space-y-3">
+                                                {/* Reason Box */}
+                                                <div className="p-3 bg-amber-50/70 border border-amber-200/90 rounded-xl space-y-1">
+                                                    <span className="text-2xs font-extrabold text-amber-900 uppercase tracking-wider">
+                                                        {item.status === "pulang_cepat"
+                                                            ? "Alasan Kepulangan Lebih Awal:"
+                                                            : "Alasan / Penugasan Luar Karyawan:"}
                                                     </span>
-                                                    <span className="font-bold text-slate-800">
-                                                        {item.jarak_meter_pulang !== null && item.jarak_meter_pulang !== undefined
-                                                            ? `${item.jarak_meter_pulang} meter`
-                                                            : item.jarak_meter_masuk !== null && item.jarak_meter_masuk !== undefined
-                                                                ? `${item.jarak_meter_masuk} meter`
-                                                                : "Tidak terdeteksi"}
-                                                    </span>
+                                                    <p className="text-xs font-medium text-slate-800 leading-relaxed italic break-words">
+                                                        "{item.catatan || item.alasan_tugas_luar || "Tidak ada keterangan tertulis"}"
+                                                    </p>
                                                 </div>
 
-                                                {item.latitude_masuk !== null && item.longitude_masuk !== null && (
-                                                    <div className="flex items-center justify-between pt-1 border-t border-slate-200/60">
-                                                        <span className="text-slate-500 font-semibold">Koordinat GPS:</span>
-                                                        <a
-                                                            href={`https://www.google.com/maps?q=${item.latitude_masuk},${item.longitude_masuk}`}
-                                                            target="_blank"
-                                                            rel="noopener noreferrer"
-                                                            className="text-blue-600 hover:text-blue-800 font-bold flex items-center gap-1 hover:underline"
-                                                        >
-                                                            <span>{item.latitude_masuk.toFixed(6)}, {item.longitude_masuk.toFixed(6)}</span>
-                                                            <ExternalLink className="w-3 h-3" />
-                                                        </a>
+                                                {/* Location & GPS Info */}
+                                                <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-xl space-y-2 text-xs">
+                                                    <div className="flex flex-wrap items-center justify-between gap-1">
+                                                        <span className="text-slate-500 font-semibold flex items-center gap-1.5">
+                                                            <MapPin className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                                                            <span>Jarak dari Workshop Pekayon:</span>
+                                                        </span>
+                                                        <span className="font-bold text-slate-800 tabular-nums">
+                                                            {item.jarak_meter_pulang !== null && item.jarak_meter_pulang !== undefined
+                                                                ? `${item.jarak_meter_pulang} meter`
+                                                                : item.jarak_meter_masuk !== null && item.jarak_meter_masuk !== undefined
+                                                                    ? `${item.jarak_meter_masuk} meter`
+                                                                    : "Tidak terdeteksi"}
+                                                        </span>
                                                     </div>
-                                                )}
+
+                                                    {item.latitude_masuk !== null && item.longitude_masuk !== null && (
+                                                        <div className="flex flex-wrap items-center justify-between gap-1 pt-1.5 border-t border-slate-200/60">
+                                                            <span className="text-slate-500 font-semibold">Koordinat GPS:</span>
+                                                            <a
+                                                                href={`https://www.google.com/maps?q=${item.latitude_masuk},${item.longitude_masuk}`}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="text-blue-600 hover:text-blue-800 font-bold flex items-center gap-1 hover:underline tabular-nums"
+                                                            >
+                                                                <span>{item.latitude_masuk.toFixed(6)}, {item.longitude_masuk.toFixed(6)}</span>
+                                                                <ExternalLink className="w-3 h-3 shrink-0" />
+                                                            </a>
+                                                        </div>
+                                                    )}
+                                                </div>
                                             </div>
 
                                             {/* Reviewer Note (if reviewed) */}
@@ -3377,27 +3383,35 @@ export default function AttendancePage() {
                                         </div>
 
                                         {/* Right col: Selfie Photo Proof */}
-                                        <div className="space-y-1.5">
-                                            <span className="text-3xs font-extrabold text-slate-500 uppercase tracking-wider">
-                                                Foto Selfie Fisik:
-                                            </span>
+                                        <div className="flex flex-col space-y-1.5 min-w-0">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="text-2xs font-extrabold text-slate-500 uppercase tracking-wider">
+                                                    Foto Selfie Fisik
+                                                </span>
+                                                {(item.foto_pulang || item.foto_masuk) && (
+                                                    <span className="text-2xs font-semibold text-slate-400">
+                                                        {item.foto_pulang ? "Pulang" : "Masuk"}
+                                                    </span>
+                                                )}
+                                            </div>
                                             {item.foto_pulang || item.foto_masuk ? (
-                                                <div
+                                                <button
+                                                    type="button"
                                                     onClick={() => setPreviewPhotoUrl(resolveMedia(item.foto_pulang || item.foto_masuk))}
-                                                    className="relative aspect-4/3 rounded-xl overflow-hidden border border-slate-200 bg-slate-900 group cursor-pointer shadow-2xs hover:ring-2 hover:ring-blue-500/30 transition-all"
+                                                    className="relative h-44 sm:h-40 md:h-[172px] w-full rounded-xl overflow-hidden border border-slate-200 bg-slate-900 group cursor-pointer shadow-2xs hover:ring-2 hover:ring-blue-500/30 transition-all text-left"
                                                 >
                                                     <img
                                                         src={resolveMedia(item.foto_pulang || item.foto_masuk)}
                                                         alt="Selfie Bukti Presensi"
-                                                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                                                        className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-200"
                                                     />
-                                                    <div className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold gap-1.5 backdrop-blur-2xs">
-                                                        <Eye className="w-4 h-4" />
-                                                        <span>Lihat Detail</span>
+                                                    <div className="absolute bottom-2 right-2 px-2 py-1 rounded-lg bg-slate-900/75 text-white text-2xs font-bold flex items-center gap-1 backdrop-blur-xs">
+                                                        <Eye className="w-3 h-3" />
+                                                        <span>Perbesar</span>
                                                     </div>
-                                                </div>
+                                                </button>
                                             ) : (
-                                                <div className="p-4 bg-slate-100 rounded-xl text-center text-xs text-slate-400">
+                                                <div className="h-44 sm:h-40 md:h-[172px] p-4 bg-slate-100 rounded-xl flex items-center justify-center text-center text-xs text-slate-400 border border-dashed border-slate-200">
                                                     Tidak ada lampiran foto
                                                 </div>
                                             )}
@@ -3428,6 +3442,35 @@ export default function AttendancePage() {
                                 </div>
                             ))}
                         </div>
+                        {pendingReviews.length > REVIEW_PAGE_SIZE && (
+                            <div className="bg-white rounded-2xl border border-slate-200/80 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <span className="text-slate-500 font-medium">
+                                    Menampilkan <strong className="text-slate-800">{(reviewPage - 1) * REVIEW_PAGE_SIZE + 1}–{Math.min(reviewPage * REVIEW_PAGE_SIZE, pendingReviews.length)}</strong> dari <strong className="text-slate-800">{pendingReviews.length}</strong> data
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        disabled={reviewPage <= 1}
+                                        onClick={() => setReviewPage(p => Math.max(1, p - 1))}
+                                        className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold disabled:opacity-40 cursor-pointer"
+                                    >
+                                        Sebelumnya
+                                    </button>
+                                    <span className="px-2.5 py-1 font-bold text-slate-700 tabular-nums">
+                                        {reviewPage} / {Math.ceil(pendingReviews.length / REVIEW_PAGE_SIZE)}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        disabled={reviewPage >= Math.ceil(pendingReviews.length / REVIEW_PAGE_SIZE)}
+                                        onClick={() => setReviewPage(p => Math.min(Math.ceil(pendingReviews.length / REVIEW_PAGE_SIZE), p + 1))}
+                                        className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold disabled:opacity-40 cursor-pointer"
+                                    >
+                                        Berikutnya
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                        </>
                     )}
                 </div>
             )}
