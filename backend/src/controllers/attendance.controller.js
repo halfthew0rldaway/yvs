@@ -523,7 +523,7 @@ async function getMyHistory(req, res) {
                         OR: [{ user_id: userId }, { user_id: null }]
                     },
                 include: {
-                    user: { select: { id: true, nama: true } }
+                    user: { select: { id: true, nama: true, role: true } }
                 },
                 orderBy: [{ tanggal: "asc" }, { user_id: "asc" }]
             }),
