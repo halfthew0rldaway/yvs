@@ -293,11 +293,15 @@ export default function TiketServisList() {
     const { user, hasPermission } = useAuth();
     const canViewAllTickets = hasPermission("tickets.view_all");
     const canIntake = hasPermission("tickets.intake");
+    const canAssign = hasPermission("tickets.assign");
+    const userSpecialties = normalizeSpecialties(user?.spesialisasi);
     const [searchParams, setSearchParams] = useSearchParams();
     const [tikets, setTikets] = useState([]);
     const [filter, setFilter] = useState(() => searchParams.get("status") || "");
     const [slaFilter, setSlaFilter] = useState(""); // '' | 'express' | 'overdue' | 'warning'
-    const [scopeFilter, setScopeFilter] = useState(() => searchParams.get("scope") || "all"); // 'all' | 'my'
+    const [scopeFilter, setScopeFilter] = useState(() => searchParams.get("scope") || "all"); // 'all' | 'my' | 'specialty'
+    const [teknisiFilter, setTeknisiFilter] = useState("");
+    const [teknisiWorkload, setTeknisiWorkload] = useState([]);
     const [searchTerm, setSearchTerm] = useState(() => searchParams.get("search") || searchParams.get("q") || "");
     const [sortOrder, setSortOrder] = useState("desc"); // 'desc' | 'asc'
     const [loading, setLoading] = useState(true);
@@ -363,14 +367,26 @@ export default function TiketServisList() {
         setCurrentPage(1);
     }, [searchParams]);
 
+    const fetchTeknisiWorkload = useCallback(() => {
+        if (!canAssign) return;
+        api.get("/dashboard/teknisi-list")
+            .then((res) => setTeknisiWorkload(Array.isArray(res.data) ? res.data : []))
+            .catch(() => {});
+    }, [canAssign]);
+
+    useEffect(() => {
+        fetchTeknisiWorkload();
+    }, [fetchTeknisiWorkload]);
+
     useEffect(() => {
         fetchTikets(searchTerm, currentPage);
-    }, [currentPage, itemsPerPage, filter, slaFilter, sortOrder, scopeFilter]);
+    }, [currentPage, itemsPerPage, filter, slaFilter, sortOrder, scopeFilter, teknisiFilter]);
 
     // Real-Time SSE: Otomatis perbarui antrean tiket saat ada tiket baru atau status berubah
     useRealtimeEvent(["tiket:created", "tiket:updated"], () => {
         if (document.visibilityState === "visible") {
             fetchTikets();
+            fetchTeknisiWorkload();
         }
     });
 
@@ -401,6 +417,10 @@ export default function TiketServisList() {
 
             if (!canViewAllTickets && scopeFilter === "my" && user?.id) {
                 params.teknisi_id = user.id;
+            } else if (!canViewAllTickets && scopeFilter === "specialty" && userSpecialties.length) {
+                params.spesialisasi = userSpecialties.join(",");
+            } else if (canAssign && teknisiFilter) {
+                params.teknisi_id = teknisiFilter;
             }
 
             const res = await api.get("/tiket-servis", { params });
@@ -420,6 +440,10 @@ export default function TiketServisList() {
                 let filtered = res.data;
                 if (!canViewAllTickets && scopeFilter === "my") {
                     filtered = filtered.filter(t => t.teknisi?.id === user?.id);
+                } else if (!canViewAllTickets && scopeFilter === "specialty" && userSpecialties.length) {
+                    filtered = filtered.filter(t => normalizeSpecialties(t.recommended_specialties).some(s => userSpecialties.includes(s)));
+                } else if (canAssign && teknisiFilter) {
+                    filtered = filtered.filter(t => Number(t.teknisi?.id) === Number(teknisiFilter));
                 }
                 if (filter === "garansi_expiring") {
                     filtered = filtered.filter(t => t.warranty_status?.status === "aktif" && t.warranty_status?.sisaHari <= 7 && t.warranty_status?.sisaHari >= 0);
@@ -471,11 +495,13 @@ export default function TiketServisList() {
         setSearchTerm("");
         setFilter("");
         setSlaFilter("");
+        setTeknisiFilter("");
+        setScopeFilter("all");
         setSortOrder("desc");
         setCurrentPage(1);
     }
 
-    const hasActiveFilters = Boolean(filter || slaFilter || searchTerm);
+    const hasActiveFilters = Boolean(filter || slaFilter || searchTerm || teknisiFilter || scopeFilter !== "all");
 
     return (
         <div className="space-y-6">
@@ -736,7 +762,7 @@ export default function TiketServisList() {
 
                         {/* Technician Scope Tabs (Technicians Only) */}
                         {!canViewAllTickets && (
-                            <div className="flex items-center p-0.5 bg-slate-200/70 rounded-lg border border-slate-200/60 text-xs shrink-0 self-start sm:self-auto sm:ml-auto">
+                            <div className="flex items-center p-0.5 bg-slate-200/70 rounded-lg border border-slate-200/60 text-xs shrink-0 self-start sm:self-auto sm:ml-auto flex-wrap">
                                 <button
                                     type="button"
                                     onClick={() => {
@@ -765,10 +791,78 @@ export default function TiketServisList() {
                                 >
                                     Tiket Saya
                                 </button>
+                                {userSpecialties.length > 0 && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setScopeFilter("specialty");
+                                            setCurrentPage(1);
+                                        }}
+                                        className={`px-2.5 py-1 rounded-md font-semibold transition-all cursor-pointer ${
+                                            scopeFilter === "specialty"
+                                                ? "bg-blue-600 text-white shadow-xs"
+                                                : "text-slate-600 hover:text-slate-900"
+                                        }`}
+                                        title={`Filter antrean sesuai spesialisasi: ${userSpecialties.join(", ")}`}
+                                    >
+                                        Sesuai Keahlian ({userSpecialties.join("/")})
+                                    </button>
+                                )}
                             </div>
                         )}
                     </div>
                 </div>
+
+                {/* Mini Workload Strip for Lead / Assign Staff */}
+                {canAssign && teknisiWorkload.length > 0 && (
+                    <div className="bg-slate-50/70 border border-slate-200/80 rounded-xl p-2.5 sm:px-3 flex items-center gap-2 overflow-x-auto scrollbar-none">
+                        <span className="text-2xs font-bold text-slate-500 uppercase tracking-wider shrink-0 flex items-center gap-1.5">
+                            <Wrench className="w-3.5 h-3.5 text-blue-600" />
+                            Beban Teknisi:
+                        </span>
+                        {teknisiWorkload.map((t) => {
+                            const active = String(teknisiFilter) === String(t.id);
+                            const specs = normalizeSpecialties(t.spesialisasi);
+                            const count = Number(t.active_tickets_count || 0);
+                            return (
+                                <button
+                                    key={t.id}
+                                    type="button"
+                                    onClick={() => {
+                                        setTeknisiFilter(active ? "" : String(t.id));
+                                        setCurrentPage(1);
+                                    }}
+                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs transition-all shrink-0 cursor-pointer ${
+                                        active
+                                            ? "bg-blue-600 text-white border-blue-600 shadow-xs"
+                                            : "bg-white text-slate-700 border-slate-200 hover:border-blue-300"
+                                    }`}
+                                    title={`Filter tiket milik ${t.nama}`}
+                                >
+                                    <span className="font-semibold truncate max-w-[110px]">{t.nama.split("(")[0].trim()}</span>
+                                    {specs.length > 0 && (
+                                        <span className={`text-3xs px-1.5 py-0.2 rounded font-semibold ${
+                                            active ? "bg-blue-500 text-white" : "bg-slate-100 text-slate-600"
+                                        }`}>
+                                            {specs.join("/")}
+                                        </span>
+                                    )}
+                                    <span className={`text-3xs px-1.5 py-0.2 rounded-full font-bold ${
+                                        active
+                                            ? "bg-white/20 text-white"
+                                            : count >= 5
+                                            ? "bg-rose-100 text-rose-700"
+                                            : count === 0
+                                            ? "bg-emerald-100 text-emerald-700"
+                                            : "bg-blue-50 text-blue-700"
+                                    }`}>
+                                        {count} aktif
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                )}
             </div>
 
             {/* Standardized Contained Table with Pagination */}

@@ -136,7 +136,7 @@ const HARDWARE_KEYWORDS = [
     "charger", "adaptor", "keyboard", "touchpad", "fan", "kipas", "overheat", "panas",
     "pasta", "thermal", "motherboard", "mainboard", "ic ", "short", "konslet", "air",
     "tumpah", "ram", "ssd", "hdd", "harddisk", "port", "usb", "hdmi", "speaker", "engsel",
-    "psu", "power supply", "vga", "gpu", "rakit"
+    "psu", "power supply", "vga", "gpu", "rakit", "dvr", "nvr", "cctv", "hdmi", "konsol", "stik"
 ];
 
 /**
@@ -156,7 +156,7 @@ function inferRecommendedSpecialties({ jenis_perangkat, keluhan } = {}) {
         recommended.add("Software");
     }
 
-    const isHardwareDevice = ["laptop", "desktop pc", "pc", "smartphone", "tablet", "penyimpanan", "aksesoris"]
+    const isHardwareDevice = ["laptop", "desktop pc", "pc", "smartphone", "tablet", "penyimpanan", "aksesoris", "konsol", "console", "dvr", "nvr", "cctv"]
         .some((item) => device.includes(item));
     if (HARDWARE_KEYWORDS.some((kw) => text.includes(kw)) || (isHardwareDevice && !recommended.has("Software") && !recommended.has("Printer"))) {
         recommended.add("Hardware");

@@ -495,6 +495,7 @@ model RepairWiki {
   tingkat_sukses    Int?     @default(90)
   sumber_tiket_id   Int?
   user_id           Int?
+  status            String    @default("published") @db.VarChar(30) // "published" | "pending_review"
   is_public         Boolean   @default(false)
   public_slug       String?   @db.VarChar(180)
   public_summary    String?   @db.VarChar(320)
@@ -510,6 +511,7 @@ model RepairWiki {
   @@index([kategori])
   @@index([public_slug])
   @@index([is_public, published_at])
+  @@index([status])
 }
 
 // Fitur Notifikasi & Memo Kolaborasi Teknisi - Admin

@@ -1,5 +1,5 @@
 const prisma = require("../config/database");
-const { PERMISSIONS } = require("../config/permissions");
+const { PERMISSIONS, RESERVED_ROLE_PERMISSIONS, SENSITIVE_PERMISSIONS, VIEW_IMPLICATIONS, FORM_DEPENDENCIES, buildRolePresets } = require("../config/permissions");
 const { recordActivity } = require("../services/activityLog.service");
 
 function slugify(value) {
@@ -19,9 +19,28 @@ async function pickAutoIcon() {
 }
 
 async function getCatalog(req, res) {
-    const reserved = new Set(["roles.manage", "users.view", "users.manage", "system.settings"]);
-    const catalog = PERMISSIONS.filter(([code]) => !reserved.has(code)).map(([code, module, action, label]) => ({ code, module, action, label }));
+    const reserved = new Set(RESERVED_ROLE_PERMISSIONS);
+    const catalog = PERMISSIONS.filter(([code]) => !reserved.has(code)).map(([code, module, action, label]) => ({
+        code, module, action, label,
+        sensitive: Boolean(SENSITIVE_PERMISSIONS[code]),
+        risk_note: SENSITIVE_PERMISSIONS[code] || null
+    }));
     return res.json(catalog);
+}
+
+// Editor guidance: templates, derived-grant rules, and reserved codes. Kept separate
+// from the catalog so the catalog response shape stays backward compatible.
+async function getPresets(req, res) {
+    try {
+        return res.json({
+            presets: buildRolePresets(),
+            view_implications: VIEW_IMPLICATIONS,
+            form_dependencies: FORM_DEPENDENCIES,
+            reserved: RESERVED_ROLE_PERMISSIONS
+        });
+    } catch (error) {
+        return res.status(500).json({ message: "Gagal memuat rekomendasi peran" });
+    }
 }
 
 async function getAll(req, res) {
@@ -111,4 +130,4 @@ async function remove(req, res) {
     } catch (error) { return res.status(500).json({ message: "Gagal menghapus peran", error: error.message }); }
 }
 
-module.exports = { getCatalog, getAll, create, update, remove };
+module.exports = { getCatalog, getPresets, getAll, create, update, remove };

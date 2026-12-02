@@ -7,6 +7,10 @@ function canPublishPublicWiki(authorization) {
     return Boolean(authorization?.is_super_admin || hasPermission(authorization, "marketing.manage"));
 }
 
+function canManageInternalWiki(authorization) {
+    return Boolean(authorization?.is_super_admin || hasPermission(authorization, "wiki.manage"));
+}
+
 function buildPublicSlugBase(judul) {
     const base = String(judul || "panduan-yvs")
         .toLowerCase()
@@ -38,40 +42,58 @@ async function generateUniquePublicSlug(judul, excludeId = null) {
 // Mengambil seluruh entri wiki reparasi (dengan filter dan pagination)
 async function getAll(req, res) {
     try {
-        const { search, merek, kategori, tingkat_kesulitan, visibility } = req.query;
+        const { search, merek, kategori, tingkat_kesulitan, visibility, status } = req.query;
         const { isPaginated, page, limit, skip } = parsePagination(req.query);
-        const where = {};
+        const canManage = canManageInternalWiki(req.authorization);
+        const andConditions = [];
+
+        if (status === "pending_review") {
+            andConditions.push(canManage ? { status: "pending_review" } : { status: "pending_review", user_id: req.user?.id });
+        } else if (status === "published") {
+            andConditions.push({ status: "published" });
+        } else if (!canManage) {
+            andConditions.push({
+                OR: [
+                    { status: "published" },
+                    ...(req.user?.id ? [{ status: "pending_review", user_id: req.user.id }] : [])
+                ]
+            });
+        }
 
         if (visibility === "public") {
-            where.is_public = true;
+            andConditions.push({ is_public: true });
         } else if (visibility === "internal") {
-            where.is_public = false;
+            andConditions.push({ is_public: false });
         }
 
         if (merek && merek !== "all") {
-            where.merek = { equals: merek };
+            andConditions.push({ merek: { equals: merek } });
         }
 
         if (kategori && kategori !== "all") {
-            where.kategori = { equals: kategori };
+            andConditions.push({ kategori: { equals: kategori } });
         }
 
         if (tingkat_kesulitan && tingkat_kesulitan !== "all") {
-            where.tingkat_kesulitan = { equals: tingkat_kesulitan };
+            andConditions.push({ tingkat_kesulitan: { equals: tingkat_kesulitan } });
         }
 
         if (search && search.trim() !== "") {
             const q = search.trim();
-            where.OR = [
-                { judul: { contains: q } },
-                { gejala: { contains: q } },
-                { penyebab: { contains: q } },
-                { solusi_langkah: { contains: q } },
-                { komponen_terkait: { contains: q } },
-                { model_seri: { contains: q } },
-                { merek: { contains: q } },
-            ];
+            andConditions.push({
+                OR: [
+                    { judul: { contains: q } },
+                    { gejala: { contains: q } },
+                    { penyebab: { contains: q } },
+                    { solusi_langkah: { contains: q } },
+                    { komponen_terkait: { contains: q } },
+                    { model_seri: { contains: q } },
+                    { merek: { contains: q } },
+                ]
+            });
         }
+
+        const where = andConditions.length ? { AND: andConditions } : {};
 
         const include = {
             user: { select: { id: true, nama: true, role: true } },
@@ -139,6 +161,7 @@ async function getSuggestions(req, res) {
 
         const wikis = await prisma.repairWiki.findMany({
             where: {
+                status: "published",
                 OR: whereConditions
             },
             include: {
@@ -203,7 +226,8 @@ async function create(req, res) {
             return res.status(400).json({ message: "Judul, Gejala, dan Langkah Solusi wajib diisi!" });
         }
 
-        const wantsPublic = is_public === true || is_public === "true";
+        const canPublishInternal = canManageInternalWiki(req.authorization);
+        const wantsPublic = canPublishInternal && (is_public === true || is_public === "true");
         if (wantsPublic && !canPublishPublicWiki(req.authorization)) {
             return res.status(403).json({
                 message: "Hanya Admin atau Pimpinan yang berwenang menerbitkan artikel ke Portal Pelanggan. Simpan sebagai draft internal terlebih dahulu."
@@ -216,6 +240,7 @@ async function create(req, res) {
         const cleanSummary = public_summary ? String(public_summary).trim().slice(0, 320) : null;
         const cleanPersona = target_persona ? String(target_persona).trim().slice(0, 100) : null;
         const publicSlug = wantsPublic ? await generateUniquePublicSlug(cleanJudul) : null;
+        const wikiStatus = canPublishInternal ? "published" : "pending_review";
 
         let resolvedBrandId = brand_id ? Number(brand_id) : null;
         if (!resolvedBrandId && cleanMerek) {
@@ -240,6 +265,7 @@ async function create(req, res) {
                 estimasi_waktu: estimasi_waktu || "1-2 Jam",
                 tingkat_sukses: tingkat_sukses ? Number(tingkat_sukses) : 90,
                 sumber_tiket_id: sumber_tiket_id ? Number(sumber_tiket_id) : null,
+                status: wikiStatus,
                 is_public: wantsPublic,
                 public_slug: publicSlug,
                 public_summary: cleanSummary,
@@ -257,12 +283,17 @@ async function create(req, res) {
             data: {
                 user_id: req.user.id,
                 user_nama: req.user.nama || "User",
-                action: `Menambahkan panduan wiki reparasi: "${judul}" (${merek || "Umum"} ${model_seri || ""})`,
+                action: `${wikiStatus === "pending_review" ? "Mengusulkan draft" : "Menambahkan"} panduan wiki reparasi: "${judul}" (${merek || "Umum"} ${model_seri || ""})`,
                 entity: `Wiki #${wiki.id}`
             }
         });
 
-        return res.status(201).json({ message: "Panduan wiki berhasil disimpan", data: wiki });
+        return res.status(201).json({
+            message: wikiStatus === "pending_review"
+                ? "Draft panduan wiki dikirim untuk ditinjau Kepala Teknisi/Admin"
+                : "Panduan wiki berhasil disimpan",
+            data: wiki
+        });
     } catch (error) {
         return res.status(500).json({ message: "Gagal menyimpan panduan wiki", error: error.message });
     }
@@ -308,6 +339,9 @@ async function createFromTicket(req, res) {
             where: { nama: { equals: tiket.perangkat.merek.trim() } }
         });
 
+        const canPublishInternal = canManageInternalWiki(req.authorization);
+        const wikiStatus = canPublishInternal ? "published" : "pending_review";
+
         const wiki = await prisma.repairWiki.create({
             data: {
                 brand_id: foundBrand ? foundBrand.id : null,
@@ -323,6 +357,7 @@ async function createFromTicket(req, res) {
                 estimasi_waktu: "1-2 Jam",
                 tingkat_sukses: 95,
                 sumber_tiket_id: tiket.id,
+                status: wikiStatus,
                 user_id: req.user.id
             },
             include: {
@@ -335,12 +370,17 @@ async function createFromTicket(req, res) {
             data: {
                 user_id: req.user.id,
                 user_nama: req.user.nama || "User",
-                action: `Mengonversi solusi Tiket #${tiket.nomor_tiket} menjadi Pustaka Wiki: "${wiki.judul}"`,
+                action: `${wikiStatus === "pending_review" ? "Mengusulkan draft" : "Mengonversi"} solusi Tiket #${tiket.nomor_tiket} menjadi Pustaka Wiki: "${wiki.judul}"`,
                 entity: `Wiki #${wiki.id}`
             }
         });
 
-        return res.status(201).json({ message: "Berhasil menyimpan solusi tiket ke Pustaka Wiki Toko!", data: wiki });
+        return res.status(201).json({
+            message: wikiStatus === "pending_review"
+                ? "Usulan solusi tiket dikirim ke antrean review Kepala Teknisi!"
+                : "Berhasil menyimpan solusi tiket ke Pustaka Wiki Toko!",
+            data: wiki
+        });
     } catch (error) {
         return res.status(500).json({ message: "Gagal menyimpan solusi ke wiki", error: error.message });
     }
@@ -449,12 +489,46 @@ async function remove(req, res) {
     }
 }
 
+// Menyetujui & menerbitkan draft usulan wiki teknisi (Kepala Teknisi / Admin)
+async function approve(req, res) {
+    try {
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id) || id < 1) {
+            return res.status(400).json({ message: "ID entri wiki tidak valid" });
+        }
+        const existing = await prisma.repairWiki.findUnique({ where: { id } });
+        if (!existing) {
+            return res.status(404).json({ message: "Entri wiki tidak ditemukan" });
+        }
+        const updated = await prisma.repairWiki.update({
+            where: { id },
+            data: { status: "published" },
+            include: {
+                user: { select: { id: true, nama: true } },
+                brand: true
+            }
+        });
+        await prisma.activityLog.create({
+            data: {
+                user_id: req.user.id,
+                user_nama: req.user.nama || "User",
+                action: `Menyetujui & menerbitkan draft Repair Wiki: "${updated.judul}"`,
+                entity: `Wiki #${id}`
+            }
+        }).catch(() => {});
+        return res.json({ message: "Draft wiki disetujui & diterbitkan", data: updated });
+    } catch (error) {
+        return res.status(500).json({ message: "Gagal menyetujui draft wiki", error: error.message });
+    }
+}
+
 module.exports = {
     getAll,
     getSuggestions,
     getById,
     create,
     createFromTicket,
+    approve,
     update,
     remove
 };

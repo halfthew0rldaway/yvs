@@ -73,7 +73,7 @@ const HARDWARE_KEYWORDS = [
     "charger", "adaptor", "keyboard", "touchpad", "fan", "kipas", "overheat", "panas",
     "pasta", "thermal", "motherboard", "mainboard", "ic ", "short", "konslet", "air",
     "tumpah", "ram", "ssd", "hdd", "harddisk", "port", "usb", "hdmi", "speaker",
-    "psu", "power supply", "vga", "gpu", "rakit"
+    "psu", "power supply", "vga", "gpu", "rakit", "dvr", "nvr", "cctv", "konsol", "stik"
 ];
 
 export function inferRecommendedSpecialties({ jenis_perangkat, keluhan } = {}) {
@@ -87,7 +87,7 @@ export function inferRecommendedSpecialties({ jenis_perangkat, keluhan } = {}) {
     if (SOFTWARE_KEYWORDS.some((kw) => text.includes(kw))) {
         matched.add("Software");
     }
-    const isHardwareDevice = ["laptop", "desktop pc", "pc", "smartphone", "tablet", "penyimpanan", "aksesoris"]
+    const isHardwareDevice = ["laptop", "desktop pc", "pc", "smartphone", "tablet", "penyimpanan", "aksesoris", "konsol", "console", "dvr", "nvr", "cctv"]
         .some((item) => device.includes(item));
     if (HARDWARE_KEYWORDS.some((kw) => text.includes(kw)) || (isHardwareDevice && !matched.has("Software") && !matched.has("Printer"))) {
         matched.add("Hardware");

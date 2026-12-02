@@ -5,6 +5,7 @@ const fs = require("fs");
 const { parsePagination, buildPaginationResponse } = require("../utils/pagination");
 const { normalizeEmail, normalizeName } = require("../utils/normalize");
 const { normalizeSpecialties, parseSpecialtiesInput } = require("../utils/technicianSpecialties");
+const { recordActivity } = require("../services/activityLog.service");
 
 function formatUsersWithStats(users) {
     return users.map(user => {
@@ -527,6 +528,18 @@ async function updateUser(req, res) {
             }
         });
 
+        if (parsedSpec.provided) {
+            const oldSpecs = normalizeSpecialties(user.spesialisasi);
+            const newSpecs = parsedSpec.value;
+            if (oldSpecs.join(",") !== newSpecs.join(",")) {
+                await recordActivity({
+                    req,
+                    action: `Mengubah spesialisasi teknis ${updated.nama} (${oldSpecs.join(", ") || "-"} → ${newSpecs.join(", ") || "-"})`,
+                    entity: "user"
+                }).catch(() => {});
+            }
+        }
+
         return res.json({
             message: "User berhasil diperbarui",
             data: { ...updated, spesialisasi: normalizeSpecialties(updated.spesialisasi) }
@@ -541,17 +554,29 @@ async function updateUserRoles(req, res) {
         const id = Number(req.params.id);
         const { roleIds } = req.body;
         if (!Array.isArray(roleIds) || !roleIds.length) return res.status(400).json({ message: "Pilih minimal satu peran" });
-        const user = await prisma.user.findUnique({ where: { id } });
+        const user = await prisma.user.findUnique({
+            where: { id },
+            include: { user_roles: { include: { role: { select: { name: true } } } } }
+        });
         if (!user) return res.status(404).json({ message: "User tidak ditemukan" });
         const uniqueRoleIds = [...new Set(roleIds.map(Number))];
         const roles = await prisma.role.findMany({ where: { id: { in: uniqueRoleIds } } });
         if (roles.length !== uniqueRoleIds.length) return res.status(400).json({ message: "Satu atau lebih peran tidak ditemukan" });
         const primaryRole = roles.find(role => role.id === uniqueRoleIds[0]);
+        const oldRoleNames = (user.user_roles || []).map(ur => ur.role?.name).filter(Boolean);
+        const newRoleNames = roles.map(r => r.name);
         await prisma.$transaction([
             prisma.userRole.deleteMany({ where: { user_id: id } }),
             prisma.userRole.createMany({ data: uniqueRoleIds.map(role_id => ({ user_id: id, role_id })) }),
             prisma.user.update({ where: { id }, data: { role: primaryRole.slug, auth_version: { increment: 1 } } })
         ]);
+        if (oldRoleNames.join(",") !== newRoleNames.join(",")) {
+            await recordActivity({
+                req,
+                action: `Mengubah peran akses ${user.nama} (${oldRoleNames.join(", ") || user.role} → ${newRoleNames.join(", ")})`,
+                entity: "user"
+            }).catch(() => {});
+        }
         return res.json({ message: "Peran pengguna berhasil diperbarui" });
     } catch (error) {
         return res.status(500).json({ message: "Gagal memperbarui peran pengguna", error: error.message });

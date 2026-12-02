@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
     CheckCircle2, ShieldCheck, Wrench, UserRound, Laptop, Monitor,
-    Printer, Smartphone, HardDrive, Gamepad2, Boxes, MessageSquareText
+    Printer, Smartphone, HardDrive, Gamepad2, Boxes, MessageSquareText, Video
 } from "lucide-react";
 import api from "../../services/api";
 
@@ -13,6 +13,7 @@ const DEVICE_TYPES = [
     { value: "Smartphone", label: "Smartphone", icon: Smartphone },
     { value: "Penyimpanan (HDD/SSD)", label: "HDD / SSD", icon: HardDrive },
     { value: "Konsol Game", label: "Konsol Game", icon: Gamepad2 },
+    { value: "DVR / CCTV", label: "DVR / CCTV", icon: Video },
     { value: "Lainnya", label: "Lainnya", icon: Boxes }
 ];
 const emptyForm = {

@@ -15,7 +15,7 @@ const { computeCustomerStatsAndBadges } = require("../utils/customerBadges");
 const { recordActivity } = require("../services/activityLog.service");
 const { relocateTicketMedia } = require("../services/mediaStorage");
 const { hasPermission } = require("../services/authorization.service");
-const { inferRecommendedSpecialties, normalizeSpecialties } = require("../utils/technicianSpecialties");
+const { inferRecommendedSpecialties, normalizeSpecialties, parseSpecialtiesInput } = require("../utils/technicianSpecialties");
 
 function formatTicketSpecialtyMetadata(ticket) {
     if (!ticket) return ticket;
@@ -48,7 +48,11 @@ const STATUS_TRANSITIONS = {
 async function getAll(req, res) {
     try {
         const canViewInvoices = hasPermission(req.authorization, "invoices.view");
-        const { status, teknisi_id, search, sortOrder, sla_paket, sla_urgency } = req.query;
+        const { status, teknisi_id, search, sortOrder, sla_paket, sla_urgency, spesialisasi } = req.query;
+        const parsedSpecFilter = parseSpecialtiesInput(spesialisasi);
+        if (parsedSpecFilter.error) {
+            return res.status(400).json({ message: parsedSpecFilter.error });
+        }
         const { isPaginated, page, limit, skip } = parsePagination(req.query);
         const andConditions = [];
 
@@ -159,20 +163,43 @@ async function getAll(req, res) {
             child_claims: { select: { id: true, nomor_tiket: true, status: true } },
         };
 
-        if (!isPaginated) {
+        if (!isPaginated || parsedSpecFilter.value?.length) {
             const tikets = await prisma.tiketServis.findMany({
                 where,
                 include,
                 orderBy,
             });
 
-            const enrichedTikets = tikets.map(t => formatTicketSpecialtyMetadata({
+            let enrichedTikets = tikets.map(t => formatTicketSpecialtyMetadata({
                 ...t,
                 warranty_status: getWarrantyStatus(t),
                 sla_status: getSlaStatus(t)
             }));
 
-            return res.json(enrichedTikets);
+            if (parsedSpecFilter.value?.length) {
+                enrichedTikets = enrichedTikets.filter(t =>
+                    parsedSpecFilter.value.some(spec => t.recommended_specialties.includes(spec))
+                );
+            }
+
+            if (!isPaginated) {
+                return res.json(enrichedTikets);
+            }
+
+            const now = new Date();
+            const in7days = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+            const countBase = !hasPermission(req.authorization, "tickets.view_all")
+                ? { OR: [{ teknisi_id: req.user.id }, { teknisi_id: null, status: { notIn: ["selesai", "diambil", "dibatalkan"] } }] }
+                : {};
+            const [unassignedCount, expiringWarrantyCount, expressCount, overdueCount] = await Promise.all([
+                prisma.tiketServis.count({ where: { teknisi_id: null, status: { notIn: ["selesai", "diambil", "dibatalkan"] } } }),
+                prisma.tiketServis.count({ where: { ...countBase, garansi_berakhir_at: { gte: now, lte: in7days } } }),
+                prisma.tiketServis.count({ where: { ...countBase, status: { notIn: ["selesai", "diambil", "dibatalkan"] }, sla_paket: "express" } }),
+                prisma.tiketServis.count({ where: { AND: [countBase, { OR: [{ status: { in: ["diterima", "didiagnosis"] }, target_pengecekan_at: { lt: now } }, { status: { in: ["disetujui", "dalam_perbaikan"] }, target_selesai_at: { lt: now } }] }] } })
+            ]);
+            return res.json(buildPaginationResponse(enrichedTikets.slice(skip, skip + limit), enrichedTikets.length, page, limit, {
+                counts: { unassigned: unassignedCount, expiringWarranty: expiringWarrantyCount, express: expressCount, overdue: overdueCount }
+            }));
         }
 
         const now = new Date();

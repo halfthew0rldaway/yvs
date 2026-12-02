@@ -33,7 +33,8 @@ const PERMISSIONS = [
     ["sop.view", "sop", "view", "Melihat dokumen SOP operasional"],
     ["sop.manage", "sop", "manage", "Membuat, mengubah, dan menghapus dokumen SOP"],
     ["wiki.view", "wiki", "view", "Melihat pustaka Repair Wiki"],
-    ["wiki.manage", "wiki", "manage", "Mengelola pustaka Repair Wiki"],
+    ["wiki.contribute", "wiki", "contribute", "Mengusulkan draft artikel Repair Wiki untuk ditinjau"],
+    ["wiki.manage", "wiki", "manage", "Mengelola dan menyetujui pustaka Repair Wiki"],
     ["attendance.self", "attendance", "self", "Melakukan presensi pribadi"],
     ["attendance.exempt", "attendance", "exempt", "Dikecualikan dari kewajiban presensi"],
     ["attendance.review", "attendance", "review", "Melihat dan meninjau presensi"],
@@ -57,7 +58,7 @@ const PERMISSIONS = [
 const TEKNISI_BASE_PERMISSIONS = [
     "dashboard.view", "customers.view", "devices.view", "tickets.view", "tickets.claim",
     "tickets.diagnosis", "tickets.repair", "tickets.qc", "inventory.view", "inventory.use",
-    "invoices.view", "suppliers.view", "sop.view", "wiki.view", "attendance.self", "loaners.view"
+    "invoices.view", "suppliers.view", "sop.view", "wiki.view", "wiki.contribute", "attendance.self", "loaners.view"
 ];
 
 const FRONTMAN_BASE_PERMISSIONS = [
@@ -126,4 +127,94 @@ function expandPermissions(codes = []) {
     return [...expanded];
 }
 
-module.exports = { PERMISSIONS, DEFAULT_ROLE_PERMISSIONS, DEFAULT_ROLE_METADATA, expandPermissions };
+// Reserved for Super Admin; never offered in the assignable role catalog.
+const RESERVED_ROLE_PERMISSIONS = ["roles.manage", "users.view", "users.manage", "system.settings"];
+
+// High-impact capabilities that deserve an explicit review before granting.
+const SENSITIVE_PERMISSIONS = {
+    "tickets.cancel": "Membatalkan tiket dapat mengembalikan stok sparepart dan menghentikan proses servis.",
+    "tickets.view_all": "Membuka seluruh antrean tiket termasuk data pelanggan milik teknisi lain.",
+    "invoices.manage": "Mengubah nominal tagihan, diskon, dan pembayaran pelanggan.",
+    "invoices.report": "Membuka laporan omzet dan keuangan toko.",
+    "dashboard.report": "Membuka KPI bisnis dan pendapatan.",
+    "inventory.manage": "Mengubah harga beli/jual dan stok sparepart (HPP).",
+    "attendance.adjust": "Mengoreksi data presensi karyawan.",
+    "attendance.policy": "Mengubah aturan jam kerja dan geofence presensi.",
+    "attendance.exempt": "Membebaskan pengguna dari kewajiban presensi.",
+    "audit.view": "Membuka log audit seluruh aktivitas staf.",
+    "marketing.manage": "Membuat promo diskon yang langsung memengaruhi invoice.",
+    "system.database": "Mengekspor seluruh database (data pribadi pelanggan).",
+    "system.database_maintain": "Menormalisasi data massal dan menghapus log lama."
+};
+
+// Templates beyond the seeded roles, offered only as editor starting points.
+const EXTRA_ROLE_TEMPLATES = {
+    logistik: {
+        name: "Staf Logistik / Gudang",
+        description: "Mengelola stok sparepart, restock, supplier, dan klaim RMA.",
+        permissions: ["dashboard.view", "inventory.view", "inventory.manage", "inventory.use", "suppliers.view", "suppliers.manage", "tickets.view", "sop.view", "attendance.self"]
+    },
+    marketing: {
+        name: "Staf Marketing / CRM",
+        description: "Mengelola promosi, kampanye, dan follow-up retensi pelanggan.",
+        permissions: ["dashboard.view", "customers.view", "crm.view", "marketing.view", "marketing.manage", "marketing.report", "sop.view", "attendance.self"]
+    },
+    hrd: {
+        name: "HRD / Personalia",
+        description: "Meninjau presensi, cuti, dan proses rekrutmen.",
+        permissions: ["dashboard.view", "attendance.self", "attendance.review", "attendance.adjust", "recruitment.view", "recruitment.manage", "sop.view"]
+    }
+};
+
+// Name keywords used only to suggest (never auto-apply) a template.
+const TEMPLATE_KEYWORDS = {
+    "kepala-teknisi": ["kepala teknisi", "lead teknisi", "koordinator teknisi", "supervisor teknisi", "senior teknisi", "head teknisi"],
+    "kepala-frontliner": ["kepala frontliner", "kepala cs", "lead cs", "supervisor cs", "koordinator cs", "kepala frontman", "head cs"],
+    teknisi: ["teknisi", "technician", "mekanik", "servis"],
+    frontman: ["frontman", "frontliner", "front desk", "cs", "customer service", "kasir", "service advisor"],
+    pimpinan: ["pimpinan", "owner", "manajer", "manager", "direktur", "gm"],
+    admin: ["admin", "administrator", "operasional"],
+    logistik: ["logistik", "gudang", "sparepart", "inventory", "purchasing"],
+    marketing: ["marketing", "crm", "promosi", "sosmed"],
+    hrd: ["hrd", "hr", "personalia", "rekrutmen"]
+};
+
+function assignableCodes() {
+    const reserved = new Set(RESERVED_ROLE_PERMISSIONS);
+    return new Set(PERMISSIONS.map(([code]) => code).filter(code => !reserved.has(code)));
+}
+
+/** Presets exposed to the role editor, filtered to assignable, known codes. */
+function buildRolePresets() {
+    const allowed = assignableCodes();
+    const clean = codes => [...new Set(codes)].filter(code => allowed.has(code));
+    const seeded = Object.entries(DEFAULT_ROLE_PERMISSIONS).map(([key, codes]) => ({
+        key,
+        name: DEFAULT_ROLE_METADATA[key]?.name || key,
+        description: DEFAULT_ROLE_METADATA[key]?.description || "",
+        source: "default",
+        keywords: TEMPLATE_KEYWORDS[key] || [],
+        permissions: clean(codes)
+    }));
+    const extras = Object.entries(EXTRA_ROLE_TEMPLATES).map(([key, template]) => ({
+        key,
+        name: template.name,
+        description: template.description,
+        source: "template",
+        keywords: TEMPLATE_KEYWORDS[key] || [],
+        permissions: clean(template.permissions)
+    }));
+    return [...seeded, ...extras];
+}
+
+module.exports = {
+    PERMISSIONS,
+    DEFAULT_ROLE_PERMISSIONS,
+    DEFAULT_ROLE_METADATA,
+    VIEW_IMPLICATIONS,
+    FORM_DEPENDENCIES,
+    RESERVED_ROLE_PERMISSIONS,
+    SENSITIVE_PERMISSIONS,
+    buildRolePresets,
+    expandPermissions
+};

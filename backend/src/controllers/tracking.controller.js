@@ -575,7 +575,7 @@ function serializePublicArticle(wiki, includeBody = false) {
 async function getPublicArticles(req, res) {
     try {
         const { search, persona, kategori } = req.query;
-        const where = { is_public: true };
+        const where = { is_public: true, status: "published" };
 
         if (persona && persona !== "all") {
             where.target_persona = { equals: String(persona).trim() };
@@ -622,6 +622,7 @@ async function getPublicArticleBySlug(req, res) {
         const wiki = await prisma.repairWiki.findFirst({
             where: {
                 is_public: true,
+                status: "published",
                 OR: [
                     { public_slug: rawSlug },
                     ...(numericFallback ? [{ id: Number(numericFallback[1]) }] : []),

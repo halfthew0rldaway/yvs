@@ -15,7 +15,8 @@ import {
     getChecklistValue, 
     getHardwareChecklistForCategory, 
     getQcChecklistForCategory, 
-    getDeviceCategory 
+    getDeviceCategory,
+    getIntakePresetsForCategory
 } from "../../utils/checklistItems";
 import SlaBadge, { SlaCountdownCard, SLA_PENGERJAAN_PACKAGES } from "../../components/SlaBadge";
 import DefectMapperModal, { DefectMapBadge } from "../../components/DefectMapperModal";
@@ -1725,7 +1726,7 @@ export default function TiketServisDetail() {
                                     {isEditingKelengkapan ? (
                                         <div className="mt-1.5 space-y-2 bg-blue-50/40 p-2.5 sm:p-3 rounded-xl border border-blue-200">
                                             <div className="flex flex-wrap gap-1.5">
-                                                {["Unit Only", "Adaptor / Charger", "Tas / Sleeve", "Kabel Power", "Mouse", "Dus / Box"].map((chip) => (
+                                                {getIntakePresetsForCategory(deviceCategory).kelengkapanPresets.map((chip) => (
                                                     <button
                                                         key={chip}
                                                         type="button"
@@ -3487,7 +3488,7 @@ export default function TiketServisDetail() {
                         </div>
 
                         <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end md:justify-start shrink-0">
-                            {tiket.diagnosis && hasPermission("wiki.manage") && (
+                            {tiket.diagnosis && (hasPermission("wiki.manage") || hasPermission("wiki.contribute")) && (
                                 <button
                                     type="button"
                                     onClick={(e) => {
@@ -3496,10 +3497,10 @@ export default function TiketServisDetail() {
                                     }}
                                     disabled={isSavingToWiki}
                                     className="mini-btn text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border-indigo-200"
-                                    title="Simpan hasil diagnosis & solusi tiket ini sebagai artikel di Wiki Toko"
+                                    title={hasPermission("wiki.manage") ? "Simpan hasil diagnosis & solusi tiket ini sebagai artikel di Wiki Toko" : "Usulkan hasil diagnosis & solusi tiket sebagai draft Wiki untuk ditinjau Kepala Teknisi"}
                                 >
                                     <Plus className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                                    <span>{isSavingToWiki ? "Menyimpan..." : "Simpan Solusi ke Wiki"}</span>
+                                    <span>{isSavingToWiki ? "Menyimpan..." : hasPermission("wiki.manage") ? "Simpan Solusi ke Wiki" : "Usulkan ke Wiki"}</span>
                                 </button>
                             )}
                             <Link
@@ -3976,6 +3977,7 @@ export default function TiketServisDetail() {
                 onClose={() => setIsDefectModalOpen(false)}
                 value={tiket?.defect_map}
                 onChange={handleSaveDefectMap}
+                deviceCategory={tiket?.perangkat?.jenis_perangkat}
                 readOnly={!(hasPermission("tickets.intake") || (hasPermission("tickets.repair") && isAssignedToMe)) || isLocked}
                 title={`Peta Cacat Fisik: ${tiket?.perangkat?.merek || ""} ${tiket?.perangkat?.model || ""}`}
             />

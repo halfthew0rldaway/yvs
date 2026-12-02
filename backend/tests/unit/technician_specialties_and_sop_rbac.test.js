@@ -6,10 +6,14 @@ const {
     inferRecommendedSpecialties,
     hasMatchingSpecialty
 } = require("../../src/utils/technicianSpecialties");
-const { expandPermissions } = require("../../src/config/permissions");
+const { expandPermissions, buildRolePresets, RESERVED_ROLE_PERMISSIONS } = require("../../src/config/permissions");
 const prisma = require("../../src/config/database");
 const userController = require("../../src/controllers/user.controller");
 const dashboardController = require("../../src/controllers/dashboard.controller");
+const roleController = require("../../src/controllers/role.controller");
+const repairWikiController = require("../../src/controllers/repair-wiki.controller");
+const tiketController = require("../../src/controllers/tiket-servis.controller");
+const { normalizeDeviceType } = require("../../src/utils/normalize");
 
 function mockRes() {
     const out = { statusCode: 200, body: null };
@@ -133,6 +137,109 @@ describe("Technician Specialties & Lead RBAC Safeguards", () => {
             assert.equal(out.body[0].roles[0].slug, "kepala-teknisi");
         } finally {
             prisma.user.findMany = origFindMany;
+        }
+    });
+
+    test("buildRolePresets and roleController.getPresets expose valid assignable presets and dependency rules", async () => {
+        const presets = buildRolePresets();
+        const reserved = new Set(RESERVED_ROLE_PERMISSIONS);
+        assert.ok(presets.some(p => p.key === "kepala-teknisi"));
+        assert.ok(presets.some(p => p.key === "logistik"));
+        for (const preset of presets) {
+            assert.ok(preset.permissions.length > 0, `${preset.key} has permissions`);
+            for (const code of preset.permissions) {
+                assert.equal(reserved.has(code), false, `${preset.key} must not include reserved ${code}`);
+            }
+        }
+
+        const { out: catOut, res: catRes } = mockRes();
+        await roleController.getCatalog({}, catRes);
+        assert.equal(catOut.statusCode, 200);
+        const cancelPerm = catOut.body.find(item => item.code === "tickets.cancel");
+        assert.equal(cancelPerm.sensitive, true);
+        assert.ok(cancelPerm.risk_note);
+
+        const { out: presetOut, res: presetRes } = mockRes();
+        await roleController.getPresets({}, presetRes);
+        assert.equal(presetOut.statusCode, 200);
+        assert.equal(presetOut.body.view_implications.sop, "sop.view");
+        assert.deepEqual(presetOut.body.form_dependencies["tickets.intake"], ["customers.view", "devices.view"]);
+    });
+
+    test("normalizeDeviceType and specialty inference support DVR/CCTV and Konsol Game", () => {
+        assert.equal(normalizeDeviceType("dvr"), "DVR / CCTV");
+        assert.equal(normalizeDeviceType("nvr cctv"), "DVR / CCTV");
+        assert.equal(normalizeDeviceType("ps5"), "Konsol Game");
+        assert.deepEqual(inferRecommendedSpecialties({ jenis_perangkat: "DVR / CCTV", keluhan: "Mati total" }), ["Hardware"]);
+        assert.deepEqual(inferRecommendedSpecialties({ jenis_perangkat: "Konsol Game", keluhan: "HDMI no display" }), ["Hardware"]);
+    });
+
+    test("repairWiki draft review workflow forces pending_review for wiki.contribute and allows approve with wiki.manage", async () => {
+        const origCreate = prisma.repairWiki.create;
+        const origFind = prisma.repairWiki.findUnique;
+        const origUpdate = prisma.repairWiki.update;
+        const origBrand = prisma.brand.findFirst;
+        const origLog = prisma.activityLog.create;
+        let createdData = null;
+        prisma.brand.findFirst = async () => null;
+        prisma.activityLog.create = async () => ({ id: 1 });
+        prisma.repairWiki.create = async ({ data }) => {
+            createdData = data;
+            return { id: 99, ...data };
+        };
+        prisma.repairWiki.findUnique = async () => ({ id: 99, judul: "Draft Printer", status: "pending_review" });
+        prisma.repairWiki.update = async ({ data }) => ({ id: 99, judul: "Draft Printer", ...data });
+
+        try {
+            const { out: draftOut, res: draftRes } = mockRes();
+            await repairWikiController.create(
+                {
+                    user: { id: 5, nama: "Teknisi Biasa" },
+                    authorization: { is_super_admin: false, permissions: ["wiki.view", "wiki.contribute"] },
+                    body: { judul: "Head Epson Buntu", gejala: "Garis putih", solusi_langkah: "Flushing head", is_public: true }
+                },
+                draftRes
+            );
+            assert.equal(draftOut.statusCode, 201);
+            assert.equal(createdData.status, "pending_review");
+            assert.equal(createdData.is_public, false);
+
+            const { out: appOut, res: appRes } = mockRes();
+            await repairWikiController.approve(
+                { params: { id: "99" }, user: { id: 2, nama: "Kepala Teknisi" }, authorization: { permissions: ["wiki.manage"] } },
+                appRes
+            );
+            assert.equal(appOut.statusCode, 200);
+            assert.equal(appOut.body.data.status, "published");
+        } finally {
+            prisma.repairWiki.create = origCreate;
+            prisma.repairWiki.findUnique = origFind;
+            prisma.repairWiki.update = origUpdate;
+            prisma.brand.findFirst = origBrand;
+            prisma.activityLog.create = origLog;
+        }
+    });
+
+    test("tiketController.getAll filters accurately by spesialisasi query param", async () => {
+        const origFindMany = prisma.tiketServis.findMany;
+        const origCount = prisma.tiketServis.count;
+        prisma.tiketServis.findMany = async () => [
+            { id: 1, nomor_tiket: "T-1", status: "diterima", keluhan: "Head buntu", created_at: new Date(), perangkat: { jenis_perangkat: "Printer", customer: {} }, teknisi: null },
+            { id: 2, nomor_tiket: "T-2", status: "diterima", keluhan: "Blue screen", created_at: new Date(), perangkat: { jenis_perangkat: "Laptop", customer: {} }, teknisi: null }
+        ];
+        prisma.tiketServis.count = async () => 0;
+        try {
+            const { out, res } = mockRes();
+            await tiketController.getAll(
+                { query: { spesialisasi: "Printer", page: "1", limit: "10" }, user: { id: 1 }, authorization: { is_super_admin: true, permissions: [] } },
+                res
+            );
+            assert.equal(out.statusCode, 200);
+            assert.equal(out.body.pagination.total, 1);
+            assert.equal(out.body.data[0].nomor_tiket, "T-1");
+        } finally {
+            prisma.tiketServis.findMany = origFindMany;
+            prisma.tiketServis.count = origCount;
         }
     });
 });

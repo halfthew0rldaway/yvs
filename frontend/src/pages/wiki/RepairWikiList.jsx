@@ -55,11 +55,22 @@ const DIFFICULTY_MAP = {
 };
 
 export default function RepairWikiList() {
-    const { hasPermission } = useAuth();
+    const { user, hasPermission } = useAuth();
     const canViewSop = hasPermission("sop.view");
     const canManageSop = hasPermission("sop.manage");
     const canViewWiki = hasPermission("wiki.view");
     const canManageWiki = hasPermission("wiki.manage");
+    const canContributeWiki = hasPermission("wiki.contribute");
+
+    const mySopTargetRole = (() => {
+        const slugs = (user?.roles || []).map(r => r.slug);
+        if (slugs.includes("kepala-teknisi")) return "Kepala Teknisi";
+        if (slugs.includes("kepala-frontliner")) return "Kepala Frontliner";
+        if (slugs.includes("teknisi")) return "Teknisi";
+        if (slugs.includes("frontman")) return "Frontliner";
+        if (slugs.includes("admin")) return "Admin";
+        return "";
+    })();
     
     // Top-Level Mode: "sop" or "wiki" (fallback cleanly when user only has one capability)
     const [mainTab, setMainTab] = useState(() => (canViewSop ? "sop" : "wiki")); // "sop" | "wiki"
@@ -81,6 +92,7 @@ export default function RepairWikiList() {
     const [selectedWikiKategori, setSelectedWikiKategori] = useState("all");
     const [selectedMerek, setSelectedMerek] = useState("all");
     const [selectedDifficulty, setSelectedDifficulty] = useState("all");
+    const [selectedWikiStatus, setSelectedWikiStatus] = useState("all"); // "all" | "pending_review"
     const [brands, setBrands] = useState([]);
     const [isCreateWikiOpen, setIsCreateWikiOpen] = useState(false);
     const [wikiToEdit, setWikiToEdit] = useState(null);
@@ -105,7 +117,7 @@ export default function RepairWikiList() {
         } else if (mainTab === "wiki" && canViewWiki) {
             fetchWikis();
         }
-    }, [mainTab, canViewSop, canViewWiki, selectedSopKategori, selectedSopRole, selectedWikiKategori, selectedMerek, selectedDifficulty]);
+    }, [mainTab, canViewSop, canViewWiki, selectedSopKategori, selectedSopRole, selectedWikiKategori, selectedMerek, selectedDifficulty, selectedWikiStatus]);
 
     async function fetchBrands() {
         try {
@@ -142,6 +154,7 @@ export default function RepairWikiList() {
             if (selectedWikiKategori !== "all") params.kategori = selectedWikiKategori;
             if (selectedMerek !== "all") params.merek = selectedMerek;
             if (selectedDifficulty !== "all") params.tingkat_kesulitan = selectedDifficulty;
+            if (selectedWikiStatus !== "all") params.status = selectedWikiStatus;
 
             const res = await api.get("/repair-wiki", { params });
             const list = Array.isArray(res.data) ? res.data : (res.data?.data || []);
@@ -182,6 +195,17 @@ export default function RepairWikiList() {
             fetchWikis();
         } catch (error) {
             toast.error(error.response?.data?.message || "Gagal menghapus panduan wiki");
+        }
+    }
+
+    async function handleApproveWiki(id) {
+        try {
+            await api.put(`/repair-wiki/${id}/approve`);
+            toast.success("Draft wiki disetujui & diterbitkan!");
+            setActiveWikiDetail(null);
+            fetchWikis();
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Gagal menyetujui draft wiki");
         }
     }
 
@@ -253,7 +277,7 @@ export default function RepairWikiList() {
                             </button>
                         )
                     ) : (
-                        canManageWiki && (
+                        (canManageWiki || canContributeWiki) && (
                             <button
                                 type="button"
                                 onClick={() => {
@@ -263,7 +287,7 @@ export default function RepairWikiList() {
                                 className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-xs flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 w-fit max-w-max"
                             >
                                 <Plus className="w-4 h-4 shrink-0" />
-                                <span className="whitespace-nowrap">Tulis Kasus Hardware</span>
+                                <span className="whitespace-nowrap">{canManageWiki ? "Tulis Kasus Hardware" : "Usulkan Kasus Wiki"}</span>
                             </button>
                         )
                     )}
@@ -345,7 +369,20 @@ export default function RepairWikiList() {
                             </form>
 
                             {/* Role Filter */}
-                            <div className="flex items-center gap-2 w-full md:w-auto">
+                            <div className="flex items-center gap-2 w-full md:w-auto flex-wrap">
+                                {mySopTargetRole && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setSelectedSopRole(selectedSopRole === mySopTargetRole ? "all" : mySopTargetRole)}
+                                        className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                                            selectedSopRole === mySopTargetRole
+                                                ? "bg-blue-600 text-white border-blue-600 shadow-xs"
+                                                : "bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100"
+                                        }`}
+                                    >
+                                        SOP Peran Saya ({mySopTargetRole})
+                                    </button>
+                                )}
                                 <select
                                     value={selectedSopRole}
                                     onChange={(e) => setSelectedSopRole(e.target.value)}
@@ -520,6 +557,20 @@ export default function RepairWikiList() {
                                     <option value="Menengah">Menengah</option>
                                     <option value="Mahir">Mahir</option>
                                 </select>
+
+                                {(canManageWiki || canContributeWiki) && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setSelectedWikiStatus(selectedWikiStatus === "pending_review" ? "all" : "pending_review")}
+                                        className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                                            selectedWikiStatus === "pending_review"
+                                                ? "bg-amber-600 text-white border-amber-600 shadow-xs"
+                                                : "bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100"
+                                        }`}
+                                    >
+                                        {canManageWiki ? "Antrean Review" : "Draft Saya"}
+                                    </button>
+                                )}
                             </div>
                         </div>
 
@@ -572,6 +623,11 @@ export default function RepairWikiList() {
                                                 {item.merek || "Umum"} {item.model_seri ? `• ${item.model_seri}` : ""}
                                             </span>
                                             <div className="flex items-center gap-1.5 shrink-0">
+                                                {item.status === "pending_review" && (
+                                                    <span className="px-2 py-0.5 rounded-md text-3xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                                                        Review
+                                                    </span>
+                                                )}
                                                 {item.is_public && (
                                                     <span className="px-2 py-0.5 rounded-md text-3xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                                         Publik
@@ -629,6 +685,7 @@ export default function RepairWikiList() {
                 onClose={() => setActiveWikiDetail(null)}
                 wiki={activeWikiDetail}
                 canModify={canManageWiki}
+                onApprove={handleApproveWiki}
                 onEdit={(wiki) => {
                     setActiveWikiDetail(null);
                     setWikiToEdit(wiki);

@@ -15,14 +15,14 @@ import DefectMapperModal from "../../components/DefectMapperModal";
 import { SLA_PENGECEKAN_PACKAGES } from "../../components/SlaBadge";
 import PhotoUploadSection from "../../components/PhotoUploadSection";
 import MediaProcessingModal from "../../components/MediaProcessingModal";
-import { getDeviceIcon, getDeviceCategory } from "../../utils/checklistItems";
+import { getDeviceIcon, getDeviceCategory, getIntakePresetsForCategory } from "../../utils/checklistItems";
 import CustomSelect from "../../components/common/CustomSelect";
 import useRealtimeEvent from "../../hooks/useRealtime";
 import { sortTechniciansForTicket, formatTechnicianOptionLabel, getSpecialtyMeta } from "../../utils/technicianSpecialties";
 
 const POPULAR_BRANDS = ["ASUS", "Lenovo", "HP", "Acer", "Dell", "Apple", "Canon", "Epson", "Brother", "Samsung", "MSI", "Sony", "Toshiba"];
-const DEVICE_CATEGORIES = ["Laptop", "Printer", "Desktop PC", "Smartphone", "Penyimpanan (HDD/SSD)", "Konsol Game", "Lainnya"];
-const CATEGORY_TABS = ["Semua", "Laptop", "Printer", "Desktop PC", "Smartphone", "Penyimpanan", "Konsol Game", "Lainnya"];
+const DEVICE_CATEGORIES = ["Laptop", "Printer", "Desktop PC", "Smartphone", "Penyimpanan (HDD/SSD)", "Konsol Game", "DVR / CCTV", "Lainnya"];
+const CATEGORY_TABS = ["Semua", "Laptop", "Printer", "Desktop PC", "Smartphone", "Penyimpanan", "Konsol Game", "DVR / CCTV", "Lainnya"];
 const ACTIVE_STATUSES = ["diterima", "didiagnosis", "menunggu_persetujuan", "disetujui", "dalam_perbaikan", "selesai"];
 
 function HighlightText({ text, query }) {
@@ -1125,40 +1125,79 @@ export default function TiketServisForm() {
                     );
                 })()}
 
-                <div>
-                    <div className="mb-2 flex flex-col items-start gap-0.5 sm:flex-row sm:items-end sm:justify-between">
-                        <label className="text-sm font-semibold text-slate-700 flex items-center gap-2">
-                            <MessageSquare className="w-4 h-4 text-slate-400" />
-                            Keluhan <span className="text-red-500">*</span>
-                        </label>
-                        <span className="text-2xs text-slate-400">Min 10 - Max 1000 karakter</span>
-                    </div>
-                    <textarea
-                        value={form.keluhan}
-                        onChange={(e) => setForm({ ...form, keluhan: e.target.value })}
-                        className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 focus:bg-white outline-none transition-all resize-none"
-                        rows={4}
-                        placeholder="Deskripsikan keluhan customer secara detail..."
-                        required
-                    />
-                </div>
+                {(() => {
+                    const intakePresets = getIntakePresetsForCategory(selectedPerangkatDetail?.jenis_perangkat);
+                    const appendChip = (field, chip) => {
+                        setForm((prev) => {
+                            const current = String(prev[field] || "").trim();
+                            if (!current) return { ...prev, [field]: chip };
+                            if (current.toLowerCase().includes(chip.toLowerCase())) return prev;
+                            return { ...prev, [field]: `${current}, ${chip}` };
+                        });
+                    };
+                    return (
+                        <>
+                            <div>
+                                <div className="mb-2 flex flex-col items-start gap-0.5 sm:flex-row sm:items-end sm:justify-between">
+                                    <label className="text-sm font-semibold text-slate-700 flex items-center gap-2">
+                                        <MessageSquare className="w-4 h-4 text-slate-400" />
+                                        Keluhan <span className="text-red-500">*</span>
+                                    </label>
+                                    <span className="text-2xs text-slate-400">Min 10 - Max 1000 karakter</span>
+                                </div>
+                                <div className="flex flex-wrap gap-1.5 mb-2">
+                                    {intakePresets.keluhanPresets.map((chip) => (
+                                        <button
+                                            key={chip}
+                                            type="button"
+                                            onClick={() => appendChip("keluhan", chip)}
+                                            className="px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 hover:border-blue-200 text-2xs font-medium transition-colors cursor-pointer"
+                                        >
+                                            + {chip}
+                                        </button>
+                                    ))}
+                                </div>
+                                <textarea
+                                    value={form.keluhan}
+                                    onChange={(e) => setForm({ ...form, keluhan: e.target.value })}
+                                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 focus:bg-white outline-none transition-all resize-none"
+                                    rows={4}
+                                    placeholder="Deskripsikan keluhan customer secara detail..."
+                                    required
+                                />
+                            </div>
 
-                <div>
-                    <div className="mb-2 flex flex-col items-start gap-0.5 sm:flex-row sm:items-end sm:justify-between">
-                        <label className="text-sm font-semibold text-slate-700 flex items-center gap-2">
-                            <Package className="w-4 h-4 text-slate-400" />
-                            Kelengkapan Perangkat
-                        </label>
-                        <span className="text-2xs text-slate-400">Maksimal 500 karakter</span>
-                    </div>
-                    <textarea
-                        value={form.kelengkapan}
-                        onChange={(e) => setForm({ ...form, kelengkapan: e.target.value })}
-                        className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 focus:bg-white outline-none transition-all resize-none"
-                        rows={2}
-                        placeholder="Contoh: Bawa charger ori, tas laptop hitam, tanpa box..."
-                    />
-                </div>
+                            <div>
+                                <div className="mb-2 flex flex-col items-start gap-0.5 sm:flex-row sm:items-end sm:justify-between">
+                                    <label className="text-sm font-semibold text-slate-700 flex items-center gap-2">
+                                        <Package className="w-4 h-4 text-slate-400" />
+                                        Kelengkapan Perangkat
+                                    </label>
+                                    <span className="text-2xs text-slate-400">Maksimal 500 karakter</span>
+                                </div>
+                                <div className="flex flex-wrap gap-1.5 mb-2">
+                                    {intakePresets.kelengkapanPresets.map((chip) => (
+                                        <button
+                                            key={chip}
+                                            type="button"
+                                            onClick={() => appendChip("kelengkapan", chip)}
+                                            className="px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 hover:border-blue-200 text-2xs font-medium transition-colors cursor-pointer"
+                                        >
+                                            + {chip}
+                                        </button>
+                                    ))}
+                                </div>
+                                <textarea
+                                    value={form.kelengkapan}
+                                    onChange={(e) => setForm({ ...form, kelengkapan: e.target.value })}
+                                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 focus:bg-white outline-none transition-all resize-none"
+                                    rows={2}
+                                    placeholder={`Contoh: ${intakePresets.kelengkapanPresets.slice(0, 3).join(", ")}...`}
+                                />
+                            </div>
+                        </>
+                    );
+                })()}
 
                 {/* Pengecekan Fisik, Spesifikasi & Prioritas Pelanggan */}
                 <div className="bg-slate-50/80 p-5 rounded-2xl border border-slate-200 space-y-4">
@@ -1197,7 +1236,7 @@ export default function TiketServisForm() {
                                 type="text"
                                 value={form.spesifikasi_awal}
                                 onChange={(e) => setForm({ ...form, spesifikasi_awal: e.target.value })}
-                                placeholder="Contoh: RAM 8GB, SSD 512GB, Intel i5, Win 11"
+                                placeholder={getIntakePresetsForCategory(selectedPerangkatDetail?.jenis_perangkat).spesifikasiPlaceholder}
                                 className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none transition-all shadow-sm"
                             />
                         </div>
@@ -1511,6 +1550,7 @@ export default function TiketServisForm() {
                 onClose={() => setIsDefectModalOpen(false)}
                 value={defectMap}
                 onChange={setDefectMap}
+                deviceCategory={selectedPerangkatDetail?.jenis_perangkat}
                 title="Tandai Cacat Fisik Perangkat (2D Defect Map)"
             />
 

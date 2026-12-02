@@ -27,7 +27,8 @@ import {
     ShieldAlert,
     AlertTriangle,
     Smartphone,
-    Gamepad2
+    Gamepad2,
+    Video
 } from "lucide-react";
 
 const DEVICE_TYPES = [
@@ -78,6 +79,14 @@ const DEVICE_TYPES = [
         icon: Gamepad2,
         activeColor: "border-purple-600 bg-purple-50/70 text-purple-900 ring-2 ring-purple-500/20",
         iconColor: "text-purple-600"
+    },
+    {
+        id: "DVR / CCTV",
+        label: "DVR / CCTV",
+        sub: "DVR, NVR, XVR & Sistem Rekaman",
+        icon: Video,
+        activeColor: "border-teal-600 bg-teal-50/70 text-teal-900 ring-2 ring-teal-500/20",
+        iconColor: "text-teal-600"
     },
     {
         id: "Lainnya",

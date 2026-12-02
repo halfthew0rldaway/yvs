@@ -27,7 +27,8 @@ import {
     FileText,
     CheckCircle2,
     RotateCw,
-    Radio
+    Radio,
+    Video
 } from "lucide-react";
 
 /**
@@ -90,6 +91,14 @@ export const DEVICE_CATEGORIES = [
         description: "PlayStation, Nintendo Switch, Xbox & Konsol Handheld"
     },
     { 
+        id: "dvr", 
+        label: "DVR / CCTV", 
+        alias: ["dvr", "nvr", "xvr", "cctv", "kamera cctv", "recorder"],
+        icon: Video, 
+        badgeColor: "bg-teal-50 text-teal-700 border-teal-200",
+        description: "DVR, NVR, XVR & Sistem Rekaman CCTV"
+    },
+    { 
         id: "other", 
         label: "Perangkat Lainnya", 
         alias: ["lainnya", "other", "gadget", "elektronik", "audio", "iot", "proyektor"],
@@ -108,6 +117,9 @@ export function getDeviceCategory(jenisPerangkat) {
 
     if (j.includes("printer") || j.includes("scanner") || j.includes("cetak") || j.includes("plotter") || j.includes("pos") || j.includes("inkjet") || j.includes("laserjet")) {
         return "printer";
+    }
+    if (j.includes("dvr") || j.includes("nvr") || j.includes("xvr") || j.includes("cctv")) {
+        return "dvr";
     }
     if (j.includes("desktop") || j.includes("pc") || j.includes("komputer") || j.includes("tower") || j.includes("all-in-one") || j.includes("aio") || j.includes("rakitan")) {
         return "pc";
@@ -138,6 +150,7 @@ export function getDeviceIcon(categoryOrJenis) {
         case "smartphone": return Smartphone;
         case "storage_peripheral": return HardDrive;
         case "console": return Gamepad2;
+        case "dvr": return Video;
         case "other": return Boxes;
         case "laptop":
         default:
@@ -244,7 +257,19 @@ export const CONSOLE_CHECKLIST_ITEMS = [
 ];
 
 // =========================================================================
-// 7. OTHER DEVICES CHECKLIST ITEMS (Umum & Elektronik Lainnya)
+// 7. DVR / NVR / CCTV CHECKLIST ITEMS
+// =========================================================================
+export const DVR_CHECKLIST_ITEMS = [
+    { key: "power_adaptor", label: "Adaptor 12V & Jalur Daya", shortName: "adaptor & jalur daya 12V", hasQty: false, icon: BatteryCharging, defaultSolusi: "Penggantian adaptor 12V stabil atau perbaikan IC regulator daya mainboard" },
+    { key: "hdd_recording", label: "HDD Surveillance & Rekaman", shortName: "HDD surveillance & rekaman", hasQty: false, icon: HardDrive, defaultSolusi: "Ganti HDD khusus CCTV / perbaikan kabel SATA power & data internal" },
+    { key: "channel_bnc_ip", label: "Channel Input BNC / Network", shortName: "channel input kamera", hasQty: true, defaultQty: 4, unit: "ch", icon: Video, defaultSolusi: "Pembersihan port BNC / perbaikan IC video decoder channel" },
+    { key: "display_hdmi_vga", label: "Output Display HDMI / VGA", shortName: "output display HDMI/VGA", hasQty: false, icon: MonitorSmartphone, defaultSolusi: "Perbaikan port HDMI/VGA out atau reset resolusi output DVR" },
+    { key: "cmos_firmware", label: "Baterai CMOS & Firmware", shortName: "baterai CMOS & firmware", hasQty: false, icon: Cpu, defaultSolusi: "Ganti baterai CMOS CR2032, reset password admin, atau flash firmware" },
+    { key: "fan_kebersihan", label: "Fan Pendingin & Kebersihan", shortName: "fan pendingin & debu", hasQty: false, icon: Gauge, defaultSolusi: "Pembersihan debu mainboard & penggantian kipas pendingin casing DVR" },
+];
+
+// =========================================================================
+// 8. OTHER DEVICES CHECKLIST ITEMS (Umum & Elektronik Lainnya)
 // =========================================================================
 export const OTHER_CHECKLIST_ITEMS = [
     { key: "power_supply", label: "Daya Masuk & Adaptor Power", shortName: "daya & adaptor power", hasQty: false, icon: BatteryCharging, defaultSolusi: "Perbaikan jalur input daya atau penggantian adaptor" },
@@ -270,6 +295,8 @@ export function getHardwareChecklistForCategory(categoryOrJenis) {
             return STORAGE_PERIPHERAL_CHECKLIST_ITEMS;
         case "console":
             return CONSOLE_CHECKLIST_ITEMS;
+        case "dvr":
+            return DVR_CHECKLIST_ITEMS;
         case "other":
             return OTHER_CHECKLIST_ITEMS;
         case "laptop":
@@ -337,6 +364,16 @@ export function getQcChecklistForCategory(categoryOrJenis) {
             { key: "game_testing", label: "Uji Coba Game 30 Menit", desc: "Gameplay lancar tanpa crash atau database error", Icon: Activity },
             { key: "clean_wow", label: "Pembersihan WOW Service", desc: "Ventilasi debu dibersihkan tuntas & bodi konsol kinclong", Icon: Sparkles },
             { key: "accessories_handover", label: "Verifikasi Kelengkapan", desc: "Kabel HDMI, kabel power, stik controller tersusun rapi", Icon: Package },
+        ];
+    }
+
+    if (cat === "dvr") {
+        return [
+            { key: "power_adaptor", label: "Daya & Adaptor 12V Stabil", desc: "Unit menyala normal tanpa restart berulang atau bunyi beep", Icon: BatteryCharging },
+            { key: "hdd_recording", label: "HDD Terdeteksi & Merekam", desc: "Status HDD normal dan rekaman berjalan tanpa error", Icon: HardDrive },
+            { key: "display_hdmi_vga", label: "Output HDMI/VGA & Channel", desc: "Tampilan monitor jernih dan seluruh channel kamera merespons", Icon: Video },
+            { key: "clean_wow", label: "Pembersihan WOW Service", desc: "Debu casing & ventilasi mainboard dibersihkan menyeluruh", Icon: Sparkles },
+            { key: "accessories_handover", label: "Verifikasi Kelengkapan", desc: "Adaptor power, mouse DVR & baut casing tersusun rapi", Icon: Package },
         ];
     }
 
@@ -418,4 +455,105 @@ export function getChecklistValue(obj, key, legacyKey = null) {
         if (raw.status === "issue") return false;
     }
     return Boolean(raw);
+}
+
+// =========================================================================
+// PREMADE INTAKE PRESETS (Keluhan, Kelengkapan & Placeholder Spesifikasi)
+// =========================================================================
+const INTAKE_PRESETS_BY_CATEGORY = {
+    laptop: {
+        keluhanPresets: [
+            "Laptop mati total / tidak ada tanda kehidupan",
+            "Overheat, kipas berisik & cepat panas",
+            "Layar blank / bergaris / pecah",
+            "Keyboard beberapa tombol mati / mengetik sendiri",
+            "Baterai drop / tidak mengisi daya",
+            "Lambat / butuh upgrade SSD & install ulang OS",
+            "Engsel patah / casing retak"
+        ],
+        kelengkapanPresets: ["Unit Only", "Adaptor / Charger Ori", "Tas / Sleeve", "Mouse", "Dus / Box"],
+        spesifikasiPlaceholder: "Contoh: RAM 8GB, SSD 512GB, Intel i5, Win 11"
+    },
+    printer: {
+        keluhanPresets: [
+            "Hasil cetak bergaris / putus-putus / warna hilang",
+            "Paper jam / roller tidak mau menarik kertas",
+            "Error blinking / Waste Ink Pad penuh (Service Required)",
+            "Selang infus masuk angin / tinta tidak mengalir",
+            "Printer mati total / tidak terdeteksi USB/WiFi",
+            "Scanner macet / hasil scan bergaris"
+        ],
+        kelengkapanPresets: ["Unit Printer", "Kabel Power", "Kabel USB Data", "Tabung Tinta / CISS", "Cartridge Terpasang", "Tray Kertas", "Botol Tinta Bawaan"],
+        spesifikasiPlaceholder: "Contoh: Inkjet Infus Pabrik / Laser Mono, CISS 4 Warna"
+    },
+    pc: {
+        keluhanPresets: [
+            "PC hidup kipas berputar tapi No Display (layar gelap)",
+            "Mati mendadak / PSU drop / tidak mau menyala",
+            "Sering Blue Screen (BSOD) / freeze saat dipakai",
+            "Overheat / bracket fan CPU patah",
+            "Rakit ulang / upgrade komponen & rapikan kabel",
+            "Install ulang Windows, Office & driver lengkap"
+        ],
+        kelengkapanPresets: ["Unit CPU Tower Only", "Kabel Power", "Dongle USB WiFi", "Kabel HDMI / VGA", "Monitor", "Keyboard & Mouse"],
+        spesifikasiPlaceholder: "Contoh: Ryzen 5 / Core i5, RAM 16GB, SSD 512GB, PSU 500W"
+    },
+    smartphone: {
+        keluhanPresets: [
+            "Layar LCD pecah / blank / touchscreen ghosting",
+            "Baterai kembung / cepat habis / drop",
+            "Tidak bisa charging / port konektor longgar",
+            "Bootloop / mentok logo / lupa akun",
+            "Speaker / mic tidak terdengar saat telepon"
+        ],
+        kelengkapanPresets: ["Unit Only (Tanpa SIM/SD)", "Charger & Kabel", "Softcase / Casing", "SIM Tray Terpasang", "Dus / Box"],
+        spesifikasiPlaceholder: "Contoh: RAM 8GB / 128GB, Android / iOS"
+    },
+    storage_peripheral: {
+        keluhanPresets: [
+            "HDD/Flashdisk tidak terbaca di komputer",
+            "Minta format / partisi berubah jadi RAW",
+            "Bunyi klik halus / transfer data sangat lambat",
+            "Recovery data penting (dokumen/foto)",
+            "Port USB / konektor enclosure longgar / patah"
+        ],
+        kelengkapanPresets: ["Unit Storage Only", "Kabel Data USB 3.0 / Type-C", "Pouch / Sarung Pelindung", "Casing Enclosure"],
+        spesifikasiPlaceholder: "Contoh: Kapasitas 1TB / 500GB / 64GB, USB 3.0 / NVMe"
+    },
+    console: {
+        keluhanPresets: [
+            "Port HDMI rusak / No Display di TV",
+            "Overheat / kipas kencang & mati sendiri saat main",
+            "Stik controller drift / tombol macet / tidak sync",
+            "Disc drive tidak mau baca atau eject kaset",
+            "Gagal booting / stuck update / error storage"
+        ],
+        kelengkapanPresets: ["Unit Konsol", "Kabel Power", "Kabel HDMI", "Stik Controller", "Kabel Charger Stik", "Kaset Game Terpasang"],
+        spesifikasiPlaceholder: "Contoh: SSD 825GB / 1TB, Firmware Resmi"
+    },
+    dvr: {
+        keluhanPresets: [
+            "DVR/NVR mati total / lampu indikator kedip",
+            "Harddisk CCTV tidak terdeteksi / bunyi beep terus",
+            "Sebagian channel kamera tidak tampil / No Video",
+            "Port HDMI / VGA tidak muncul gambar di monitor",
+            "Lupa password admin / reset sistem & setting online"
+        ],
+        kelengkapanPresets: ["Unit DVR / NVR", "Adaptor Power 12V", "Mouse DVR", "HDD Terpasang di Dalam", "Kabel HDMI / LAN"],
+        spesifikasiPlaceholder: "Contoh: 8 Channel / 16 Channel, HDD Surveillance 2TB"
+    },
+    other: {
+        keluhanPresets: [
+            "Perangkat mati total / tidak ada daya masuk",
+            "Port konektivitas / tombol kontrol bermasalah",
+            "Fungsi utama error / butuh pengecekan modul"
+        ],
+        kelengkapanPresets: ["Unit Utama", "Adaptor / Kabel Power", "Kabel Data / HDMI", "Remote / Aksesoris"],
+        spesifikasiPlaceholder: "Contoh: Tegangan input, model/seri & kelengkapan khusus"
+    }
+};
+
+export function getIntakePresetsForCategory(categoryOrJenis) {
+    const cat = getDeviceCategory(categoryOrJenis);
+    return INTAKE_PRESETS_BY_CATEGORY[cat] || INTAKE_PRESETS_BY_CATEGORY.other;
 }

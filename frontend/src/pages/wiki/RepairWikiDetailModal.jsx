@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import ConfirmModal from "../../components/ConfirmModal";
 
-export default function RepairWikiDetailModal({ isOpen, onClose, wiki, onEdit, onDelete, canModify = false }) {
+export default function RepairWikiDetailModal({ isOpen, onClose, wiki, onEdit, onDelete, onApprove, canModify = false }) {
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
     if (!isOpen || !wiki) return null;
@@ -44,6 +44,11 @@ export default function RepairWikiDetailModal({ isOpen, onClose, wiki, onEdit, o
                                 <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap shrink-0 w-fit max-w-max ${difficultyColors[wiki.tingkat_kesulitan] || difficultyColors.Menengah}`}>
                                     {wiki.tingkat_kesulitan}
                                 </span>
+                                {wiki.status === "pending_review" && (
+                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap shrink-0 w-fit max-w-max">
+                                        Menunggu Review
+                                    </span>
+                                )}
                                 {wiki.tingkat_sukses && (
                                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap shrink-0 w-fit max-w-max">
                                         <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
@@ -139,6 +144,16 @@ export default function RepairWikiDetailModal({ isOpen, onClose, wiki, onEdit, o
                     <div className="flex items-center gap-2">
                         {canModify && (
                             <>
+                                {wiki.status === "pending_review" && onApprove && (
+                                    <button
+                                        type="button"
+                                        onClick={() => onApprove(wiki.id)}
+                                        className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                                    >
+                                        <CheckCircle2 className="w-3.5 h-3.5" />
+                                        <span>Setujui & Terbitkan</span>
+                                    </button>
+                                )}
                                 <button
                                     type="button"
                                     onClick={() => {

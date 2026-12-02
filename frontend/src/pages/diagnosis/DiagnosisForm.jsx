@@ -51,6 +51,16 @@ const CATEGORY_PRESETS = {
                 body_cleanliness: { status: "ok", note: "tidak ada potongan kertas tersangkut" }
             },
             solusi: "Penggantian karet roller ASF pickup baru dan pelumasan gear mekanik printer."
+        },
+        {
+            title: "Error Blinking / Selang CISS Masuk Angin",
+            desc: "Lampu indikator kedip error, tinta di selang kosong atau turun",
+            values: {
+                tinta_ciss: { status: "issue", note: "selang infus berongga udara / tinta turun" },
+                eeprom_counter: { status: "issue", note: "indikator error blink / perlu reset" },
+                port_konektivitas: { status: "ok", note: "USB & WiFi terdeteksi" }
+            },
+            solusi: "1. Sedot/bleeding udara pada jalur selang CISS & cartridge hingga penuh stabil\n2. Reset counter EEPROM & verifikasi sensor tutup/encoder bersih"
         }
     ],
     pc: [
@@ -106,6 +116,23 @@ const CATEGORY_PRESETS = {
                 touchpad: { status: "ok", note: "klik & gesture normal" }
             },
             solusi: "Penggantian satu modul keyboard baru original / OEM bergaransi resmi."
+        },
+        {
+            title: "Engsel Patah & Casing Renggang",
+            desc: "Engsel layar keras/patah hingga mengangkat frame LCD atau casing bawah",
+            values: {
+                layar: { status: "ok", note: "panel LCD aman tidak pecah" },
+                fan_thermal: { status: "ok", note: "fan normal" }
+            },
+            solusi: "Rekondisi dudukan baut engsel (plastic welding/epoxy resin khusus), pelonggaran torsi engsel, dan perapian bezel casing."
+        },
+        {
+            title: "Mati Total / Indikasi Short Motherboard",
+            desc: "Tidak ada lampu indikator saat dicas, arus charger drop atau protek",
+            values: {
+                baterai: { status: "issue", note: "tidak ada arus masuk / protek" }
+            },
+            solusi: "Pembongkaran total untuk pelacakan jalur 19V/3V/5V yang short, penggantian komponen IC/kapasitor rusak, dan uji burn-in."
         }
     ],
     smartphone: [
@@ -126,6 +153,114 @@ const CATEGORY_PRESETS = {
                 fisik_casing: { status: "issue", note: "backdoor terangkat karena baterai" }
             },
             solusi: "Penggantian baterai baru original bersertifikasi aman dan pengeleman ulang backdoor rapat."
+        }
+    ],
+    storage_peripheral: [
+        {
+            title: "Tidak Terbaca / Minta Format (RAW)",
+            desc: "HDD eksternal atau flashdisk terdeteksi tapi partisi RAW / corrupt",
+            values: {
+                partisi_filesystem: { status: "issue", note: "partisi RAW / corrupt, minta format" },
+                port_konektor: { status: "ok", note: "terdeteksi di Device Manager" },
+                indikator_daya: { status: "ok", note: "lampu LED menyala" }
+            },
+            solusi: "Cloning sector-by-sector ke media aman, proses data recovery file penting, lalu format ulang & cek S.M.A.R.T health."
+        },
+        {
+            title: "Bad Sector & Bunyi Klik (Recovery)",
+            desc: "Health drop, copy file macet/lambat, atau terdengar bunyi klik mekanik",
+            values: {
+                smart_health: { status: "issue", note: "bad sector tinggi / health kritis" },
+                read_write_speed: { status: "issue", note: "transfer data sangat lambat & sering putus" }
+            },
+            solusi: "Evakuasi data prioritas menggunakan alat cloning/recovery khusus dan rekomendasi penggantian unit storage baru."
+        },
+        {
+            title: "Port USB / Casing Enclosure Longgar",
+            desc: "Harus digoyang-goyang baru terbaca atau konektor lepas",
+            values: {
+                port_konektor: { status: "issue", note: "port USB longgar / pin patah" },
+                enclosure_kabel: { status: "issue", note: "kabel data / board enclosure bermasalah" }
+            },
+            solusi: "Penggantian board/casing enclosure USB 3.0 baru atau penyolderan ulang port konektor dan tes copy data stabil."
+        }
+    ],
+    console: [
+        {
+            title: "HDMI No Display / Pin Port Rusak",
+            desc: "Konsol menyala normal (lampu putih/biru) tapi tidak tampil di TV",
+            values: {
+                display_hdmi: { status: "issue", note: "port HDMI bengkok / no display" },
+                thermal_fan: { status: "ok", note: "kipas berputar normal" }
+            },
+            solusi: "Penggantian port HDMI baru dengan solder micro-BGA & pemeriksaan IC retimer HDMI."
+        },
+        {
+            title: "Overheat & Kipas Berisik",
+            desc: "Muncul peringatan suhu terlalu panas lalu konsol mati mendadak",
+            values: {
+                thermal_fan: { status: "issue", note: "heatsink tersumbat debu & pasta/liquid metal kering" },
+                casing_kebersihan: { status: "issue", note: "ventilasi penuh debu" }
+            },
+            solusi: "Deep cleaning total jalur ventilasi heatsink, aplikasi ulang thermal paste/liquid metal, dan uji main game 30 menit."
+        },
+        {
+            title: "Stik Drift / Disc Drive Bermasalah",
+            desc: "Analog stik gerak sendiri atau kaset game tidak terbaca",
+            values: {
+                controller_sync: { status: "issue", note: "analog drift / tombol tidak responsif" },
+                optical_drive: { status: "issue", note: "lensa optik kotor / mekanik eject macet" }
+            },
+            solusi: "Penggantian modul analog/potensiometer stik & pembersihan/kalibrasi mekanik disc drive."
+        }
+    ],
+    dvr: [
+        {
+            title: "DVR/NVR Mati Total / Bootloop",
+            desc: "Tidak menyala, lampu berkedip lemah, atau restart di logo terus-menerus",
+            values: {
+                power_adaptor: { status: "issue", note: "adaptor 12V drop / jalur power mainboard bermasalah" },
+                cmos_firmware: { status: "issue", note: "indikasi firmware corrupt / baterai CMOS habis" }
+            },
+            solusi: "Penggantian adaptor 12V berkualitas (ampere sesuai), ganti baterai CMOS CR2032, dan recovery/flash firmware unit."
+        },
+        {
+            title: "HDD Tidak Merekam / Bunyi Beep",
+            desc: "DVR bunyi beep terus, rekaman tidak tersimpan, atau HDD tidak terbaca",
+            values: {
+                hdd_recording: { status: "issue", note: "HDD tidak terdeteksi / bad sector surveillance" },
+                power_adaptor: { status: "ok", note: "daya normal" }
+            },
+            solusi: "Pemeriksaan kabel SATA data & power internal, cek health HDD, serta penggantian HDD khusus Surveillance (24/7) bila rusak."
+        },
+        {
+            title: "Channel Kamera Hilang / Output HDMI",
+            desc: "Sebagian port kamera gelap atau tampilan monitor HDMI/VGA bermasalah",
+            values: {
+                channel_bnc_ip: { status: "issue", note: "sebagian channel input tidak tampil" },
+                display_hdmi_vga: { status: "issue", note: "output HDMI/VGA tidak stabil" }
+            },
+            solusi: "Pembersihan soket BNC/LAN, tes penyesuaian resolusi output monitor, dan perbaikan jalur video mainboard."
+        }
+    ],
+    other: [
+        {
+            title: "Adaptor / Jalur Daya Bermasalah",
+            desc: "Unit mati total atau tegangan input tidak stabil",
+            values: {
+                power_supply: { status: "issue", note: "daya tidak masuk / adaptor drop" },
+                fisik_kebersihan: { status: "ok", note: "fisik baik" }
+            },
+            solusi: "Penggantian adaptor daya sesuai spesifikasi voltase/ampere atau perbaikan komponen input power."
+        },
+        {
+            title: "Port I/O & Tombol Kontrol Error",
+            desc: "Konektor longgar, tombol power/kontrol macet",
+            values: {
+                port_io: { status: "issue", note: "port longgar / berkarat" },
+                tombol_kontrol: { status: "issue", note: "tombol macet / tidak responsif" }
+            },
+            solusi: "Pembersihan contact cleaner, penggantian switch tombol, dan penyolderan ulang konektor I/O."
         }
     ]
 };
