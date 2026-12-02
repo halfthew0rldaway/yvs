@@ -503,19 +503,36 @@ async function getMyHistory(req, res) {
         const currentYear = tahun ? parseInt(tahun) : new Date().getFullYear();
         const currentMonth = bulan ? parseInt(bulan) : new Date().getMonth() + 1;
 
-        const startDate = new Date(currentYear, currentMonth - 1, 1);
-        const endDate = new Date(currentYear, currentMonth, 0, 23, 59, 59);
+        const startDate = new Date(Date.UTC(currentYear, currentMonth - 1, 1, 0, 0, 0, 0));
+        const endDate = new Date(Date.UTC(currentYear, currentMonth, 0, 23, 59, 59, 999));
 
-        const records = await prisma.attendanceRecord.findMany({
-            where: {
-                user_id: userId,
-                tanggal: {
-                    gte: startDate,
-                    lte: endDate
-                }
-            },
-            orderBy: { tanggal: "desc" }
-        });
+        const [records, holidays, leaves] = await Promise.all([
+            prisma.attendanceRecord.findMany({
+                where: {
+                    user_id: userId,
+                    tanggal: { gte: startDate, lte: endDate }
+                },
+                orderBy: { tanggal: "desc" }
+            }),
+            prisma.staffHoliday.findMany({
+                where: {
+                    tanggal: { gte: startDate, lte: endDate },
+                    OR: [{ user_id: userId }, { user_id: null }]
+                },
+                orderBy: { tanggal: "asc" }
+            }),
+            prisma.leaveRequest.findMany({
+                where: {
+                    user_id: userId,
+                    tgl_mulai: { lte: endDate },
+                    tgl_selesai: { gte: startDate }
+                },
+                include: {
+                    approved_by: { select: { id: true, nama: true } }
+                },
+                orderBy: { tgl_mulai: "asc" }
+            })
+        ]);
 
         // Hitung ringkasan statistik
         let totalHadir = 0;
@@ -535,6 +552,8 @@ async function getMyHistory(req, res) {
 
         return res.json({
             records,
+            holidays,
+            leaves,
             stats: {
                 totalHadir,
                 totalTerlambat,
@@ -1206,6 +1225,147 @@ async function reviewAttendance(req, res) {
     }
 }
 
+// 12. STAFF HOLIDAYS / JADWAL LIBUR (Manageable by Super Admin)
+function parseUtcDateOnly(value) {
+    const match = String(value || "").trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!match) return null;
+    const [, y, m, d] = match.map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d, 0, 0, 0, 0));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+    return dt;
+}
+
+async function getHolidays(req, res) {
+    try {
+        const currentYear = req.query.tahun ? parseInt(req.query.tahun, 10) : new Date().getFullYear();
+        const currentMonth = req.query.bulan ? parseInt(req.query.bulan, 10) : new Date().getMonth() + 1;
+        const startDate = new Date(Date.UTC(currentYear, currentMonth - 1, 1, 0, 0, 0, 0));
+        const endDate = new Date(Date.UTC(currentYear, currentMonth, 0, 23, 59, 59, 999));
+
+        const canViewAll = Boolean(req.authorization?.is_super_admin || req.authorization?.permissions?.includes("attendance.review"));
+        const where = { tanggal: { gte: startDate, lte: endDate } };
+
+        if (!canViewAll) {
+            where.OR = [{ user_id: req.user.id }, { user_id: null }];
+        } else if (req.query.user_id === "global") {
+            where.user_id = null;
+        } else if (req.query.user_id && Number.isInteger(Number(req.query.user_id))) {
+            where.OR = [{ user_id: Number(req.query.user_id) }, { user_id: null }];
+        }
+
+        const holidays = await prisma.staffHoliday.findMany({
+            where,
+            include: {
+                user: { select: { id: true, nama: true, role: true } },
+                created_by: { select: { id: true, nama: true } }
+            },
+            orderBy: [{ tanggal: "asc" }, { user_id: "asc" }]
+        });
+
+        return res.json(holidays);
+    } catch (error) {
+        return res.status(500).json({ message: "Gagal memuat jadwal libur", error: error.message });
+    }
+}
+
+async function upsertHolidays(req, res) {
+    try {
+        const { user_id, dates, tanggal, keterangan, tipe } = req.body;
+        const rawDates = Array.isArray(dates) && dates.length ? dates : (tanggal ? [tanggal] : []);
+        const parsedDates = [...new Map(rawDates.map(d => {
+            const dt = parseUtcDateOnly(d);
+            return dt ? [dt.toISOString().slice(0, 10), dt] : null;
+        }).filter(Boolean)).values()];
+
+        if (!parsedDates.length) {
+            return res.status(400).json({ message: "Minimal satu tanggal libur yang valid (YYYY-MM-DD) wajib dipilih." });
+        }
+        if (parsedDates.length > 62) {
+            return res.status(400).json({ message: "Maksimal 62 tanggal per penyimpanan." });
+        }
+
+        const targetUserId = user_id === null || user_id === undefined || user_id === "" || user_id === "global"
+            ? null
+            : Number(user_id);
+        if (targetUserId !== null && (!Number.isInteger(targetUserId) || targetUserId < 1)) {
+            return res.status(400).json({ message: "ID staff tidak valid." });
+        }
+
+        let targetUser = null;
+        if (targetUserId !== null) {
+            targetUser = await prisma.user.findUnique({ where: { id: targetUserId }, select: { id: true, nama: true } });
+            if (!targetUser) return res.status(404).json({ message: "Staff tidak ditemukan." });
+        }
+
+        const cleanTipe = tipe === "libur_nasional" ? "libur_nasional" : "jadwal_libur";
+        const cleanDesc = String(keterangan || "").trim() || (cleanTipe === "libur_nasional" ? "Libur Nasional / Workshop" : "Jadwal Libur");
+
+        const saved = await prisma.$transaction(async tx => {
+            const results = [];
+            for (const dt of parsedDates) {
+                const existing = await tx.staffHoliday.findFirst({
+                    where: { user_id: targetUserId, tanggal: dt }
+                });
+                if (existing) {
+                    results.push(await tx.staffHoliday.update({
+                        where: { id: existing.id },
+                        data: { keterangan: cleanDesc, tipe: cleanTipe, created_by_id: req.user.id }
+                    }));
+                } else {
+                    results.push(await tx.staffHoliday.create({
+                        data: {
+                            user_id: targetUserId,
+                            tanggal: dt,
+                            keterangan: cleanDesc,
+                            tipe: cleanTipe,
+                            created_by_id: req.user.id
+                        }
+                    }));
+                }
+            }
+            return results;
+        });
+
+        await recordActivity({
+            req,
+            action: `Menetapkan ${saved.length} hari libur (${cleanDesc}) untuk ${targetUser ? targetUser.nama : "Semua Staff"}`,
+            entity: "presensi"
+        });
+
+        return res.status(201).json({
+            message: `${saved.length} jadwal libur berhasil disimpan.`,
+            holidays: saved
+        });
+    } catch (error) {
+        return res.status(500).json({ message: "Gagal menyimpan jadwal libur", error: error.message });
+    }
+}
+
+async function deleteHoliday(req, res) {
+    try {
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id) || id < 1) return res.status(400).json({ message: "ID jadwal libur tidak valid." });
+
+        const existing = await prisma.staffHoliday.findUnique({
+            where: { id },
+            include: { user: { select: { nama: true } } }
+        });
+        if (!existing) return res.status(404).json({ message: "Jadwal libur tidak ditemukan." });
+
+        await prisma.staffHoliday.delete({ where: { id } });
+
+        await recordActivity({
+            req,
+            action: `Menghapus jadwal libur ${existing.tanggal.toISOString().slice(0, 10)} (${existing.user?.nama || "Semua Staff"})`,
+            entity: "presensi"
+        });
+
+        return res.json({ message: "Jadwal libur berhasil dihapus." });
+    } catch (error) {
+        return res.status(500).json({ message: "Gagal menghapus jadwal libur", error: error.message });
+    }
+}
+
 module.exports = {
     getPolicy,
     updatePolicy,
@@ -1222,6 +1382,9 @@ module.exports = {
     createLeave,
     reviewLeave,
     getPendingReviews,
-    reviewAttendance
+    reviewAttendance,
+    getHolidays,
+    upsertHolidays,
+    deleteHoliday
 };
 

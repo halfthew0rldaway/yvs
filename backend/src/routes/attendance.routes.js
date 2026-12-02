@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const attendanceController = require("../controllers/attendance.controller");
-const { authenticate, requirePermission } = require("../middleware/auth");
+const { authenticate, requirePermission, requireSuperAdmin } = require("../middleware/auth");
 const { uploadAttendance, uploadLeave } = require("../middleware/upload");
 
 // Semua route attendance membutuhkan login aktif
@@ -30,6 +30,11 @@ router.put("/:id/review", requirePermission("attendance.review"), attendanceCont
 router.get("/leaves", requirePermission("attendance.self"), attendanceController.getLeaves);
 router.post("/leaves", requirePermission("attendance.self"), uploadLeave.single("lampiran"), attendanceController.createLeave);
 router.put("/leaves/:id/review", requirePermission("attendance.review"), attendanceController.reviewLeave);
+
+// 5. Kalender Jadwal Libur Staff (Dibaca oleh staf, dikelola Super Admin)
+router.get("/holidays", requirePermission("attendance.self", "attendance.review", "attendance.policy"), attendanceController.getHolidays);
+router.post("/holidays", requireSuperAdmin, attendanceController.upsertHolidays);
+router.delete("/holidays/:id", requireSuperAdmin, attendanceController.deleteHoliday);
 
 module.exports = router;
 

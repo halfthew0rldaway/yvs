@@ -28,7 +28,8 @@ import {
     AlertTriangle,
     ShieldAlert,
     Edit3,
-    Loader2
+    Loader2,
+    Trash2
 } from "lucide-react";
 import WebcamSelfieModal from "./WebcamSelfieModal";
 import { LocationService, isNativePlatform } from "../../services/nativeServices";
@@ -145,6 +146,7 @@ async function fetchRealLocationAddress(lat, lon, isInRadius) {
 
 export default function AttendancePage() {
     const { user, hasPermission } = useAuth();
+    const isSuperAdmin = Boolean(user?.is_super_admin);
     const isAttendanceExempt = user?.permissions?.includes("attendance.exempt");
     const isPimpinanOrAdmin = hasPermission("attendance.review");
     const canSelfAttend = hasPermission("attendance.self");
@@ -198,12 +200,32 @@ export default function AttendancePage() {
         onConfirm: null
     });
 
-    // Personal History State
+    // Personal History & Calendar State
     const [myHistory, setMyHistory] = useState([]);
+    const [myHolidays, setMyHolidays] = useState([]);
+    const [myLeaves, setMyLeaves] = useState([]);
     const [myStats, setMyStats] = useState({ totalHadir: 0, totalTerlambat: 0, totalMenitTerlambat: 0, totalJamKerja: 0 });
     const [historyMonth, setHistoryMonth] = useState(new Date().getMonth() + 1);
     const [historyYear, setHistoryYear] = useState(new Date().getFullYear());
+    const [selectedCalDate, setSelectedCalDate] = useState(() => new Date().toISOString().slice(0, 10));
     const [loadingHistory, setLoadingHistory] = useState(false);
+
+    // Super Admin Holiday Schedule State
+    const [holidaysAdmin, setHolidaysAdmin] = useState([]);
+    const [holidayStaff, setHolidayStaff] = useState([]);
+    const [holidayMonth, setHolidayMonth] = useState(new Date().getMonth() + 1);
+    const [holidayYear, setHolidayYear] = useState(new Date().getFullYear());
+    const [holidayFilterUser, setHolidayFilterUser] = useState("");
+    const [loadingHolidays, setLoadingHolidays] = useState(false);
+    const [savingHoliday, setSavingHoliday] = useState(false);
+    const [holidayForm, setHolidayForm] = useState({
+        user_id: "global",
+        mode: "single", // "single" | "weekday"
+        tanggal: new Date().toISOString().slice(0, 10),
+        weekday: "0", // 0 = Minggu ... 6 = Sabtu
+        tipe: "jadwal_libur",
+        keterangan: "Jadwal Libur Mingguan"
+    });
 
     // Leaves State
     const [leaves, setLeaves] = useState([]);
@@ -464,12 +486,14 @@ export default function AttendancePage() {
         }
     }, [policy, canSelfAttend, fetchLocation]);
 
-    // 4. Load Personal History
+    // 4. Load Personal History & Calendar Layers
     const loadMyHistory = useCallback(async () => {
         setLoadingHistory(true);
         try {
             const res = await api.get(`/attendance/my-history?bulan=${historyMonth}&tahun=${historyYear}`);
             setMyHistory(res.data.records || []);
+            setMyHolidays(res.data.holidays || []);
+            setMyLeaves(res.data.leaves || []);
             setMyStats(res.data.stats || { totalHadir: 0, totalTerlambat: 0, totalMenitTerlambat: 0, totalJamKerja: 0 });
         } catch (err) {
             toast.error("Gagal memuat riwayat presensi");
@@ -483,6 +507,80 @@ export default function AttendancePage() {
             loadMyHistory();
         }
     }, [activeTab, loadMyHistory]);
+
+    // 4b. Load Super Admin Holiday Schedule
+    const loadHolidaysAdmin = useCallback(async () => {
+        if (!isSuperAdmin) return;
+        setLoadingHolidays(true);
+        try {
+            const params = new URLSearchParams({ bulan: String(holidayMonth), tahun: String(holidayYear) });
+            if (holidayFilterUser) params.set("user_id", holidayFilterUser);
+            const [holRes, staffRes] = await Promise.all([
+                api.get(`/attendance/holidays?${params.toString()}`),
+                holidayStaff.length ? Promise.resolve({ data: holidayStaff }) : api.get("/attendance/adjust-staff").catch(() => ({ data: [] }))
+            ]);
+            setHolidaysAdmin(Array.isArray(holRes.data) ? holRes.data : []);
+            if (!holidayStaff.length && Array.isArray(staffRes.data)) {
+                setHolidayStaff(staffRes.data);
+            }
+        } catch (err) {
+            toast.error("Gagal memuat jadwal libur staff");
+        } finally {
+            setLoadingHolidays(false);
+        }
+    }, [isSuperAdmin, holidayMonth, holidayYear, holidayFilterUser, holidayStaff.length]);
+
+    useEffect(() => {
+        if (activeTab === "holidays" && isSuperAdmin) {
+            loadHolidaysAdmin();
+        }
+    }, [activeTab, isSuperAdmin, loadHolidaysAdmin]);
+
+    const handleSaveHoliday = async (e) => {
+        e.preventDefault();
+        if (!isSuperAdmin) return;
+        let dates = [];
+        if (holidayForm.mode === "weekday") {
+            const targetDay = Number(holidayForm.weekday);
+            const daysInMonth = new Date(holidayYear, holidayMonth, 0).getDate();
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dt = new Date(holidayYear, holidayMonth - 1, d);
+                if (dt.getDay() === targetDay) {
+                    dates.push(`${holidayYear}-${String(holidayMonth).padStart(2, "0")}-${String(d).padStart(2, "0")}`);
+                }
+            }
+        } else if (holidayForm.tanggal) {
+            dates = [holidayForm.tanggal];
+        }
+        if (!dates.length) return toast.error("Pilih tanggal libur terlebih dahulu.");
+        setSavingHoliday(true);
+        try {
+            const res = await api.post("/attendance/holidays", {
+                user_id: holidayForm.user_id === "global" ? null : Number(holidayForm.user_id),
+                dates,
+                tipe: holidayForm.tipe,
+                keterangan: holidayForm.keterangan
+            });
+            toast.success(res.data?.message || "Jadwal libur disimpan");
+            await loadHolidaysAdmin();
+            if (activeTab === "history") await loadMyHistory();
+        } catch (err) {
+            toast.error(err.response?.data?.message || "Gagal menyimpan jadwal libur");
+        } finally {
+            setSavingHoliday(false);
+        }
+    };
+
+    const handleDeleteHoliday = async (id) => {
+        if (!isSuperAdmin) return;
+        try {
+            await api.delete(`/attendance/holidays/${id}`);
+            toast.success("Jadwal libur dihapus");
+            await loadHolidaysAdmin();
+        } catch (err) {
+            toast.error(err.response?.data?.message || "Gagal menghapus jadwal libur");
+        }
+    };
 
     // 5. Load Leaves
     const loadLeaves = useCallback(async () => {
@@ -1061,6 +1159,50 @@ export default function AttendancePage() {
         }
     };
 
+    const calendarData = useMemo(() => {
+        const daysInMonth = new Date(historyYear, historyMonth, 0).getDate();
+        const firstDay = new Date(historyYear, historyMonth - 1, 1).getDay(); // 0=Sun..6=Sat
+        const leadingBlanks = (firstDay + 6) % 7; // Monday-first grid (0=Mon..6=Sun)
+        const recordByDate = Object.fromEntries(myHistory.map(r => [new Date(r.tanggal).toISOString().slice(0, 10), r]));
+        const holidayByDate = {};
+        myHolidays.forEach(h => {
+            const key = new Date(h.tanggal).toISOString().slice(0, 10);
+            (holidayByDate[key] ||= []).push(h);
+        });
+        const leavesByDate = {};
+        myLeaves.forEach(lv => {
+            const start = new Date(lv.tgl_mulai).toISOString().slice(0, 10);
+            const end = new Date(lv.tgl_selesai).toISOString().slice(0, 10);
+            for (let d = 1; d <= daysInMonth; d++) {
+                const key = `${historyYear}-${String(historyMonth).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+                if (key >= start && key <= end) (leavesByDate[key] ||= []).push(lv);
+            }
+        });
+        const cells = [];
+        for (let i = 0; i < leadingBlanks; i++) cells.push(null);
+        for (let d = 1; d <= daysInMonth; d++) {
+            const dateStr = `${historyYear}-${String(historyMonth).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+            cells.push({
+                day: d,
+                dateStr,
+                record: recordByDate[dateStr] || null,
+                holidays: holidayByDate[dateStr] || [],
+                leaves: leavesByDate[dateStr] || []
+            });
+        }
+        return { cells, recordByDate, holidayByDate, leavesByDate };
+    }, [historyYear, historyMonth, myHistory, myHolidays, myLeaves]);
+
+    const selectedDayDetail = useMemo(() => {
+        if (!selectedCalDate) return null;
+        return {
+            dateStr: selectedCalDate,
+            record: calendarData.recordByDate[selectedCalDate] || null,
+            holidays: calendarData.holidayByDate[selectedCalDate] || [],
+            leaves: calendarData.leavesByDate[selectedCalDate] || []
+        };
+    }, [selectedCalDate, calendarData]);
+
     // Save Policy Settings
     const handleSavePolicy = async (e) => {
         e.preventDefault();
@@ -1276,6 +1418,18 @@ export default function AttendancePage() {
                             >
                                 <Settings className="w-3.5 h-3.5 stroke-[2.5]" />
                                 <span>Kebijakan & Lokasi</span>
+                            </button>}
+
+                    {isSuperAdmin && <button
+                                onClick={() => setActiveTab("holidays")}
+                                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
+                                    activeTab === "holidays"
+                                        ? "bg-purple-600 text-white shadow-xs"
+                                        : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                                }`}
+                            >
+                                <Calendar className="w-3.5 h-3.5 stroke-[2.5]" />
+                                <span>Jadwal Libur</span>
                             </button>}
                 </div>
             </div>
@@ -1734,21 +1888,159 @@ export default function AttendancePage() {
 
                     {/* Stats Metric Cards */}
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs">
+                        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs min-w-0">
                             <p className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">Hadir</p>
-                            <p className="text-xl sm:text-2xl font-black text-slate-800 mt-1">{myStats.totalHadir} Hari</p>
+                            <p className="text-xl sm:text-2xl font-black text-slate-800 mt-1 tabular-nums">{myStats.totalHadir} Hari</p>
                         </div>
-                        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs">
+                        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs min-w-0">
                             <p className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">Terlambat</p>
-                            <p className="text-xl sm:text-2xl font-black text-rose-600 mt-1">{myStats.totalTerlambat} Kali</p>
+                            <p className="text-xl sm:text-2xl font-black text-rose-600 mt-1 tabular-nums">{myStats.totalTerlambat} Kali</p>
                         </div>
-                        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs">
-                            <p className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">Total Menit Telat</p>
-                            <p className="text-xl sm:text-2xl font-black text-amber-600 mt-1">{myStats.totalMenitTerlambat} Mnt</p>
+                        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs min-w-0">
+                            <p className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">Jadwal Libur</p>
+                            <p className="text-xl sm:text-2xl font-black text-purple-600 mt-1 tabular-nums">{myHolidays.length} Hari</p>
                         </div>
-                        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs">
+                        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs min-w-0">
                             <p className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">Total Jam Kerja</p>
-                            <p className="text-xl sm:text-2xl font-black text-blue-600 mt-1">{myStats.totalJamKerja} Jam</p>
+                            <p className="text-xl sm:text-2xl font-black text-blue-600 mt-1 tabular-nums">{myStats.totalJamKerja} Jam</p>
+                        </div>
+                    </div>
+
+                    {/* Kalender Presensi, Jadwal Libur & Cuti Pribadi */}
+                    <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-4 items-start">
+                        <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-5 shadow-2xs min-w-0">
+                            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                <div>
+                                    <h3 className="text-sm font-bold text-slate-800">Kalender Kehadiran & Jadwal Libur</h3>
+                                    <p className="text-2xs text-slate-500">Ketuk tanggal untuk melihat detail absen, jadwal libur, atau status izin/cuti.</p>
+                                </div>
+                                {isSuperAdmin && (
+                                    <button
+                                        type="button"
+                                        onClick={() => { setHolidayMonth(historyMonth); setHolidayYear(historyYear); setActiveTab("holidays"); }}
+                                        className="px-2.5 py-1.5 rounded-lg bg-purple-50 border border-purple-200 text-2xs font-bold text-purple-700 hover:bg-purple-100 cursor-pointer"
+                                    >
+                                        Kelola Jadwal Libur
+                                    </button>
+                                )}
+                            </div>
+                            <div className="grid grid-cols-7 gap-1 text-center text-2xs font-bold text-slate-400 uppercase pb-1.5">
+                                {["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map(d => <div key={d}>{d}</div>)}
+                            </div>
+                            <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+                                {calendarData.cells.map((cell, idx) => {
+                                    if (!cell) return <div key={`blank-${idx}`} className="min-h-[44px] sm:min-h-[56px]" />;
+                                    const isSelected = selectedCalDate === cell.dateStr;
+                                    const hasHoliday = cell.holidays.length > 0;
+                                    const approvedLeave = cell.leaves.find(l => l.status === "disetujui");
+                                    const pendingLeave = cell.leaves.find(l => l.status === "menunggu");
+                                    const rejectedLeave = cell.leaves.find(l => l.status === "ditolak");
+                                    const rec = cell.record;
+                                    let cellStyle = "bg-slate-50/70 border-slate-200/70 text-slate-700 hover:bg-slate-100";
+                                    let dotColor = "";
+                                    let shortTag = "";
+                                    if (hasHoliday) {
+                                        cellStyle = "bg-purple-50 border-purple-200 text-purple-900 hover:bg-purple-100";
+                                        dotColor = "bg-purple-600";
+                                        shortTag = "Libur";
+                                    } else if (approvedLeave) {
+                                        cellStyle = "bg-blue-50 border-blue-200 text-blue-900 hover:bg-blue-100";
+                                        dotColor = "bg-blue-600";
+                                        shortTag = approvedLeave.tipe;
+                                    } else if (rec?.status === "terlambat") {
+                                        cellStyle = "bg-amber-50 border-amber-200 text-amber-900 hover:bg-amber-100";
+                                        dotColor = "bg-amber-500";
+                                        shortTag = "Telat";
+                                    } else if (rec?.status === "hadir" || rec?.status === "pulang_cepat") {
+                                        cellStyle = "bg-emerald-50 border-emerald-200 text-emerald-900 hover:bg-emerald-100";
+                                        dotColor = "bg-emerald-600";
+                                        shortTag = "Hadir";
+                                    } else if (rec?.status === "alfa") {
+                                        cellStyle = "bg-rose-50 border-rose-200 text-rose-900 hover:bg-rose-100";
+                                        dotColor = "bg-rose-600";
+                                        shortTag = "Alfa";
+                                    } else if (pendingLeave) {
+                                        cellStyle = "bg-amber-50/60 border-amber-300 border-dashed text-amber-900";
+                                        dotColor = "bg-amber-500";
+                                        shortTag = "Menunggu";
+                                    } else if (rejectedLeave) {
+                                        cellStyle = "bg-rose-50/60 border-rose-200 text-rose-800";
+                                        dotColor = "bg-rose-500";
+                                        shortTag = "Ditolak";
+                                    }
+                                    return (
+                                        <button
+                                            key={cell.dateStr}
+                                            type="button"
+                                            onClick={() => setSelectedCalDate(cell.dateStr)}
+                                            className={`min-h-[44px] sm:min-h-[56px] rounded-xl border p-1 sm:p-1.5 flex flex-col items-center justify-between transition-all cursor-pointer min-w-0 ${cellStyle} ${isSelected ? "ring-2 ring-blue-600 ring-offset-1" : ""}`}
+                                        >
+                                            <span className="text-2xs sm:text-xs font-bold leading-none">{cell.day}</span>
+                                            {dotColor && <span className={`w-2 h-2 rounded-full ${dotColor} sm:hidden`} />}
+                                            {shortTag && <span className="hidden sm:block text-[10px] font-bold uppercase truncate max-w-full">{shortTag}</span>}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                            <div className="mt-3 pt-3 border-t border-slate-100 flex flex-wrap gap-x-3 gap-y-1.5 text-2xs text-slate-600">
+                                <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />Hadir</span>
+                                <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" />Terlambat / Menunggu</span>
+                                <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-purple-600" />Jadwal Libur</span>
+                                <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-blue-600" />Cuti / Izin Disetujui</span>
+                                <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-rose-600" />Alfa / Ditolak</span>
+                            </div>
+                        </div>
+
+                        {/* Detail Tanggal Terpilih */}
+                        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs space-y-3 min-w-0">
+                            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                                <div className="min-w-0">
+                                    <p className="text-2xs font-bold uppercase tracking-wider text-slate-400">Detail Tanggal</p>
+                                    <h4 className="text-sm font-bold text-slate-800 truncate">
+                                        {selectedDayDetail ? new Date(`${selectedDayDetail.dateStr}T00:00:00`).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "Pilih tanggal"}
+                                    </h4>
+                                </div>
+                            </div>
+                            {selectedDayDetail && (
+                                <div className="space-y-2.5 text-xs">
+                                    {selectedDayDetail.holidays.map(h => (
+                                        <div key={h.id} className="rounded-xl border border-purple-200 bg-purple-50 p-3 text-purple-900">
+                                            <p className="text-2xs font-bold uppercase tracking-wider text-purple-700">{h.tipe === "libur_nasional" ? "Libur Nasional / Workshop" : "Jadwal Libur Pribadi"}</p>
+                                            <p className="font-bold mt-0.5">{h.keterangan}</p>
+                                        </div>
+                                    ))}
+                                    {selectedDayDetail.leaves.map(l => (
+                                        <div key={l.id} className={`rounded-xl border p-3 ${l.status === "disetujui" ? "border-blue-200 bg-blue-50 text-blue-900" : l.status === "ditolak" ? "border-rose-200 bg-rose-50 text-rose-900" : "border-amber-200 bg-amber-50 text-amber-900"}`}>
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="font-bold uppercase">{l.tipe}</span>
+                                                <span className="text-2xs font-bold px-2 py-0.5 rounded-full bg-white/80">{l.status === "disetujui" ? "Disetujui" : l.status === "ditolak" ? "Ditolak" : "Menunggu"}</span>
+                                            </div>
+                                            <p className="mt-1 text-xs">{l.alasan}</p>
+                                            {l.catatan_approver && <p className="mt-1 text-2xs opacity-80">Catatan: {l.catatan_approver}</p>}
+                                        </div>
+                                    ))}
+                                    {selectedDayDetail.record ? (
+                                        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1.5">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="font-bold text-slate-700">Catatan Presensi</span>
+                                                {getStatusBadge(selectedDayDetail.record.status)}
+                                            </div>
+                                            <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
+                                                <div>
+                                                    <span className="text-2xs text-slate-400 block">Jam Masuk</span>
+                                                    <span className="font-bold text-slate-800 tabular-nums">{selectedDayDetail.record.jam_masuk ? new Date(selectedDayDetail.record.jam_masuk).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) + " WIB" : "-"}</span>
+                                                </div>
+                                                <div>
+                                                    <span className="text-2xs text-slate-400 block">Jam Pulang</span>
+                                                    <span className="font-bold text-slate-800 tabular-nums">{selectedDayDetail.record.jam_pulang ? new Date(selectedDayDetail.record.jam_pulang).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) + " WIB" : "-"}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ) : (!selectedDayDetail.holidays.length && !selectedDayDetail.leaves.length) && (
+                                        <p className="text-xs text-slate-400 py-3 text-center">Tidak ada catatan absen, libur, atau izin pada tanggal ini.</p>
+                                    )}
+                                </div>
+                            )}
                         </div>
                     </div>
 
@@ -1859,8 +2151,54 @@ export default function AttendancePage() {
                         </button>
                     </div>
 
-                    {/* Table of Leaves */}
-                    <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-2xs">
+                    {/* Table / Mobile Cards of Leaves */}
+                    <div className="lg:hidden space-y-2.5">
+                        {loadingLeaves ? (
+                            <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-400 font-semibold">Memuat data permohonan izin...</div>
+                        ) : leaves.length === 0 ? (
+                            <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-400 font-semibold">Belum ada pengajuan izin atau cuti yang tercatat.</div>
+                        ) : leaves.map(l => (
+                            <div key={l.id} className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs space-y-2.5 min-w-0">
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0">
+                                        <span className="text-xs font-extrabold uppercase text-blue-600">{l.tipe}</span>
+                                        <h3 className="text-sm font-bold text-slate-800 truncate">{l.user?.nama}</h3>
+                                        <p className="text-2xs text-slate-500">
+                                            {new Date(l.tgl_mulai).toLocaleDateString("id-ID", { day: "numeric", month: "short" })} s.d {new Date(l.tgl_selesai).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })} ({l.jumlah_hari} Hari)
+                                        </p>
+                                    </div>
+                                    {l.status === "disetujui" ? (
+                                        <span className="px-2.5 py-0.5 rounded-full text-2xs font-bold bg-emerald-100 text-emerald-800 shrink-0">Disetujui</span>
+                                    ) : l.status === "ditolak" ? (
+                                        <span className="px-2.5 py-0.5 rounded-full text-2xs font-bold bg-rose-100 text-rose-800 shrink-0">Ditolak</span>
+                                    ) : (
+                                        <span className="px-2.5 py-0.5 rounded-full text-2xs font-bold bg-amber-100 text-amber-800 shrink-0">Menunggu</span>
+                                    )}
+                                </div>
+                                <p className="text-xs text-slate-600 break-words">{l.alasan}</p>
+                                {l.catatan_approver && (
+                                    <p className="text-2xs text-slate-500 bg-slate-50 rounded-lg px-2.5 py-1.5">Catatan: {l.catatan_approver}</p>
+                                )}
+                                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                                    {l.lampiran_url ? (
+                                        <a href={resolveMedia(l.lampiran_url)} target="_blank" rel="noreferrer" className="text-2xs font-semibold text-blue-600 hover:underline flex items-center gap-1">
+                                            <Eye className="w-3 h-3" /><span>Lihat Bukti</span>
+                                        </a>
+                                    ) : <span className="text-2xs text-slate-400">Tanpa lampiran</span>}
+                                    {isPimpinanOrAdmin && l.status === "menunggu" ? (
+                                        <div className="flex items-center gap-1.5">
+                                            <button onClick={() => handleReviewLeave(l.id, "disetujui")} className="px-2.5 py-1 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 rounded-lg text-2xs font-bold cursor-pointer">Setujui</button>
+                                            <button onClick={() => handleReviewLeave(l.id, "ditolak")} className="px-2.5 py-1 bg-rose-100 hover:bg-rose-200 text-rose-800 rounded-lg text-2xs font-bold cursor-pointer">Tolak</button>
+                                        </div>
+                                    ) : l.approved_by?.nama ? (
+                                        <span className="text-2xs text-slate-400">Oleh {l.approved_by.nama}</span>
+                                    ) : null}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="hidden lg:block bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-2xs">
                         <div className="overflow-x-auto">
                             <table className="w-full text-left border-collapse">
                                 <thead>
@@ -2404,6 +2742,182 @@ export default function AttendancePage() {
             )}
 
             {/* TAB 5: KEBIJAKAN & PENGATURAN GEOFENCE (ADMIN) */}
+            {activeTab === "holidays" && isSuperAdmin && (
+                <div className="space-y-4">
+                    <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div className="min-w-0">
+                            <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2">
+                                <Calendar className="w-4 h-4 text-purple-600 shrink-0" />
+                                <span>Kelola Jadwal Libur Staff (Super Admin)</span>
+                            </h2>
+                            <p className="text-2xs text-slate-500 mt-0.5">Tandai hari libur mingguan per teknisi/staf atau libur nasional workshop; otomatis tampil di kalender presensi staf.</p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <select
+                                value={holidayMonth}
+                                onChange={(e) => setHolidayMonth(Number(e.target.value))}
+                                className="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none"
+                            >
+                                {["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"].map((m, i) => (
+                                    <option key={i + 1} value={i + 1}>{m}</option>
+                                ))}
+                            </select>
+                            <select
+                                value={holidayYear}
+                                onChange={(e) => setHolidayYear(Number(e.target.value))}
+                                className="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none"
+                            >
+                                {[2025, 2026, 2027].map(y => (
+                                    <option key={y} value={y}>{y}</option>
+                                ))}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)] gap-4 items-start">
+                        <form onSubmit={handleSaveHoliday} className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-2xs space-y-3.5 min-w-0">
+                            <h3 className="text-sm font-bold text-slate-800">Tambah / Tandai Jadwal Libur</h3>
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1">Untuk Staff</label>
+                                <select
+                                    value={holidayForm.user_id}
+                                    onChange={(e) => setHolidayForm(prev => ({ ...prev, user_id: e.target.value }))}
+                                    className="input-base w-full text-xs"
+                                >
+                                    <option value="global">Semua Staff (Libur Nasional / Workshop)</option>
+                                    {holidayStaff.map(st => (
+                                        <option key={st.id} value={st.id}>{st.nama} ({st.role})</option>
+                                    ))}
+                                </select>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setHolidayForm(prev => ({ ...prev, mode: "single" }))}
+                                    className={`px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer ${holidayForm.mode === "single" ? "bg-purple-600 text-white border-purple-600" : "bg-slate-50 text-slate-600 border-slate-200"}`}
+                                >
+                                    Tanggal Spesifik
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setHolidayForm(prev => ({ ...prev, mode: "weekday" }))}
+                                    className={`px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer ${holidayForm.mode === "weekday" ? "bg-purple-600 text-white border-purple-600" : "bg-slate-50 text-slate-600 border-slate-200"}`}
+                                >
+                                    Rutin Hari / Bulan
+                                </button>
+                            </div>
+                            {holidayForm.mode === "single" ? (
+                                <div>
+                                    <label className="block text-xs font-semibold text-slate-700 mb-1">Tanggal</label>
+                                    <input
+                                        type="date"
+                                        required
+                                        value={holidayForm.tanggal}
+                                        onChange={(e) => setHolidayForm(prev => ({ ...prev, tanggal: e.target.value }))}
+                                        className="input-base w-full text-xs"
+                                    />
+                                </div>
+                            ) : (
+                                <div>
+                                    <label className="block text-xs font-semibold text-slate-700 mb-1">Pilih Hari Libur Rutin (Bulan Terpilih)</label>
+                                    <select
+                                        value={holidayForm.weekday}
+                                        onChange={(e) => setHolidayForm(prev => ({ ...prev, weekday: e.target.value }))}
+                                        className="input-base w-full text-xs"
+                                    >
+                                        <option value="0">Setiap Hari Minggu</option>
+                                        <option value="1">Setiap Hari Senin</option>
+                                        <option value="2">Setiap Hari Selasa</option>
+                                        <option value="3">Setiap Hari Rabu</option>
+                                        <option value="4">Setiap Hari Kamis</option>
+                                        <option value="5">Setiap Hari Jumat</option>
+                                        <option value="6">Setiap Hari Sabtu</option>
+                                    </select>
+                                </div>
+                            )}
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1">Tipe</label>
+                                <select
+                                    value={holidayForm.tipe}
+                                    onChange={(e) => setHolidayForm(prev => ({ ...prev, tipe: e.target.value }))}
+                                    className="input-base w-full text-xs"
+                                >
+                                    <option value="jadwal_libur">Jadwal Libur Staff / Off Shift</option>
+                                    <option value="libur_nasional">Libur Nasional / Workshop Tutup</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1">Keterangan</label>
+                                <input
+                                    type="text"
+                                    maxLength={150}
+                                    required
+                                    value={holidayForm.keterangan}
+                                    onChange={(e) => setHolidayForm(prev => ({ ...prev, keterangan: e.target.value }))}
+                                    placeholder="Mis. Libur Mingguan / Tanggal Merah"
+                                    className="input-base w-full text-xs"
+                                />
+                            </div>
+                            <button
+                                type="submit"
+                                disabled={savingHoliday}
+                                className="w-full py-2.5 px-4 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-50"
+                            >
+                                {savingHoliday ? "Menyimpan..." : "Simpan Jadwal Libur"}
+                            </button>
+                        </form>
+
+                        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-2xs space-y-3 min-w-0">
+                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                                <h3 className="text-sm font-bold text-slate-800">Daftar Jadwal Libur ({holidaysAdmin.length})</h3>
+                                <select
+                                    value={holidayFilterUser}
+                                    onChange={(e) => setHolidayFilterUser(e.target.value)}
+                                    className="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none"
+                                >
+                                    <option value="">Semua Staff & Workshop</option>
+                                    <option value="global">Hanya Libur Workshop (Global)</option>
+                                    {holidayStaff.map(st => (
+                                        <option key={st.id} value={st.id}>{st.nama}</option>
+                                    ))}
+                                </select>
+                            </div>
+                            {loadingHolidays ? (
+                                <p className="py-8 text-center text-xs text-slate-400 font-semibold">Memuat jadwal libur...</p>
+                            ) : holidaysAdmin.length === 0 ? (
+                                <p className="py-8 text-center text-xs text-slate-400 font-semibold">Belum ada jadwal libur yang ditandai pada periode ini.</p>
+                            ) : (
+                                <div className="divide-y divide-slate-100">
+                                    {holidaysAdmin.map(h => (
+                                        <div key={h.id} className="py-3 flex items-center justify-between gap-3">
+                                            <div className="min-w-0">
+                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                    <span className="text-xs font-bold text-slate-800">
+                                                        {new Date(h.tanggal).toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}
+                                                    </span>
+                                                    <span className={`px-2 py-0.5 rounded-full text-2xs font-bold ${h.user_id ? "bg-purple-100 text-purple-800" : "bg-indigo-100 text-indigo-800"}`}>
+                                                        {h.user?.nama || "Semua Staff"}
+                                                    </span>
+                                                </div>
+                                                <p className="text-xs text-slate-500 mt-0.5 truncate">{h.keterangan}</p>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleDeleteHoliday(h.id)}
+                                                className="p-1.5 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 shrink-0 cursor-pointer"
+                                                title="Hapus jadwal libur"
+                                            >
+                                                <Trash2 className="w-4 h-4" />
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {activeTab === "policy" && canEditPolicy && (
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
                     {/* Left: Main Configuration Form (8 cols) */}

@@ -18,11 +18,12 @@ describe("RBAC security boundary regression", () => {
         assert.ok(codes.every(code => /^[a-z]+\.[a-z_]+$/.test(code)));
     });
 
-    test("default technician cannot reach admin ticket stages, invoices, inventory restock, team attendance, or SOP/Wiki mutations", () => {
+    test("default technician cannot reach admin ticket stages, invoices, supplier/RMA, inventory restock, team attendance, or SOP/Wiki mutations", () => {
         const technical = new Set(DEFAULT_ROLE_PERMISSIONS.teknisi);
         [
             "tickets.intake", "tickets.assign", "tickets.view_all", "tickets.approval", "tickets.handover", "tickets.cancel",
             "invoices.view", "invoices.manage", "invoices.report",
+            "suppliers.view", "suppliers.manage",
             "inventory.manage",
             "attendance.review", "attendance.adjust", "attendance.policy", "attendance.exempt",
             "roles.manage", "users.manage", "sop.manage", "wiki.manage"
@@ -30,14 +31,14 @@ describe("RBAC security boundary regression", () => {
         ["tickets.claim", "tickets.diagnosis", "tickets.repair", "tickets.qc", "inventory.view", "inventory.use", "attendance.self", "sop.view", "wiki.view"].forEach(code => assert.equal(technical.has(code), true, code));
     });
 
-    test("lead roles (kepala-teknisi & kepala-frontliner) extend base roles with SOP management and ticket assignment", () => {
+    test("lead roles (kepala-teknisi & kepala-frontliner) extend base roles with SOP management and ticket assignment without HR/supplier overreach", () => {
         const kepalaTeknisi = new Set(DEFAULT_ROLE_PERMISSIONS["kepala-teknisi"]);
-        ["tickets.diagnosis", "tickets.repair", "tickets.qc", "tickets.view_all", "tickets.assign", "sop.manage", "wiki.manage", "inventory.manage", "attendance.review"].forEach(code => assert.equal(kepalaTeknisi.has(code), true, code));
-        ["invoices.view", "invoices.manage", "invoices.report", "roles.manage"].forEach(code => assert.equal(kepalaTeknisi.has(code), false, code));
+        ["tickets.diagnosis", "tickets.repair", "tickets.qc", "tickets.view_all", "tickets.assign", "sop.manage", "wiki.manage", "inventory.manage", "attendance.self"].forEach(code => assert.equal(kepalaTeknisi.has(code), true, code));
+        ["invoices.view", "invoices.manage", "invoices.report", "suppliers.view", "suppliers.manage", "attendance.review", "attendance.adjust", "roles.manage"].forEach(code => assert.equal(kepalaTeknisi.has(code), false, code));
 
         const kepalaFrontliner = new Set(DEFAULT_ROLE_PERMISSIONS["kepala-frontliner"]);
-        ["tickets.intake", "tickets.assign", "sop.manage", "marketing.manage", "crm.view"].forEach(code => assert.equal(kepalaFrontliner.has(code), true, code));
-        assert.equal(kepalaFrontliner.has("tickets.diagnosis"), false);
+        ["tickets.intake", "tickets.assign", "sop.manage", "marketing.manage", "crm.view", "attendance.self"].forEach(code => assert.equal(kepalaFrontliner.has(code), true, code));
+        ["tickets.diagnosis", "attendance.review"].forEach(code => assert.equal(kepalaFrontliner.has(code), false, code));
     });
 
     test("malformed authorization objects fail closed", () => {

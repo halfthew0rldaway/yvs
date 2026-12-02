@@ -36,6 +36,8 @@ model User {
   attendance_reviews     AttendanceRecord[] @relation("AttendanceReviewer")
   leave_requests         LeaveRequest[]
   leaves_approved        LeaveRequest[]     @relation("LeaveApprover")
+  staff_holidays         StaffHoliday[]     @relation("StaffHolidays")
+  holidays_created       StaffHoliday[]     @relation("HolidayCreator")
   user_roles             UserRole[]
   registrations_reviewed CustomerRegistration[] @relation("RegistrationReviewer")
   registrations_issued CustomerRegistration[] @relation("RegistrationIssuer")
@@ -808,6 +810,24 @@ model LeaveRequest {
   @@index([user_id])
   @@index([status])
   @@index([tgl_mulai])
+}
+
+model StaffHoliday {
+  id            Int      @id @default(autoincrement())
+  user_id       Int?
+  tanggal       DateTime @db.Date
+  keterangan    String   @db.VarChar(150)
+  tipe          String   @default("jadwal_libur") @db.VarChar(50) // jadwal_libur, libur_nasional
+  created_by_id Int?
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  user       User? @relation("StaffHolidays", fields: [user_id], references: [id], onDelete: Cascade)
+  created_by User? @relation("HolidayCreator", fields: [created_by_id], references: [id], onDelete: SetNull)
+
+  @@unique([user_id, tanggal])
+  @@index([tanggal])
+  @@index([user_id])
 }
 
 model Promotion {

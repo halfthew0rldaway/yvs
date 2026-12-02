@@ -58,7 +58,7 @@ const PERMISSIONS = [
 const TEKNISI_BASE_PERMISSIONS = [
     "dashboard.view", "customers.view", "devices.view", "tickets.view", "tickets.claim",
     "tickets.diagnosis", "tickets.repair", "tickets.qc", "inventory.view", "inventory.use",
-    "suppliers.view", "sop.view", "wiki.view", "wiki.contribute", "attendance.self", "loaners.view"
+    "sop.view", "wiki.view", "wiki.contribute", "attendance.self", "loaners.view"
 ];
 
 const FRONTMAN_BASE_PERMISSIONS = [
@@ -77,7 +77,7 @@ const DEFAULT_ROLE_PERMISSIONS = {
             ...TEKNISI_BASE_PERMISSIONS,
             "tickets.view_all", "tickets.assign", "tickets.cancel",
             "sop.manage", "wiki.manage",
-            "inventory.manage", "suppliers.manage", "attendance.review"
+            "inventory.manage"
         ])
     ],
     "kepala-frontliner": [
@@ -85,7 +85,7 @@ const DEFAULT_ROLE_PERMISSIONS = {
             ...FRONTMAN_BASE_PERMISSIONS,
             "tickets.assign", "tickets.cancel", "invoices.report",
             "crm.view", "marketing.view", "marketing.manage",
-            "sop.manage", "attendance.review"
+            "sop.manage"
         ])
     ]
 };
@@ -95,7 +95,7 @@ const DEFAULT_ROLE_METADATA = {
     pimpinan: { name: "Pimpinan", description: "Owner dan manajemen eksekutif untuk laporan, audit, dan pengawasan.", icon: "briefcase", is_system: true },
     frontman: { name: "Frontman", description: "Frontliner / CS untuk penerimaan unit, approval, kasir, dan serah terima.", icon: "headset", is_system: true },
     teknisi: { name: "Teknisi", description: "Teknisi lapangan untuk diagnosis, perbaikan, penggunaan part, dan QC.", icon: "wrench", is_system: true },
-    "kepala-teknisi": { name: "Kepala Teknisi", description: "Koordinator teknisi dengan hak kelola SOP, Repair Wiki, distribusi tiket, dan review tim.", icon: "wrench", is_system: false },
+    "kepala-teknisi": { name: "Kepala Teknisi", description: "Koordinator teknisi dengan hak kelola SOP, Repair Wiki, distribusi tiket, dan inventaris sparepart.", icon: "wrench", is_system: false },
     "kepala-frontliner": { name: "Kepala Frontliner", description: "Koordinator CS/Frontliner dengan hak kelola SOP, distribusi tiket, CRM, dan promosi.", icon: "headset", is_system: false }
 };
 
