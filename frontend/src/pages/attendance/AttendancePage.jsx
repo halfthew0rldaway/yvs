@@ -265,6 +265,11 @@ export default function AttendancePage() {
     const [myStats, setMyStats] = useState({ totalHadir: 0, totalTerlambat: 0, totalMenitTerlambat: 0, totalJamKerja: 0 });
     const [historyMonth, setHistoryMonth] = useState(new Date().getMonth() + 1);
     const [historyYear, setHistoryYear] = useState(new Date().getFullYear());
+    const [historyUserId, setHistoryUserId] = useState(() => (user?.is_super_admin || user?.permissions?.includes("attendance.review")) ? "all" : "");
+    const [calendarLayer, setCalendarLayer] = useState("all"); // "all" | "attendance" | "holidays" | "leaves"
+    const [historyStatusFilter, setHistoryStatusFilter] = useState("all"); // "all" | "hadir" | "terlambat" | "pulang_cepat" | "alfa"
+    const [historyPage, setHistoryPage] = useState(1);
+    const HISTORY_PAGE_SIZE = 10;
     const [selectedCalDate, setSelectedCalDate] = useState(() => new Date().toISOString().slice(0, 10));
     const [loadingHistory, setLoadingHistory] = useState(false);
 
@@ -549,21 +554,35 @@ export default function AttendancePage() {
         }
     }, [policy, canSelfAttend, fetchLocation]);
 
-    // 4. Load Personal History & Calendar Layers
+    // 4. Load Personal / Team History & Calendar Layers
+    const canViewTeamCalendar = isSuperAdmin || isPimpinanOrAdmin;
     const loadMyHistory = useCallback(async () => {
         setLoadingHistory(true);
         try {
-            const res = await api.get(`/attendance/my-history?bulan=${historyMonth}&tahun=${historyYear}`);
+            const params = new URLSearchParams({ bulan: String(historyMonth), tahun: String(historyYear) });
+            if (canViewTeamCalendar && historyUserId) {
+                params.set("user_id", historyUserId);
+            }
+            const [res, staffRes] = await Promise.all([
+                api.get(`/attendance/my-history?${params.toString()}`),
+                canViewTeamCalendar && !holidayStaff.length
+                    ? api.get("/attendance/adjust-staff").catch(() => ({ data: [] }))
+                    : Promise.resolve({ data: null })
+            ]);
             setMyHistory(res.data.records || []);
             setMyHolidays(res.data.holidays || []);
             setMyLeaves(res.data.leaves || []);
             setMyStats(res.data.stats || { totalHadir: 0, totalTerlambat: 0, totalMenitTerlambat: 0, totalJamKerja: 0 });
+            setHistoryPage(1);
+            if (Array.isArray(staffRes.data)) {
+                setHolidayStaff(staffRes.data);
+            }
         } catch (err) {
             toast.error("Gagal memuat riwayat presensi");
         } finally {
             setLoadingHistory(false);
         }
-    }, [historyMonth, historyYear]);
+    }, [historyMonth, historyYear, historyUserId, canViewTeamCalendar, holidayStaff.length]);
 
     useEffect(() => {
         if (activeTab === "history") {
@@ -1224,45 +1243,62 @@ export default function AttendancePage() {
         }
     };
 
+    const filteredMyHistory = useMemo(() => {
+        if (historyStatusFilter === "all") return myHistory;
+        return myHistory.filter(r => r.status === historyStatusFilter);
+    }, [myHistory, historyStatusFilter]);
+
     const calendarData = useMemo(() => {
         const daysInMonth = new Date(historyYear, historyMonth, 0).getDate();
         const firstDay = new Date(historyYear, historyMonth - 1, 1).getDay(); // 0=Sun..6=Sat
         const leadingBlanks = (firstDay + 6) % 7; // Monday-first grid (0=Mon..6=Sun)
-        const recordByDate = Object.fromEntries(myHistory.map(r => [new Date(r.tanggal).toISOString().slice(0, 10), r]));
+        const recordsByDate = {};
+        if (calendarLayer === "all" || calendarLayer === "attendance") {
+            filteredMyHistory.forEach(r => {
+                const key = new Date(r.tanggal).toISOString().slice(0, 10);
+                (recordsByDate[key] ||= []).push(r);
+            });
+        }
         const holidayByDate = {};
-        myHolidays.forEach(h => {
-            const key = new Date(h.tanggal).toISOString().slice(0, 10);
-            (holidayByDate[key] ||= []).push(h);
-        });
+        if (calendarLayer === "all" || calendarLayer === "holidays") {
+            myHolidays.forEach(h => {
+                const key = new Date(h.tanggal).toISOString().slice(0, 10);
+                (holidayByDate[key] ||= []).push(h);
+            });
+        }
         const leavesByDate = {};
-        myLeaves.forEach(lv => {
-            const start = new Date(lv.tgl_mulai).toISOString().slice(0, 10);
-            const end = new Date(lv.tgl_selesai).toISOString().slice(0, 10);
-            for (let d = 1; d <= daysInMonth; d++) {
-                const key = `${historyYear}-${String(historyMonth).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-                if (key >= start && key <= end) (leavesByDate[key] ||= []).push(lv);
-            }
-        });
+        if (calendarLayer === "all" || calendarLayer === "leaves") {
+            myLeaves.forEach(lv => {
+                const start = new Date(lv.tgl_mulai).toISOString().slice(0, 10);
+                const end = new Date(lv.tgl_selesai).toISOString().slice(0, 10);
+                for (let d = 1; d <= daysInMonth; d++) {
+                    const key = `${historyYear}-${String(historyMonth).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+                    if (key >= start && key <= end) (leavesByDate[key] ||= []).push(lv);
+                }
+            });
+        }
         const cells = [];
         for (let i = 0; i < leadingBlanks; i++) cells.push(null);
         for (let d = 1; d <= daysInMonth; d++) {
             const dateStr = `${historyYear}-${String(historyMonth).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+            const dayRecords = recordsByDate[dateStr] || [];
             cells.push({
                 day: d,
                 dateStr,
-                record: recordByDate[dateStr] || null,
+                records: dayRecords,
+                record: dayRecords[0] || null,
                 holidays: holidayByDate[dateStr] || [],
                 leaves: leavesByDate[dateStr] || []
             });
         }
-        return { cells, recordByDate, holidayByDate, leavesByDate };
-    }, [historyYear, historyMonth, myHistory, myHolidays, myLeaves]);
+        return { cells, recordsByDate, holidayByDate, leavesByDate };
+    }, [historyYear, historyMonth, filteredMyHistory, myHolidays, myLeaves, calendarLayer]);
 
     const selectedDayDetail = useMemo(() => {
         if (!selectedCalDate) return null;
         return {
             dateStr: selectedCalDate,
-            record: calendarData.recordByDate[selectedCalDate] || null,
+            records: calendarData.recordsByDate[selectedCalDate] || [],
             holidays: calendarData.holidayByDate[selectedCalDate] || [],
             leaves: calendarData.leavesByDate[selectedCalDate] || []
         };
@@ -1440,7 +1476,7 @@ export default function AttendancePage() {
                         }`}
                     >
                         <Calendar className="w-3.5 h-3.5 stroke-[2.5]" />
-                        <span>Riwayat Saya</span>
+                        <span>{canViewTeamCalendar ? "Kalender & Riwayat" : "Riwayat Saya"}</span>
                     </button>
 
                     <button
@@ -1947,31 +1983,81 @@ export default function AttendancePage() {
             {/* TAB 2: RIWAYAT SAYA */}
             {activeTab === "history" && (
                 <div className="space-y-4">
-                    {/* Month/Year Filter Card */}
-                    <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex items-center gap-2">
-                            <Calendar className="w-4 h-4 text-blue-600" />
-                            <h2 className="text-sm font-bold text-slate-800">Filter Periode Presensi Pribadi</h2>
+                    {/* Month/Year, Staff, Layer & Status Filter Card */}
+                    <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex items-center gap-2 min-w-0">
+                                <Calendar className="w-4 h-4 text-blue-600 shrink-0" />
+                                <h2 className="text-sm font-bold text-slate-800 truncate">
+                                    {canViewTeamCalendar ? "Filter Kalender & Riwayat Presensi Tim" : "Filter Periode Presensi Pribadi"}
+                                </h2>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                                {canViewTeamCalendar && (
+                                    <select
+                                        value={historyUserId}
+                                        onChange={(e) => setHistoryUserId(e.target.value)}
+                                        className="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none"
+                                        aria-label="Filter Karyawan"
+                                    >
+                                        <option value="all">Semua Staff / Karyawan</option>
+                                        <option value={String(user?.id || "")}>Presensi Saya ({user?.nama?.split(" ")[0]})</option>
+                                        {holidayStaff.filter(st => st.id !== user?.id).map(st => (
+                                            <option key={st.id} value={String(st.id)}>{st.nama} ({st.role})</option>
+                                        ))}
+                                    </select>
+                                )}
+                                <select
+                                    value={historyStatusFilter}
+                                    onChange={(e) => { setHistoryStatusFilter(e.target.value); setHistoryPage(1); }}
+                                    className="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none"
+                                    aria-label="Filter Status Kehadiran"
+                                >
+                                    <option value="all">Semua Status Absen</option>
+                                    <option value="hadir">Hadir</option>
+                                    <option value="terlambat">Terlambat</option>
+                                    <option value="pulang_cepat">Pulang Cepat</option>
+                                    <option value="alfa">Alfa</option>
+                                </select>
+                                <select
+                                    value={historyMonth}
+                                    onChange={(e) => setHistoryMonth(Number(e.target.value))}
+                                    className="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none"
+                                >
+                                    {["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"].map((m, i) => (
+                                        <option key={i + 1} value={i + 1}>{m}</option>
+                                    ))}
+                                </select>
+                                <select
+                                    value={historyYear}
+                                    onChange={(e) => setHistoryYear(Number(e.target.value))}
+                                    className="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none"
+                                >
+                                    {[2025, 2026, 2027].map(y => (
+                                        <option key={y} value={y}>{y}</option>
+                                    ))}
+                                </select>
+                            </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                            <select
-                                value={historyMonth}
-                                onChange={(e) => setHistoryMonth(Number(e.target.value))}
-                                className="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none"
-                            >
-                                {["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"].map((m, i) => (
-                                    <option key={i + 1} value={i + 1}>{m}</option>
-                                ))}
-                            </select>
-                            <select
-                                value={historyYear}
-                                onChange={(e) => setHistoryYear(Number(e.target.value))}
-                                className="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none"
-                            >
-                                {[2025, 2026, 2027].map(y => (
-                                    <option key={y} value={y}>{y}</option>
-                                ))}
-                            </select>
+
+                        {/* Quick Calendar Layer Pills */}
+                        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
+                            <span className="text-2xs font-bold text-slate-400 uppercase mr-1">Tampilan Kalender:</span>
+                            {[
+                                { key: "all", label: "Semua Lapisan" },
+                                { key: "attendance", label: "Absensi Karyawan" },
+                                { key: "holidays", label: "Jadwal Libur Staff" },
+                                { key: "leaves", label: "Cuti / Izin / Sakit" }
+                            ].map(tab => (
+                                <button
+                                    key={tab.key}
+                                    type="button"
+                                    onClick={() => setCalendarLayer(tab.key)}
+                                    className={`px-2.5 py-1 rounded-lg text-2xs font-bold border transition-colors cursor-pointer ${calendarLayer === tab.key ? "bg-slate-900 text-white border-slate-900" : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"}`}
+                                >
+                                    {tab.label}
+                                </button>
+                            ))}
                         </div>
                     </div>
 
@@ -2132,22 +2218,28 @@ export default function AttendancePage() {
                                             {l.catatan_approver && <p className="mt-1 text-2xs opacity-80">Catatan: {l.catatan_approver}</p>}
                                         </div>
                                     ))}
-                                    {selectedDayDetail.record ? (
-                                        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1.5">
-                                            <div className="flex items-center justify-between gap-2">
-                                                <span className="font-bold text-slate-700">Catatan Presensi</span>
-                                                {getStatusBadge(selectedDayDetail.record.status)}
-                                            </div>
-                                            <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
-                                                <div>
-                                                    <span className="text-2xs text-slate-400 block">Jam Masuk</span>
-                                                    <span className="font-bold text-slate-800 tabular-nums">{selectedDayDetail.record.jam_masuk ? new Date(selectedDayDetail.record.jam_masuk).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) + " WIB" : "-"}</span>
+                                    {selectedDayDetail.records.length > 0 ? (
+                                        <div className="space-y-2 max-h-60 overflow-y-auto custom-scrollbar">
+                                            {selectedDayDetail.records.map(rec => (
+                                                <div key={rec.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1.5">
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <span className="font-bold text-slate-700 truncate">
+                                                            {rec.user?.nama || "Catatan Presensi"}
+                                                        </span>
+                                                        {getStatusBadge(rec.status)}
+                                                    </div>
+                                                    <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
+                                                        <div>
+                                                            <span className="text-2xs text-slate-400 block">Jam Masuk</span>
+                                                            <span className="font-bold text-slate-800 tabular-nums">{rec.jam_masuk ? new Date(rec.jam_masuk).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) + " WIB" : "-"}</span>
+                                                        </div>
+                                                        <div>
+                                                            <span className="text-2xs text-slate-400 block">Jam Pulang</span>
+                                                            <span className="font-bold text-slate-800 tabular-nums">{rec.jam_pulang ? new Date(rec.jam_pulang).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) + " WIB" : "-"}</span>
+                                                        </div>
+                                                    </div>
                                                 </div>
-                                                <div>
-                                                    <span className="text-2xs text-slate-400 block">Jam Pulang</span>
-                                                    <span className="font-bold text-slate-800 tabular-nums">{selectedDayDetail.record.jam_pulang ? new Date(selectedDayDetail.record.jam_pulang).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) + " WIB" : "-"}</span>
-                                                </div>
-                                            </div>
+                                            ))}
                                         </div>
                                     ) : (!selectedDayDetail.holidays.length && !selectedDayDetail.leaves.length) && (
                                         <p className="text-xs text-slate-400 py-3 text-center">Tidak ada catatan absen, libur, atau izin pada tanggal ini.</p>
@@ -2162,7 +2254,8 @@ export default function AttendancePage() {
                         <div className="overflow-x-auto">
                             <table className="w-full text-left border-collapse">
                                 <thead>
-                                    <tr className="bg-slate-50 border-b border-slate-200 text-3xs font-extrabold uppercase tracking-wider text-slate-500">
+                                    <tr className="bg-slate-50 border-b border-slate-200 text-2xs font-extrabold uppercase tracking-wider text-slate-500">
+                                        {historyUserId === "all" && <th className="py-3 px-4">Karyawan</th>}
                                         <th className="py-3 px-4">Tanggal</th>
                                         <th className="py-3 px-4">Jam Masuk</th>
                                         <th className="py-3 px-4">Jam Pulang</th>
@@ -2175,19 +2268,25 @@ export default function AttendancePage() {
                                 <tbody className="divide-y divide-slate-100 text-xs">
                                     {loadingHistory ? (
                                         <tr>
-                                            <td colSpan="7" className="py-8 text-center text-slate-400 font-semibold">
+                                            <td colSpan={historyUserId === "all" ? 8 : 7} className="py-8 text-center text-slate-400 font-semibold">
                                                 Memuat riwayat presensi...
                                             </td>
                                         </tr>
-                                    ) : myHistory.length === 0 ? (
+                                    ) : filteredMyHistory.length === 0 ? (
                                         <tr>
-                                            <td colSpan="7" className="py-8 text-center text-slate-400 font-semibold">
-                                                Belum ada catatan presensi pada periode ini.
+                                            <td colSpan={historyUserId === "all" ? 8 : 7} className="py-8 text-center text-slate-400 font-semibold">
+                                                Belum ada catatan presensi pada periode/filter ini.
                                             </td>
                                         </tr>
                                     ) : (
-                                        myHistory.map((item) => (
+                                        filteredMyHistory.slice((historyPage - 1) * HISTORY_PAGE_SIZE, historyPage * HISTORY_PAGE_SIZE).map((item) => (
                                             <tr key={item.id} className="hover:bg-slate-50/70 transition-colors">
+                                                {historyUserId === "all" && (
+                                                    <td className="py-3 px-4 font-bold text-slate-800">
+                                                        {item.user?.nama || "-"}
+                                                        {item.user?.role && <span className="block text-2xs font-normal text-slate-400">{item.user.role}</span>}
+                                                    </td>
+                                                )}
                                                 <td className="py-3 px-4 font-bold text-slate-800">
                                                     {new Date(item.tanggal).toLocaleDateString("id-ID", {
                                                         weekday: "short",
@@ -2242,6 +2341,18 @@ export default function AttendancePage() {
                                 </tbody>
                             </table>
                         </div>
+                        {filteredMyHistory.length > HISTORY_PAGE_SIZE && (
+                            <div className="px-4 py-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <span className="text-slate-500 font-medium">
+                                    Menampilkan <strong className="text-slate-800">{(historyPage - 1) * HISTORY_PAGE_SIZE + 1}–{Math.min(historyPage * HISTORY_PAGE_SIZE, filteredMyHistory.length)}</strong> dari <strong className="text-slate-800">{filteredMyHistory.length}</strong>
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                    <button type="button" disabled={historyPage <= 1} onClick={() => setHistoryPage(p => Math.max(1, p - 1))} className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold disabled:opacity-40 cursor-pointer">Sebelumnya</button>
+                                    <span className="px-2.5 py-1 font-bold text-slate-700 tabular-nums">{historyPage} / {Math.ceil(filteredMyHistory.length / HISTORY_PAGE_SIZE)}</span>
+                                    <button type="button" disabled={historyPage >= Math.ceil(filteredMyHistory.length / HISTORY_PAGE_SIZE)} onClick={() => setHistoryPage(p => Math.min(Math.ceil(filteredMyHistory.length / HISTORY_PAGE_SIZE), p + 1))} className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold disabled:opacity-40 cursor-pointer">Berikutnya</button>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 </div>
             )}
@@ -2413,6 +2524,18 @@ export default function AttendancePage() {
                                 </tbody>
                             </table>
                         </div>
+                        {filteredMyHistory.length > HISTORY_PAGE_SIZE && (
+                            <div className="px-4 py-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <span className="text-slate-500 font-medium">
+                                    Menampilkan <strong className="text-slate-800">{(historyPage - 1) * HISTORY_PAGE_SIZE + 1}–{Math.min(historyPage * HISTORY_PAGE_SIZE, filteredMyHistory.length)}</strong> dari <strong className="text-slate-800">{filteredMyHistory.length}</strong>
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                    <button type="button" disabled={historyPage <= 1} onClick={() => setHistoryPage(p => Math.max(1, p - 1))} className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold disabled:opacity-40 cursor-pointer">Sebelumnya</button>
+                                    <span className="px-2.5 py-1 font-bold text-slate-700 tabular-nums">{historyPage} / {Math.ceil(filteredMyHistory.length / HISTORY_PAGE_SIZE)}</span>
+                                    <button type="button" disabled={historyPage >= Math.ceil(filteredMyHistory.length / HISTORY_PAGE_SIZE)} onClick={() => setHistoryPage(p => Math.min(Math.ceil(filteredMyHistory.length / HISTORY_PAGE_SIZE), p + 1))} className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold disabled:opacity-40 cursor-pointer">Berikutnya</button>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 </div>
             )}
@@ -2755,6 +2878,18 @@ export default function AttendancePage() {
                                 </tbody>
                             </table>
                         </div>
+                        {filteredMyHistory.length > HISTORY_PAGE_SIZE && (
+                            <div className="px-4 py-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <span className="text-slate-500 font-medium">
+                                    Menampilkan <strong className="text-slate-800">{(historyPage - 1) * HISTORY_PAGE_SIZE + 1}–{Math.min(historyPage * HISTORY_PAGE_SIZE, filteredMyHistory.length)}</strong> dari <strong className="text-slate-800">{filteredMyHistory.length}</strong>
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                    <button type="button" disabled={historyPage <= 1} onClick={() => setHistoryPage(p => Math.max(1, p - 1))} className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold disabled:opacity-40 cursor-pointer">Sebelumnya</button>
+                                    <span className="px-2.5 py-1 font-bold text-slate-700 tabular-nums">{historyPage} / {Math.ceil(filteredMyHistory.length / HISTORY_PAGE_SIZE)}</span>
+                                    <button type="button" disabled={historyPage >= Math.ceil(filteredMyHistory.length / HISTORY_PAGE_SIZE)} onClick={() => setHistoryPage(p => Math.min(Math.ceil(filteredMyHistory.length / HISTORY_PAGE_SIZE), p + 1))} className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold disabled:opacity-40 cursor-pointer">Berikutnya</button>
+                                </div>
+                            </div>
+                        )}
                     </div>
 
                     {/* SECTION: Rekapitulasi Bulanan Karyawan untuk Payroll */}
@@ -2850,6 +2985,18 @@ export default function AttendancePage() {
                                 </tbody>
                             </table>
                         </div>
+                        {filteredMyHistory.length > HISTORY_PAGE_SIZE && (
+                            <div className="px-4 py-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <span className="text-slate-500 font-medium">
+                                    Menampilkan <strong className="text-slate-800">{(historyPage - 1) * HISTORY_PAGE_SIZE + 1}–{Math.min(historyPage * HISTORY_PAGE_SIZE, filteredMyHistory.length)}</strong> dari <strong className="text-slate-800">{filteredMyHistory.length}</strong>
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                    <button type="button" disabled={historyPage <= 1} onClick={() => setHistoryPage(p => Math.max(1, p - 1))} className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold disabled:opacity-40 cursor-pointer">Sebelumnya</button>
+                                    <span className="px-2.5 py-1 font-bold text-slate-700 tabular-nums">{historyPage} / {Math.ceil(filteredMyHistory.length / HISTORY_PAGE_SIZE)}</span>
+                                    <button type="button" disabled={historyPage >= Math.ceil(filteredMyHistory.length / HISTORY_PAGE_SIZE)} onClick={() => setHistoryPage(p => Math.min(Math.ceil(filteredMyHistory.length / HISTORY_PAGE_SIZE), p + 1))} className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold disabled:opacity-40 cursor-pointer">Berikutnya</button>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 </div>
             )}

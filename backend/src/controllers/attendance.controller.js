@@ -494,46 +494,57 @@ async function checkOut(req, res) {
     }
 }
 
-// 6. GET /api/attendance/my-history (Riwayat pribadi user)
+// 6. GET /api/attendance/my-history (Riwayat & Kalender Presensi Pribadi / Tim untuk Super Admin & Reviewer)
 async function getMyHistory(req, res) {
     try {
-        const userId = req.user.id;
+        const canViewTeam = Boolean(req.authorization?.is_super_admin || req.authorization?.permissions?.includes("attendance.review"));
+        const requestedUserParam = canViewTeam ? String(req.query.user_id || "").trim() : "";
+        const isAllUsers = canViewTeam && requestedUserParam === "all";
+        const parsedUserId = canViewTeam && /^\d+$/.test(requestedUserParam) ? Number(requestedUserParam) : null;
+        const targetUserId = parsedUserId || req.user.id;
         const { bulan, tahun } = req.query;
 
         const currentYear = tahun ? parseInt(tahun) : new Date().getFullYear();
         const currentMonth = bulan ? parseInt(bulan) : new Date().getMonth() + 1;
 
-        const isSuperAdmin = Boolean(req.authorization?.is_super_admin);
         const startDate = new Date(Date.UTC(currentYear, currentMonth - 1, 1, 0, 0, 0, 0));
         const endDate = new Date(Date.UTC(currentYear, currentMonth, 0, 23, 59, 59, 999));
 
+        const recordWhere = {
+            tanggal: { gte: startDate, lte: endDate },
+            ...(isAllUsers ? {} : { user_id: targetUserId })
+        };
+        const holidayWhere = isAllUsers
+            ? { tanggal: { gte: startDate, lte: endDate } }
+            : {
+                tanggal: { gte: startDate, lte: endDate },
+                OR: [{ user_id: targetUserId }, { user_id: null }]
+            };
+        const leaveWhere = {
+            tgl_mulai: { lte: endDate },
+            tgl_selesai: { gte: startDate },
+            ...(isAllUsers ? {} : { user_id: targetUserId })
+        };
+
         const [records, holidays, leaves] = await Promise.all([
             prisma.attendanceRecord.findMany({
-                where: {
-                    user_id: userId,
-                    tanggal: { gte: startDate, lte: endDate }
+                where: recordWhere,
+                include: {
+                    user: { select: { id: true, nama: true, role: true } }
                 },
-                orderBy: { tanggal: "desc" }
+                orderBy: [{ tanggal: "desc" }, { id: "desc" }]
             }),
             prisma.staffHoliday.findMany({
-                where: isSuperAdmin
-                    ? { tanggal: { gte: startDate, lte: endDate } }
-                    : {
-                        tanggal: { gte: startDate, lte: endDate },
-                        OR: [{ user_id: userId }, { user_id: null }]
-                    },
+                where: holidayWhere,
                 include: {
                     user: { select: { id: true, nama: true, role: true } }
                 },
                 orderBy: [{ tanggal: "asc" }, { user_id: "asc" }]
             }),
             prisma.leaveRequest.findMany({
-                where: {
-                    user_id: userId,
-                    tgl_mulai: { lte: endDate },
-                    tgl_selesai: { gte: startDate }
-                },
+                where: leaveWhere,
                 include: {
+                    user: { select: { id: true, nama: true, role: true } },
                     approved_by: { select: { id: true, nama: true } }
                 },
                 orderBy: { tgl_mulai: "asc" }
