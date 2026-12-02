@@ -18,6 +18,7 @@ import MediaProcessingModal from "../../components/MediaProcessingModal";
 import { getDeviceIcon, getDeviceCategory } from "../../utils/checklistItems";
 import CustomSelect from "../../components/common/CustomSelect";
 import useRealtimeEvent from "../../hooks/useRealtime";
+import { sortTechniciansForTicket, formatTechnicianOptionLabel, getSpecialtyMeta } from "../../utils/technicianSpecialties";
 
 const POPULAR_BRANDS = ["ASUS", "Lenovo", "HP", "Acer", "Dell", "Apple", "Canon", "Epson", "Brother", "Samsung", "MSI", "Sony", "Toshiba"];
 const DEVICE_CATEGORIES = ["Laptop", "Printer", "Desktop PC", "Smartphone", "Penyimpanan (HDD/SSD)", "Konsol Game", "Lainnya"];
@@ -1082,26 +1083,47 @@ export default function TiketServisForm() {
                     )}
                 </div>
 
-                {canAssign && <div>
-                    <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                        <User className="w-3.5 h-3.5 text-slate-400" />
-                        Teknisi Penanggung Jawab
-                    </label>
-                    <CustomSelect
-                        value={form.teknisi_id}
-                        onChange={(e) => setForm({ ...form, teknisi_id: e.target.value })}
-                        label="Pilih Teknisi Penanggung Jawab"
-                        placeholder="Belum Ditugaskan"
-                        icon={User}
-                    >
-                        <option value="">Belum Ditugaskan</option>
-                        {teknisis.map((t) => (
-                            <option key={t.id} value={t.id}>
-                                {t.nama}
-                            </option>
-                        ))}
-                    </CustomSelect>
-                </div>}
+                {canAssign && (() => {
+                    const { recommended, sorted } = sortTechniciansForTicket(teknisis, {
+                        jenis_perangkat: selectedPerangkatDetail?.jenis_perangkat,
+                        keluhan: form.keluhan
+                    });
+                    return (
+                        <div>
+                            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                                <User className="w-3.5 h-3.5 text-slate-400" />
+                                Teknisi Penanggung Jawab
+                            </label>
+                            <CustomSelect
+                                value={form.teknisi_id}
+                                onChange={(e) => setForm({ ...form, teknisi_id: e.target.value })}
+                                label="Pilih Teknisi Penanggung Jawab"
+                                placeholder="Belum Ditugaskan"
+                                icon={User}
+                            >
+                                <option value="">Belum Ditugaskan</option>
+                                {sorted.map((t) => (
+                                    <option key={t.id} value={t.id}>
+                                        {formatTechnicianOptionLabel(t)}
+                                    </option>
+                                ))}
+                            </CustomSelect>
+                            {recommended.length > 0 && (
+                                <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                                    <span className="text-2xs text-slate-500">Rekomendasi keahlian (★):</span>
+                                    {recommended.map((spec) => {
+                                        const meta = getSpecialtyMeta(spec);
+                                        return (
+                                            <span key={spec} className={`px-2 py-0.5 rounded-md text-2xs font-semibold border ${meta.badgeClass}`}>
+                                                {meta.label}
+                                            </span>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
+                    );
+                })()}
 
                 <div>
                     <div className="mb-2 flex flex-col items-start gap-0.5 sm:flex-row sm:items-end sm:justify-between">

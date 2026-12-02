@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import api from "../services/api";
 import UserAvatar from "./common/UserAvatar";
+import { getSpecialtyMeta, normalizeSpecialties } from "../utils/technicianSpecialties";
 
 const STATUS_BADGES = {
     diterima: "bg-blue-50 text-blue-700 border-blue-200",
@@ -128,6 +129,14 @@ export default function TechnicianPerformanceModal({ isOpen, onClose, technician
                                     <Wrench className="w-3 h-3" />
                                     <span>Teknisi Perbaikan</span>
                                 </span>
+                                {normalizeSpecialties(teknisi?.spesialisasi).map((spec) => {
+                                    const meta = getSpecialtyMeta(spec);
+                                    return (
+                                        <span key={spec} className={`inline-flex items-center px-2 py-0.5 rounded-full text-2xs font-semibold border ${meta.badgeClass}`}>
+                                            {meta.label}
+                                        </span>
+                                    );
+                                })}
                             </div>
                             <p className="text-xs text-slate-500 font-mono mt-0.5 truncate">
                                 {loading ? "..." : teknisi?.email}

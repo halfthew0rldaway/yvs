@@ -25,7 +25,9 @@ export default function SopDetailModal({ isOpen, onClose, sop, onEdit, onDelete,
     const roleBadgeColors = {
         Semua: "bg-slate-100 text-slate-700 border-slate-200",
         Teknisi: "bg-amber-50 text-amber-700 border-amber-200",
+        "Kepala Teknisi": "bg-indigo-50 text-indigo-700 border-indigo-200",
         Frontliner: "bg-sky-50 text-sky-700 border-sky-200",
+        "Kepala Frontliner": "bg-violet-50 text-violet-700 border-violet-200",
         Admin: "bg-emerald-50 text-emerald-700 border-emerald-200",
     };
 

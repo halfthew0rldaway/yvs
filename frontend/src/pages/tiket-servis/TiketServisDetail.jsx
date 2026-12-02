@@ -30,6 +30,7 @@ import KlaimGaransiModal from "../../components/KlaimGaransiModal";
 import { isVideo, getMediaUrl } from "../../utils/mediaUtils";
 import CustomSelect from "../../components/common/CustomSelect";
 import UserAvatar from "../../components/common/UserAvatar";
+import { sortTechniciansForTicket, formatTechnicianOptionLabel, getSpecialtyMeta, normalizeSpecialties } from "../../utils/technicianSpecialties";
 
 
 const STATUS_LABELS = {
@@ -573,6 +574,15 @@ export default function TiketServisDetail() {
     const [useSparepartLoading, setUseSparepartLoading] = useState(false);
     const [teknisiList, setTeknisiList] = useState([]);
     const [isAssigningTeknisi, setIsAssigningTeknisi] = useState(false);
+
+    const { recommended: recommendedSpecialties, sorted: sortedTeknisiList } = useMemo(
+        () => sortTechniciansForTicket(teknisiList, {
+            jenis_perangkat: tiket?.perangkat?.jenis_perangkat,
+            keluhan: tiket?.keluhan,
+            recommended_specialties: tiket?.recommended_specialties
+        }),
+        [teknisiList, tiket?.perangkat?.jenis_perangkat, tiket?.keluhan, tiket?.recommended_specialties]
+    );
 
     useEffect(() => {
         fetchTiket();
@@ -2037,16 +2047,31 @@ export default function TiketServisDetail() {
                                             className="w-full text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60 cursor-pointer shadow-2xs"
                                         >
                                             <option value="">-- Belum Ditugaskan --</option>
-                                            {teknisiList.map((t) => (
+                                            {sortedTeknisiList.map((t) => (
                                                 <option key={t.id} value={t.id}>
-                                                    {t.nama}
+                                                    {formatTechnicianOptionLabel(t)}
                                                 </option>
                                             ))}
                                         </select>
                                         {tiket.teknisi && (
-                                            <div className="flex items-center gap-1.5 text-2xs text-slate-500 pl-0.5">
+                                            <div className="flex items-center gap-1.5 flex-wrap text-2xs text-slate-500 pl-0.5">
                                                 <UserAvatar user={tiket.teknisi} size="w-4 h-4" textSize="text-3xs" rounded="rounded-full" />
                                                 <span className="truncate">{tiket.teknisi.nama}</span>
+                                                {normalizeSpecialties(tiket.teknisi.spesialisasi).map((spec) => (
+                                                    <span key={spec} className={`px-1.5 py-0.5 rounded text-3xs font-semibold border ${getSpecialtyMeta(spec).badgeClass}`}>
+                                                        {spec}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        )}
+                                        {!tiket.teknisi && recommendedSpecialties.length > 0 && (
+                                            <div className="flex items-center gap-1 flex-wrap pl-0.5">
+                                                <span className="text-3xs text-slate-400">Rekomendasi:</span>
+                                                {recommendedSpecialties.map((spec) => (
+                                                    <span key={spec} className={`px-1.5 py-0.5 rounded text-3xs font-semibold border ${getSpecialtyMeta(spec).badgeClass}`}>
+                                                        {spec}
+                                                    </span>
+                                                ))}
                                             </div>
                                         )}
                                     </div>
@@ -2746,9 +2771,9 @@ export default function TiketServisDetail() {
                             className="w-full sm:w-auto h-9 px-3 bg-white border border-amber-300 hover:border-amber-400 text-slate-800 rounded-lg text-xs font-normal shadow-2xs transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-500/20 min-w-0"
                         >
                             <option value="" disabled className="text-slate-400">Pilih & Tugaskan Teknisi...</option>
-                            {teknisiList.map((t) => (
+                            {sortedTeknisiList.map((t) => (
                                 <option key={t.id} value={t.id} className="text-slate-800">
-                                    {t.nama}
+                                    {formatTechnicianOptionLabel(t)}
                                 </option>
                             ))}
                         </select>

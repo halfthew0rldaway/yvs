@@ -506,7 +506,7 @@ export default function Layout({ children }) {
             "/recruitment": "recruitment.view", "/users": "roles.manage", "/database": "system.database",
             "/audit-log": "audit.view", "/roles": "roles.manage"
         };
-        const groups = adminNavGroups.map(group => ({ ...group, items: group.items.filter(item => item.path === "/users" ? user?.is_super_admin : item.path === "/attendance" ? ["attendance.self", "attendance.review", "attendance.adjust", "attendance.policy"].some(hasPermission) : hasPermission(permissionForPath[item.path])) })).filter(group => group.items.length);
+        const groups = adminNavGroups.map(group => ({ ...group, items: group.items.filter(item => item.path === "/users" ? user?.is_super_admin : item.path === "/attendance" ? ["attendance.self", "attendance.review", "attendance.adjust", "attendance.policy"].some(hasPermission) : item.path === "/wiki" ? ["wiki.view", "sop.view"].some(hasPermission) : hasPermission(permissionForPath[item.path])) })).filter(group => group.items.length);
         groups.push({ id: "komunikasi", label: "Komunikasi", icon: MessageCircle, items: [{ path: "/chat", label: "Chat Tim", icon: MessageCircle }] });
         if (user?.is_super_admin) {
             const system = groups.find(group => group.id === "sistem");

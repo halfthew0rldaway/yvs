@@ -15,6 +15,22 @@ const { computeCustomerStatsAndBadges } = require("../utils/customerBadges");
 const { recordActivity } = require("../services/activityLog.service");
 const { relocateTicketMedia } = require("../services/mediaStorage");
 const { hasPermission } = require("../services/authorization.service");
+const { inferRecommendedSpecialties, normalizeSpecialties } = require("../utils/technicianSpecialties");
+
+function formatTicketSpecialtyMetadata(ticket) {
+    if (!ticket) return ticket;
+    const teknisi = ticket.teknisi
+        ? { ...ticket.teknisi, spesialisasi: normalizeSpecialties(ticket.teknisi.spesialisasi) }
+        : ticket.teknisi;
+    return {
+        ...ticket,
+        teknisi,
+        recommended_specialties: inferRecommendedSpecialties({
+            jenis_perangkat: ticket.perangkat?.jenis_perangkat,
+            keluhan: ticket.keluhan
+        })
+    };
+}
 
 // Validasi transisi status yang diizinkan
 const STATUS_TRANSITIONS = {
@@ -136,7 +152,7 @@ async function getAll(req, res) {
 
         const include = {
             perangkat: { include: { customer: true } },
-            teknisi: { select: { id: true, nama: true, foto_profile: true } },
+            teknisi: { select: { id: true, nama: true, foto_profile: true, spesialisasi: true } },
             invoice: canViewInvoices ? { select: { id: true, total_biaya: true } } : false,
             penggunaan_sparepart: { include: { sparepart: { include: { brand: true } } } },
             parent_tiket: { select: { id: true, nomor_tiket: true, status: true } },
@@ -150,7 +166,7 @@ async function getAll(req, res) {
                 orderBy,
             });
 
-            const enrichedTikets = tikets.map(t => ({
+            const enrichedTikets = tikets.map(t => formatTicketSpecialtyMetadata({
                 ...t,
                 warranty_status: getWarrantyStatus(t),
                 sla_status: getSlaStatus(t)
@@ -209,7 +225,7 @@ async function getAll(req, res) {
             })
         ]);
 
-        const enrichedTikets = tikets.map(t => ({
+        const enrichedTikets = tikets.map(t => formatTicketSpecialtyMetadata({
             ...t,
             warranty_status: getWarrantyStatus(t),
             sla_status: getSlaStatus(t)
@@ -254,7 +270,7 @@ async function getById(req, res) {
                         tiket_servis: {
                             where: { AND: [isNumeric ? { id: { not: Number(rawId) } } : { nomor_tiket: { not: rawId } }, relatedScope] },
                             include: {
-                                teknisi: { select: { id: true, nama: true, foto_profile: true } },
+                                teknisi: { select: { id: true, nama: true, foto_profile: true, spesialisasi: true } },
                                 diagnosis: true,
                                 penggunaan_sparepart: { include: { sparepart: true } },
                                 invoice: canViewInvoices
@@ -263,7 +279,7 @@ async function getById(req, res) {
                         }
                     }
                 },
-                teknisi: { select: { id: true, nama: true, foto_profile: true } },
+                teknisi: { select: { id: true, nama: true, foto_profile: true, spesialisasi: true } },
                 diagnosis: true,
                 log_perbaikan: { orderBy: { created_at: "desc" } },
                 penggunaan_sparepart: { include: { sparepart: { include: { brand: true } } } },
@@ -367,7 +383,7 @@ async function getById(req, res) {
             }
         }
 
-        return res.json({
+        return res.json(formatTicketSpecialtyMetadata({
             ...tiket,
             parent_tiket: canViewAllTickets || !tiket.parent_tiket || Number(tiket.parent_tiket.teknisi_id) === Number(req.user.id)
                 ? tiket.parent_tiket : null,
@@ -379,7 +395,7 @@ async function getById(req, res) {
             },
             warranty_status: getWarrantyStatus(tiket),
             sla_status: getSlaStatus(tiket)
-        });
+        }));
     } catch (error) {
         return res.status(500).json({ message: "Terjadi kesalahan", error: error.message });
     }
@@ -531,7 +547,7 @@ async function create(req, res) {
                     },
                     include: {
                         perangkat: { include: { customer: true } },
-                        teknisi: { select: { id: true, nama: true, foto_profile: true } },
+                        teknisi: { select: { id: true, nama: true, foto_profile: true, spesialisasi: true } },
                     },
                 });
                 break;
@@ -568,11 +584,11 @@ async function create(req, res) {
 
         return res.status(201).json({ 
             message: "Tiket servis berhasil dibuat", 
-            data: {
+            data: formatTicketSpecialtyMetadata({
                 ...tiket,
                 warranty_status: getWarrantyStatus(tiket),
                 sla_status: getSlaStatus(tiket)
-            }
+            })
         });
     } catch (error) {
         return res.status(500).json({ message: "Terjadi kesalahan", error: error.message });
@@ -980,7 +996,7 @@ async function update(req, res) {
             data: updateData,
             include: {
                 perangkat: { include: { customer: true } },
-                teknisi: { select: { id: true, nama: true, foto_profile: true } },
+                teknisi: { select: { id: true, nama: true, foto_profile: true, spesialisasi: true } },
             },
         });
 
@@ -1033,11 +1049,11 @@ async function update(req, res) {
 
         return res.json({ 
             message: "Tiket servis berhasil diperbarui", 
-            data: {
+            data: formatTicketSpecialtyMetadata({
                 ...updated,
                 warranty_status: getWarrantyStatus(updated),
                 sla_status: getSlaStatus(updated)
-            }
+            })
         });
     } catch (error) {
         return res.status(500).json({ message: "Terjadi kesalahan", error: error.message });
@@ -1175,7 +1191,7 @@ async function createWarrantyClaim(req, res) {
                     },
                     include: {
                         perangkat: { include: { customer: true } },
-                        teknisi: { select: { id: true, nama: true, foto_profile: true } },
+                        teknisi: { select: { id: true, nama: true, foto_profile: true, spesialisasi: true } },
                         parent_tiket: { select: { id: true, nomor_tiket: true } }
                     }
                 });
@@ -1241,7 +1257,7 @@ async function getExpiringWarranties(req, res) {
             },
             include: {
                 perangkat: { include: { customer: true } },
-                teknisi: { select: { id: true, nama: true, foto_profile: true } },
+                teknisi: { select: { id: true, nama: true, foto_profile: true, spesialisasi: true } },
                 invoice: { select: { id: true, total_biaya: true } }
             },
             orderBy: { garansi_berakhir_at: "asc" }
@@ -1818,7 +1834,7 @@ async function revisiAcc(req, res) {
             },
             include: {
                 perangkat: { include: { customer: true } },
-                teknisi: { select: { id: true, nama: true, foto_profile: true } },
+                teknisi: { select: { id: true, nama: true, foto_profile: true, spesialisasi: true } },
                 diagnosis: true,
                 invoice: true
             }

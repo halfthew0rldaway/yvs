@@ -18,10 +18,20 @@ describe("RBAC security boundary regression", () => {
         assert.ok(codes.every(code => /^[a-z]+\.[a-z_]+$/.test(code)));
     });
 
-    test("default technician cannot reach admin ticket stages or financial controls", () => {
+    test("default technician cannot reach admin ticket stages, SOP/Wiki mutations, or financial controls", () => {
         const technical = new Set(DEFAULT_ROLE_PERMISSIONS.teknisi);
-        ["tickets.intake", "tickets.assign", "tickets.approval", "tickets.handover", "invoices.manage", "roles.manage", "users.manage"].forEach(code => assert.equal(technical.has(code), false, code));
-        ["tickets.diagnosis", "tickets.repair", "tickets.qc", "inventory.use"].forEach(code => assert.equal(technical.has(code), true, code));
+        ["tickets.intake", "tickets.assign", "tickets.approval", "tickets.handover", "invoices.manage", "roles.manage", "users.manage", "sop.manage", "wiki.manage"].forEach(code => assert.equal(technical.has(code), false, code));
+        ["tickets.diagnosis", "tickets.repair", "tickets.qc", "inventory.use", "sop.view", "wiki.view"].forEach(code => assert.equal(technical.has(code), true, code));
+    });
+
+    test("lead roles (kepala-teknisi & kepala-frontliner) extend base roles with SOP management and ticket assignment", () => {
+        const kepalaTeknisi = new Set(DEFAULT_ROLE_PERMISSIONS["kepala-teknisi"]);
+        ["tickets.diagnosis", "tickets.repair", "tickets.qc", "tickets.view_all", "tickets.assign", "sop.manage", "wiki.manage"].forEach(code => assert.equal(kepalaTeknisi.has(code), true, code));
+        assert.equal(kepalaTeknisi.has("roles.manage"), false);
+
+        const kepalaFrontliner = new Set(DEFAULT_ROLE_PERMISSIONS["kepala-frontliner"]);
+        ["tickets.intake", "tickets.assign", "sop.manage", "marketing.manage", "crm.view"].forEach(code => assert.equal(kepalaFrontliner.has(code), true, code));
+        assert.equal(kepalaFrontliner.has("tickets.diagnosis"), false);
     });
 
     test("malformed authorization objects fail closed", () => {

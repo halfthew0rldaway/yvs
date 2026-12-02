@@ -7,6 +7,7 @@ const prisma = require("../config/database");
 const { recordActivity } = require("../services/activityLog.service");
 const { normalizeEmail, normalizeName } = require("../utils/normalize");
 const { getAuthorization } = require("../services/authorization.service");
+const { normalizeSpecialties } = require("../utils/technicianSpecialties");
 
 async function serializeAuthUser(user) {
     const authorization = await getAuthorization(user.id);
@@ -16,6 +17,7 @@ async function serializeAuthUser(user) {
         username: user.username || (user.email ? user.email.split("@")[0] : `user${user.id}`),
         email: user.email,
         role: user.role,
+        spesialisasi: normalizeSpecialties(authorization?.spesialisasi ?? user.spesialisasi),
         foto_profile: user.foto_profile || null,
         is_super_admin: Boolean(authorization?.is_super_admin),
         roles: authorization?.roles || [],

@@ -32,6 +32,7 @@ import UserAvatar from "../../components/common/UserAvatar";
 import ProfilePhotoAdjustModal from "../../components/common/ProfilePhotoAdjustModal";
 import TechnicianPerformanceModal from "../../components/TechnicianPerformanceModal";
 import ConfirmModal from "../../components/ConfirmModal";
+import { TECHNICIAN_SPECIALTIES, getSpecialtyMeta, normalizeSpecialties } from "../../utils/technicianSpecialties";
 
 export default function UserList() {
     const { user: currentUser } = useAuth();
@@ -43,6 +44,7 @@ export default function UserList() {
     const [activeTab, setActiveTab] = useState("users"); // 'users' | 'performance'
     const [searchTerm, setSearchTerm] = useState("");
     const [roleFilter, setRoleFilter] = useState("");
+    const [specialtyFilter, setSpecialtyFilter] = useState("");
     const [selectedTechnicianPerfId, setSelectedTechnicianPerfId] = useState(null);
 
     // Standardized Pagination State
@@ -68,7 +70,8 @@ export default function UserList() {
         password: "",
         currentPassword: "",
         role: "teknisi",
-        roleIds: []
+        roleIds: [],
+        spesialisasi: []
     });
     const [submitting, setSubmitting] = useState(false);
 
@@ -83,7 +86,7 @@ export default function UserList() {
 
     useEffect(() => {
         fetchData();
-    }, [currentPage, pageSize, roleFilter]);
+    }, [currentPage, pageSize, roleFilter, specialtyFilter]);
 
     async function fetchData(targetSearch = searchTerm, page = currentPage) {
         setLoading(true);
@@ -93,11 +96,14 @@ export default function UserList() {
                 limit: pageSize,
             };
             if (roleFilter) params.role = roleFilter;
+            if (specialtyFilter) params.spesialisasi = specialtyFilter;
             if (targetSearch.trim()) params.search = targetSearch.trim();
+
+            const perfParams = specialtyFilter ? { spesialisasi: specialtyFilter } : undefined;
 
             const [usersRes, perfRes, rolesRes] = await Promise.all([
                 api.get("/users", { params }),
-                api.get("/users/performance"),
+                api.get("/users/performance", { params: perfParams }),
                 api.get("/roles")
             ]);
             setRoles(rolesRes.data || []);
@@ -109,6 +115,7 @@ export default function UserList() {
             } else if (Array.isArray(usersRes.data)) {
                 let filtered = usersRes.data;
                 if (roleFilter) filtered = filtered.filter(u => u.user_roles?.some(item => item.role.slug === roleFilter));
+                if (specialtyFilter) filtered = filtered.filter(u => normalizeSpecialties(u.spesialisasi).includes(specialtyFilter));
                 if (targetSearch.trim()) {
                     const q = targetSearch.toLowerCase();
                     filtered = filtered.filter(u => u.nama.toLowerCase().includes(q) || u.email.toLowerCase().includes(q));
@@ -132,7 +139,7 @@ export default function UserList() {
     function handleOpenCreateModal() {
         setModalMode("create");
         setSelectedUser(null);
-        setFormData({ nama: "", username: "", email: "", password: "", currentPassword: "", role: "teknisi", roleIds: [] });
+        setFormData({ nama: "", username: "", email: "", password: "", currentPassword: "", role: "teknisi", roleIds: [], spesialisasi: [] });
         setIsModalOpen(true);
     }
 
@@ -146,7 +153,8 @@ export default function UserList() {
             password: "",
             currentPassword: "",
             role: user.role,
-            roleIds: user.user_roles?.map(item => item.role.id) || []
+            roleIds: user.user_roles?.map(item => item.role.id) || [],
+            spesialisasi: normalizeSpecialties(user.spesialisasi)
         });
         setIsModalOpen(true);
     }
@@ -422,12 +430,38 @@ export default function UserList() {
                                 Semua Role
                             </button>
                             {roles.map(role => <button key={role.id}
-                                onClick={() => setRoleFilter(role.slug)}
+                                onClick={() => { setRoleFilter(role.slug); setCurrentPage(1); }}
                                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors shrink-0 whitespace-nowrap cursor-pointer ${
                                     roleFilter === role.slug ? "bg-blue-600 text-white border-blue-600" : "bg-white text-slate-600 border-slate-200"
                                 }`}
                             >{role.name}</button>)}
                         </div>
+                    </div>
+
+                    {/* Specialization Filter Strip */}
+                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                        <span className="text-2xs font-bold uppercase tracking-wider text-slate-400 mr-1 shrink-0">Spesialisasi Teknis:</span>
+                        <button
+                            type="button"
+                            onClick={() => { setSpecialtyFilter(""); setCurrentPage(1); }}
+                            className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors shrink-0 cursor-pointer ${
+                                !specialtyFilter ? "bg-slate-800 text-white border-slate-800" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                            }`}
+                        >
+                            Semua
+                        </button>
+                        {TECHNICIAN_SPECIALTIES.map((spec) => (
+                            <button
+                                key={spec.key}
+                                type="button"
+                                onClick={() => { setSpecialtyFilter(specialtyFilter === spec.key ? "" : spec.key); setCurrentPage(1); }}
+                                className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors shrink-0 cursor-pointer ${
+                                    specialtyFilter === spec.key ? "bg-blue-600 text-white border-blue-600" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                                }`}
+                            >
+                                {spec.label}
+                            </button>
+                        ))}
                     </div>
 
                     <TableContainer
@@ -454,8 +488,8 @@ export default function UserList() {
                                 icon={Users}
                                 title="Pengguna Tidak Ditemukan"
                                 description="Tidak ada data akun user yang cocok dengan kriteria filter atau pencarian Anda."
-                                actionLabel={searchTerm || roleFilter ? "Reset Filter" : "Tambah User Baru"}
-                                onAction={searchTerm || roleFilter ? () => { setSearchTerm(""); setRoleFilter(""); setCurrentPage(1); } : handleOpenCreateModal}
+                                actionLabel={searchTerm || roleFilter || specialtyFilter ? "Reset Filter" : "Tambah User Baru"}
+                                onAction={searchTerm || roleFilter || specialtyFilter ? () => { setSearchTerm(""); setRoleFilter(""); setSpecialtyFilter(""); setCurrentPage(1); } : handleOpenCreateModal}
                             />
                         ) : (
                             <>
@@ -488,6 +522,18 @@ export default function UserList() {
                                                 </div>
                                                 <span className="font-mono text-3xs text-blue-600 block truncate">@{u.username || (u.email ? u.email.split("@")[0] : `user${u.id}`)}</span>
                                                 <span className="font-mono text-3xs text-slate-500 block truncate">{u.email}</span>
+                                                {normalizeSpecialties(u.spesialisasi).length > 0 && (
+                                                    <div className="flex flex-wrap gap-1 mt-1.5">
+                                                        {normalizeSpecialties(u.spesialisasi).map((spec) => {
+                                                            const meta = getSpecialtyMeta(spec);
+                                                            return (
+                                                                <span key={spec} className={`px-1.5 py-0.5 rounded text-3xs font-semibold border ${meta.badgeClass}`}>
+                                                                    {meta.label}
+                                                                </span>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
 
@@ -594,16 +640,30 @@ export default function UserList() {
                                             </td>
                                             <td className="px-6 py-4 text-slate-600 font-mono text-xs">{u.email}</td>
                                             <td className="px-6 py-4">
-                                                <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border whitespace-nowrap shrink-0 w-fit max-w-max ${
-                                                    u.role === "admin"
-                                                        ? "bg-indigo-50 text-indigo-700 border-indigo-200"
-                                                        : u.role === "frontman"
-                                                        ? "bg-amber-50 text-amber-700 border-amber-200"
-                                                        : "bg-blue-50 text-blue-700 border-blue-200"
-                                                }`}>
-                                                    {u.role === "admin" ? <ShieldCheck className="w-3.5 h-3.5" /> : u.role === "frontman" ? <UserCheck className="w-3.5 h-3.5" /> : <Wrench className="w-3.5 h-3.5" />}
-                                                    <span className="capitalize">{u.user_roles?.map(item => item.role.name).join(", ") || u.role}</span>
-                                                </span>
+                                                <div className="flex flex-col gap-1">
+                                                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border whitespace-nowrap shrink-0 w-fit max-w-max ${
+                                                        u.role === "admin"
+                                                            ? "bg-indigo-50 text-indigo-700 border-indigo-200"
+                                                            : u.role === "frontman"
+                                                            ? "bg-amber-50 text-amber-700 border-amber-200"
+                                                            : "bg-blue-50 text-blue-700 border-blue-200"
+                                                    }`}>
+                                                        {u.role === "admin" ? <ShieldCheck className="w-3.5 h-3.5" /> : u.role === "frontman" ? <UserCheck className="w-3.5 h-3.5" /> : <Wrench className="w-3.5 h-3.5" />}
+                                                        <span className="capitalize">{u.user_roles?.map(item => item.role.name).join(", ") || u.role}</span>
+                                                    </span>
+                                                    {normalizeSpecialties(u.spesialisasi).length > 0 && (
+                                                        <div className="flex flex-wrap gap-1">
+                                                            {normalizeSpecialties(u.spesialisasi).map((spec) => {
+                                                                const meta = getSpecialtyMeta(spec);
+                                                                return (
+                                                                    <span key={spec} className={`px-2 py-0.5 rounded-md text-2xs font-semibold border ${meta.badgeClass}`}>
+                                                                        {meta.label}
+                                                                    </span>
+                                                                );
+                                                            })}
+                                                        </div>
+                                                    )}
+                                                </div>
                                             </td>
                                             <td className="px-6 py-4 text-xs text-slate-600">
                                                 {userHasCapability(u, "tickets.diagnosis") ? (
@@ -689,8 +749,31 @@ export default function UserList() {
                             </div>
                             <div>
                                 <h3 className="text-sm font-bold text-slate-900">Peringkat & Kinerja Teknisi</h3>
-                                <p className="text-xs text-slate-500">Klik pada kartu teknisi untuk melihat rincian tiket yang telah diselesaikan, durasi servis, dan nilai pekerjaan.</p>
+                                <p className="text-xs text-slate-500">Filter per spesialisasi agar perbandingan durasi servis & nilai pekerjaan lebih adil. Klik kartu untuk rincian tiket.</p>
                             </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                            <button
+                                type="button"
+                                onClick={() => setSpecialtyFilter("")}
+                                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors shrink-0 cursor-pointer ${
+                                    !specialtyFilter ? "bg-slate-800 text-white border-slate-800" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                                }`}
+                            >
+                                Semua Divisi
+                            </button>
+                            {TECHNICIAN_SPECIALTIES.map((spec) => (
+                                <button
+                                    key={spec.key}
+                                    type="button"
+                                    onClick={() => setSpecialtyFilter(specialtyFilter === spec.key ? "" : spec.key)}
+                                    className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors shrink-0 cursor-pointer ${
+                                        specialtyFilter === spec.key ? "bg-blue-600 text-white border-blue-600" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                                    }`}
+                                >
+                                    {spec.label}
+                                </button>
+                            ))}
                         </div>
                     </div>
 
@@ -716,6 +799,18 @@ export default function UserList() {
                                                 {item.nama}
                                             </h3>
                                             <p className="text-xs text-slate-500 font-mono truncate">{item.email}</p>
+                                            {normalizeSpecialties(item.spesialisasi).length > 0 && (
+                                                <div className="flex flex-wrap gap-1 mt-1.5">
+                                                    {normalizeSpecialties(item.spesialisasi).map((spec) => {
+                                                        const meta = getSpecialtyMeta(spec);
+                                                        return (
+                                                            <span key={spec} className={`px-2 py-0.5 rounded-md text-2xs font-semibold border ${meta.badgeClass}`}>
+                                                                {meta.label}
+                                                            </span>
+                                                        );
+                                                    })}
+                                                </div>
+                                            )}
                                         </div>
                                     </div>
 
@@ -779,20 +874,20 @@ export default function UserList() {
 
             {/* CREATE / EDIT USER MODAL */}
             {isModalOpen && (
-                <div className="modal-shell z-50 bg-slate-900/40 backdrop-blur-sm">
-                    <div className="modal-panel max-w-md border-slate-200">
+                <div className="modal-shell z-[100] bg-slate-900/40 backdrop-blur-sm">
+                    <div className="modal-panel max-w-lg max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden border-slate-200">
                         <div className="modal-grabber" />
-                        <div className="modal-body-tight">
-                        <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+                        <div className="modal-header shrink-0 flex items-center justify-between px-5 py-4 border-b border-slate-100">
                             <h3 className="text-lg font-bold text-slate-900">
                                 {modalMode === "create" ? "Tambah Staf / User Baru" : "Edit Data User"}
                             </h3>
-                            <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600">
+                            <button type="button" onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600">
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
 
-                        <form onSubmit={handleSubmit} className="space-y-4 pt-4">
+                        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                        <div className="modal-body overflow-y-auto flex-1 custom-scrollbar space-y-4 px-5 py-4">
                             {modalMode === "edit" && selectedUser && (
                                 <div className="flex items-center gap-3.5 p-3 bg-slate-50 border border-slate-200/80 rounded-xl">
                                     <UserAvatar user={selectedUser} size="w-12 h-12" textSize="text-sm" rounded="rounded-full" />
@@ -896,6 +991,39 @@ export default function UserList() {
                                         {role.name}
                                     </label>)}
                                 </div>
+                                <p className="text-2xs text-slate-400 mt-1">Bisa pilih lebih dari satu peran (mis. Teknisi + Kepala Teknisi).</p>
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1">Spesialisasi Teknis <span className="font-normal text-slate-400">(Opsional)</span></label>
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 rounded-xl border border-slate-200 p-3 bg-slate-50/50">
+                                    {TECHNICIAN_SPECIALTIES.map((spec) => {
+                                        const checked = (formData.spesialisasi || []).includes(spec.key);
+                                        return (
+                                            <label
+                                                key={spec.key}
+                                                className={`flex items-center gap-2 px-2.5 py-2 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                                                    checked ? "bg-blue-50 border-blue-200 text-blue-800" : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+                                                }`}
+                                            >
+                                                <input
+                                                    type="checkbox"
+                                                    checked={checked}
+                                                    onChange={() => {
+                                                        const current = formData.spesialisasi || [];
+                                                        const next = current.includes(spec.key)
+                                                            ? current.filter((item) => item !== spec.key)
+                                                            : [...current, spec.key];
+                                                        setFormData({ ...formData, spesialisasi: next });
+                                                    }}
+                                                    className="accent-blue-600"
+                                                />
+                                                <span>{spec.label}</span>
+                                            </label>
+                                        );
+                                    })}
+                                </div>
+                                <p className="text-2xs text-slate-400 mt-1">Dipakai untuk rekomendasi penugasan tiket & filter KPI per keahlian. Kosongkan untuk staf non-teknis.</p>
                             </div>
 
                             {modalMode === "edit" && selectedUser && (
@@ -909,8 +1037,9 @@ export default function UserList() {
                                     </button>
                                 </div>
                             )}
+                        </div>
 
-                            <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
+                            <div className="modal-footer shrink-0 flex items-center justify-end gap-2 px-5 py-3.5 border-t border-slate-100 bg-slate-50/60">
                                 <button
                                     type="button"
                                     onClick={() => setIsModalOpen(false)}
@@ -927,7 +1056,6 @@ export default function UserList() {
                                 </button>
                             </div>
                         </form>
-                        </div>
                     </div>
                 </div>
             )}

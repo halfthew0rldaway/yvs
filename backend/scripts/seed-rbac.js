@@ -1,6 +1,6 @@
 require("dotenv").config();
 const prisma = require("../src/config/database");
-const { PERMISSIONS, DEFAULT_ROLE_PERMISSIONS } = require("../src/config/permissions");
+const { PERMISSIONS, DEFAULT_ROLE_PERMISSIONS, DEFAULT_ROLE_METADATA } = require("../src/config/permissions");
 
 async function main() {
     const newPermissionCodes = new Set();
@@ -12,9 +12,15 @@ async function main() {
     const permissionId = new Map(permissionRows.map(item => [item.code, item.id]));
 
     for (const [slug, codes] of Object.entries(DEFAULT_ROLE_PERMISSIONS)) {
+        const meta = DEFAULT_ROLE_METADATA[slug] || {
+            name: slug.split("-").map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(" "),
+            description: null,
+            icon: "shield",
+            is_system: false
+        };
         const existing = await prisma.role.findUnique({ where: { slug } });
         const role = existing || await prisma.role.create({
-            data: { slug, name: slug === "teknisi" ? "Teknisi" : slug.charAt(0).toUpperCase() + slug.slice(1), is_system: true }
+            data: { slug, name: meta.name, description: meta.description, icon: meta.icon, is_system: Boolean(meta.is_system) }
         });
         // Seed defaults only when a role is first created. Subsequent runs must
         // preserve the permissions chosen by Super Admin, including revocations.

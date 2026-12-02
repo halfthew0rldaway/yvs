@@ -4,6 +4,7 @@ const path = require("path");
 const fs = require("fs");
 const { parsePagination, buildPaginationResponse } = require("../utils/pagination");
 const { normalizeEmail, normalizeName } = require("../utils/normalize");
+const { normalizeSpecialties, parseSpecialtiesInput } = require("../utils/technicianSpecialties");
 
 function formatUsersWithStats(users) {
     return users.map(user => {
@@ -37,6 +38,7 @@ function formatUsersWithStats(users) {
 
         return {
             ...userInfo,
+            spesialisasi: normalizeSpecialties(user.spesialisasi),
             stats: {
                 totalAssigned,
                 activeCount: activeTikets.length,
@@ -52,8 +54,13 @@ function formatUsersWithStats(users) {
 // Mengambil seluruh user beserta statistik performa teknisi
 async function getAllUsers(req, res) {
     try {
-        const { search, role } = req.query;
+        const { search, role, spesialisasi } = req.query;
         const { isPaginated, page, limit, skip } = parsePagination(req.query);
+
+        const parsedSpecFilter = parseSpecialtiesInput(spesialisasi);
+        if (parsedSpecFilter.error) {
+            return res.status(400).json({ message: parsedSpecFilter.error });
+        }
 
         const where = {};
         if (role) where.user_roles = { some: { role: { slug: role } } };
@@ -71,6 +78,7 @@ async function getAllUsers(req, res) {
             username: true,
             email: true,
             role: true,
+            spesialisasi: true,
             is_super_admin: true,
             user_roles: { select: { role: { select: { id: true, name: true, slug: true } } } },
             foto_profile: true,
@@ -92,14 +100,22 @@ async function getAllUsers(req, res) {
 
         const orderBy = [{ created_at: "desc" }, { id: "desc" }];
 
-        if (!isPaginated) {
-            const users = await prisma.user.findMany({
+        if (!isPaginated || parsedSpecFilter.value?.length) {
+            const rawUsers = await prisma.user.findMany({
                 where,
                 select,
                 orderBy
             });
+            const formatted = formatUsersWithStats(rawUsers);
+            const filtered = parsedSpecFilter.value?.length
+                ? formatted.filter(u => parsedSpecFilter.value.some(spec => u.spesialisasi.includes(spec)))
+                : formatted;
 
-            return res.json(formatUsersWithStats(users));
+            if (!isPaginated) {
+                return res.json(filtered);
+            }
+            const total = filtered.length;
+            return res.json(buildPaginationResponse(filtered.slice(skip, skip + limit), total, page, limit));
         }
 
         const [total, users] = await Promise.all([
@@ -122,14 +138,21 @@ async function getAllUsers(req, res) {
 // Endpoint performa khusus teknisi
 async function getTechnicianPerformance(req, res) {
     try {
+        const parsedSpecFilter = parseSpecialtiesInput(req.query?.spesialisasi);
+        if (parsedSpecFilter.error) {
+            return res.status(400).json({ message: parsedSpecFilter.error });
+        }
+
         const teknisis = await prisma.user.findMany({
             where: { user_roles: { some: { role: { permissions: { some: { permission: { code: "tickets.diagnosis" } } } } } } },
             select: {
                 id: true,
                 nama: true,
                 email: true,
+                spesialisasi: true,
                 foto_profile: true,
                 created_at: true,
+                user_roles: { select: { role: { select: { id: true, name: true, slug: true } } } },
                 tiket_servis: {
                     include: {
                         invoice: true
@@ -138,7 +161,7 @@ async function getTechnicianPerformance(req, res) {
             }
         });
 
-        const metrics = teknisis.map(t => {
+        let metrics = teknisis.map(t => {
             const total = t.tiket_servis.length;
             const completed = t.tiket_servis.filter(tk => ["selesai", "diambil"].includes(tk.status));
             const inProgress = t.tiket_servis.filter(tk => tk.status === "dalam_perbaikan");
@@ -176,6 +199,8 @@ async function getTechnicianPerformance(req, res) {
                 id: t.id,
                 nama: t.nama,
                 email: t.email,
+                spesialisasi: normalizeSpecialties(t.spesialisasi),
+                roles: (t.user_roles || []).map(ur => ur.role),
                 foto_profile: t.foto_profile || null,
                 totalAssigned: total,
                 completedCount: completed.length,
@@ -188,6 +213,10 @@ async function getTechnicianPerformance(req, res) {
                 ratingCount
             };
         });
+
+        if (parsedSpecFilter.value?.length) {
+            metrics = metrics.filter(m => parsedSpecFilter.value.some(spec => m.spesialisasi.includes(spec)));
+        }
 
         // Sort by completed count descending
         metrics.sort((a, b) => b.completedCount - a.completedCount);
@@ -213,6 +242,7 @@ async function getSingleTechnicianPerformanceDetail(req, res) {
                 nama: true,
                 email: true,
                 role: true,
+                spesialisasi: true,
                 foto_profile: true,
                 created_at: true,
                 tiket_servis: {
@@ -323,6 +353,7 @@ async function getSingleTechnicianPerformanceDetail(req, res) {
                 nama: teknisi.nama,
                 email: teknisi.email,
                 role: teknisi.role,
+                spesialisasi: normalizeSpecialties(teknisi.spesialisasi),
                 foto_profile: teknisi.foto_profile || null,
                 created_at: teknisi.created_at
             },
@@ -350,10 +381,15 @@ async function getSingleTechnicianPerformanceDetail(req, res) {
 // Menambah user baru (Admin)
 async function createUser(req, res) {
     try {
-        const { nama, username, email, password, role, roleIds = [] } = req.body;
+        const { nama, username, email, password, role, roleIds = [], spesialisasi } = req.body;
 
         if (!nama || !password) {
             return res.status(400).json({ message: "Nama dan password wajib diisi" });
+        }
+
+        const parsedSpec = parseSpecialtiesInput(spesialisasi);
+        if (parsedSpec.error) {
+            return res.status(400).json({ message: parsedSpec.error });
         }
 
         const cleanEmail = email ? normalizeEmail(email) : `${(username || nama).toLowerCase().replace(/\s+/g, "")}@workshop.local`;
@@ -396,6 +432,7 @@ async function createUser(req, res) {
                 email: cleanEmail,
                 password: hashedPassword,
                 role: selectedRoles[0].slug,
+                spesialisasi: parsedSpec.provided && parsedSpec.value.length ? parsedSpec.value : null,
                 foto_profile: req.body.foto_profile || null,
                 user_roles: { create: selectedRoles.map(selectedRole => ({ role_id: selectedRole.id })) }
             },
@@ -405,12 +442,16 @@ async function createUser(req, res) {
                 username: true,
                 email: true,
                 role: true,
+                spesialisasi: true,
                 foto_profile: true,
                 created_at: true
             }
         });
 
-        return res.status(201).json({ message: "User berhasil ditambahkan", data: user });
+        return res.status(201).json({
+            message: "User berhasil ditambahkan",
+            data: { ...user, spesialisasi: normalizeSpecialties(user.spesialisasi) }
+        });
     } catch (error) {
         return res.status(500).json({ message: "Terjadi kesalahan", error: error.message });
     }
@@ -420,17 +461,21 @@ async function createUser(req, res) {
 async function updateUser(req, res) {
     try {
         const id = Number(req.params.id);
-        const { nama, username, email, password, role, foto_profile, currentPassword } = req.body;
+        const { nama, username, email, password, role, foto_profile, currentPassword, spesialisasi } = req.body;
 
         const user = await prisma.user.findUnique({ where: { id } });
         if (!user) {
             return res.status(404).json({ message: "User tidak ditemukan" });
         }
 
+        const parsedSpec = parseSpecialtiesInput(spesialisasi);
+        if (parsedSpec.error) {
+            return res.status(400).json({ message: parsedSpec.error });
+        }
+
         const cleanEmail = email ? normalizeEmail(email) : undefined;
         const cleanUsername = username ? username.trim().toLowerCase() : undefined;
         const cleanNama = nama ? normalizeName(nama) : undefined;
-        const cleanRole = role ? role.trim().toLowerCase() : undefined;
 
         if (cleanUsername && cleanUsername !== user.username) {
             const existingUsername = await prisma.user.findFirst({ where: { username: cleanUsername } });
@@ -451,6 +496,7 @@ async function updateUser(req, res) {
             username: cleanUsername || user.username,
             email: cleanEmail || user.email,
             role: user.role,
+            ...(parsedSpec.provided && { spesialisasi: parsedSpec.value.length ? parsedSpec.value : null }),
             ...(foto_profile !== undefined && { foto_profile })
         };
 
@@ -475,12 +521,16 @@ async function updateUser(req, res) {
                 username: true,
                 email: true,
                 role: true,
+                spesialisasi: true,
                 foto_profile: true,
                 created_at: true
             }
         });
 
-        return res.json({ message: "User berhasil diperbarui", data: updated });
+        return res.json({
+            message: "User berhasil diperbarui",
+            data: { ...updated, spesialisasi: normalizeSpecialties(updated.spesialisasi) }
+        });
     } catch (error) {
         return res.status(500).json({ message: "Terjadi kesalahan", error: error.message });
     }

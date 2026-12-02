@@ -30,8 +30,10 @@ const PERMISSIONS = [
     ["suppliers.manage", "suppliers", "manage", "Mengelola supplier dan RMA"],
     ["loaners.view", "loaners", "view", "Melihat perangkat pinjaman"],
     ["loaners.manage", "loaners", "manage", "Mengelola perangkat pinjaman"],
-    ["wiki.view", "wiki", "view", "Melihat knowledge base"],
-    ["wiki.manage", "wiki", "manage", "Mengelola knowledge base"],
+    ["sop.view", "sop", "view", "Melihat dokumen SOP operasional"],
+    ["sop.manage", "sop", "manage", "Membuat, mengubah, dan menghapus dokumen SOP"],
+    ["wiki.view", "wiki", "view", "Melihat pustaka Repair Wiki"],
+    ["wiki.manage", "wiki", "manage", "Mengelola pustaka Repair Wiki"],
     ["attendance.self", "attendance", "self", "Melakukan presensi pribadi"],
     ["attendance.exempt", "attendance", "exempt", "Dikecualikan dari kewajiban presensi"],
     ["attendance.review", "attendance", "review", "Melihat dan meninjau presensi"],
@@ -52,18 +54,55 @@ const PERMISSIONS = [
     ["system.settings", "system", "settings", "Mengubah pengaturan sistem"],
 ];
 
+const TEKNISI_BASE_PERMISSIONS = [
+    "dashboard.view", "customers.view", "devices.view", "tickets.view", "tickets.claim",
+    "tickets.diagnosis", "tickets.repair", "tickets.qc", "inventory.view", "inventory.use",
+    "invoices.view", "suppliers.view", "sop.view", "wiki.view", "attendance.self", "loaners.view"
+];
+
+const FRONTMAN_BASE_PERMISSIONS = [
+    "dashboard.view", "customers.view", "customers.manage", "devices.view", "devices.manage",
+    "tickets.view", "tickets.view_all", "tickets.intake", "tickets.approval", "tickets.handover",
+    "invoices.view", "invoices.manage", "loaners.view", "loaners.manage", "sop.view", "attendance.self"
+];
+
 const DEFAULT_ROLE_PERMISSIONS = {
     admin: PERMISSIONS.map(([code]) => code).filter(code => !["roles.manage", "attendance.exempt"].includes(code)),
-    pimpinan: ["dashboard.view", "dashboard.report", "tickets.view", "tickets.view_all", "invoices.view", "invoices.report", "suppliers.view", "loaners.view", "wiki.view", "attendance.self", "attendance.exempt", "attendance.review", "recruitment.view", "audit.view", "crm.view", "marketing.view", "marketing.report", "users.view"],
-    frontman: ["dashboard.view", "customers.view", "customers.manage", "devices.view", "devices.manage", "tickets.view", "tickets.view_all", "tickets.intake", "tickets.approval", "tickets.handover", "invoices.view", "invoices.manage", "loaners.view", "loaners.manage", "attendance.self"],
-    teknisi: ["dashboard.view", "customers.view", "devices.view", "tickets.view", "tickets.claim", "tickets.diagnosis", "tickets.repair", "tickets.qc", "inventory.view", "inventory.use", "invoices.view", "suppliers.view", "wiki.view", "wiki.manage", "attendance.self", "loaners.view"],
+    pimpinan: ["dashboard.view", "dashboard.report", "tickets.view", "tickets.view_all", "invoices.view", "invoices.report", "suppliers.view", "loaners.view", "sop.view", "wiki.view", "attendance.self", "attendance.exempt", "attendance.review", "recruitment.view", "audit.view", "crm.view", "marketing.view", "marketing.report", "users.view"],
+    frontman: FRONTMAN_BASE_PERMISSIONS,
+    teknisi: TEKNISI_BASE_PERMISSIONS,
+    "kepala-teknisi": [
+        ...new Set([
+            ...TEKNISI_BASE_PERMISSIONS,
+            "tickets.view_all", "tickets.assign", "tickets.cancel",
+            "sop.manage", "wiki.manage",
+            "inventory.manage", "suppliers.manage", "attendance.review"
+        ])
+    ],
+    "kepala-frontliner": [
+        ...new Set([
+            ...FRONTMAN_BASE_PERMISSIONS,
+            "tickets.assign", "tickets.cancel", "invoices.report",
+            "crm.view", "marketing.view", "marketing.manage",
+            "sop.manage", "attendance.review"
+        ])
+    ]
+};
+
+const DEFAULT_ROLE_METADATA = {
+    admin: { name: "Admin", description: "Administrator operasional workshop sehari-hari.", icon: "shield", is_system: true },
+    pimpinan: { name: "Pimpinan", description: "Owner dan manajemen eksekutif untuk laporan, audit, dan pengawasan.", icon: "briefcase", is_system: true },
+    frontman: { name: "Frontman", description: "Frontliner / CS untuk penerimaan unit, approval, kasir, dan serah terima.", icon: "headset", is_system: true },
+    teknisi: { name: "Teknisi", description: "Teknisi lapangan untuk diagnosis, perbaikan, penggunaan part, dan QC.", icon: "wrench", is_system: true },
+    "kepala-teknisi": { name: "Kepala Teknisi", description: "Koordinator teknisi dengan hak kelola SOP, Repair Wiki, distribusi tiket, dan review tim.", icon: "wrench", is_system: false },
+    "kepala-frontliner": { name: "Kepala Frontliner", description: "Koordinator CS/Frontliner dengan hak kelola SOP, distribusi tiket, CRM, dan promosi.", icon: "headset", is_system: false }
 };
 
 const VIEW_IMPLICATIONS = {
     dashboard: "dashboard.view",
     customers: "customers.view", devices: "devices.view", tickets: "tickets.view",
     inventory: "inventory.view", invoices: "invoices.view", suppliers: "suppliers.view",
-    loaners: "loaners.view", wiki: "wiki.view", recruitment: "recruitment.view",
+    loaners: "loaners.view", sop: "sop.view", wiki: "wiki.view", recruitment: "recruitment.view",
     marketing: "marketing.view"
 };
 // Forms need read access to their linked records. These are derived grants,
@@ -87,4 +126,4 @@ function expandPermissions(codes = []) {
     return [...expanded];
 }
 
-module.exports = { PERMISSIONS, DEFAULT_ROLE_PERMISSIONS, expandPermissions };
+module.exports = { PERMISSIONS, DEFAULT_ROLE_PERMISSIONS, DEFAULT_ROLE_METADATA, expandPermissions };

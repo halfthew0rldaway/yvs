@@ -12,11 +12,11 @@ const router = express.Router();
 
 router.use(authenticate);
 
-router.get("/", requirePermission("wiki.view"), getAll);
-router.get("/:id", requirePermission("wiki.view"), getById);
-router.post("/", requirePermission("wiki.manage"), create);
-router.put("/:id", requirePermission("wiki.manage"), update);
-router.delete("/:id", requirePermission("wiki.manage"), remove);
+router.get("/", requirePermission("sop.view"), getAll);
+router.get("/:id", requirePermission("sop.view"), getById);
+router.post("/", requirePermission("sop.manage"), create);
+router.put("/:id", requirePermission("sop.manage"), update);
+router.delete("/:id", requirePermission("sop.manage"), remove);
 
 module.exports = router;
 

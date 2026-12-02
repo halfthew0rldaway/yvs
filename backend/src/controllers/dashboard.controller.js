@@ -1,5 +1,6 @@
 const prisma = require("../config/database");
 const { getSlaStatus } = require("../utils/tiket");
+const { normalizeSpecialties } = require("../utils/technicianSpecialties");
 
 // Dashboard Admin
 async function adminDashboard(req, res) {
@@ -401,15 +402,35 @@ async function teknisiDashboard(req, res) {
     }
 }
 
-// Daftar teknisi untuk dropdown
+// Daftar teknisi untuk dropdown (beserta spesialisasi & beban kerja aktif)
 async function teknisiList(req, res) {
     try {
         const teknisis = await prisma.user.findMany({
             where: { user_roles: { some: { role: { permissions: { some: { permission: { code: "tickets.diagnosis" } } } } } } },
-            select: { id: true, nama: true, email: true, foto_profile: true },
+            select: {
+                id: true,
+                nama: true,
+                email: true,
+                foto_profile: true,
+                spesialisasi: true,
+                user_roles: { select: { role: { select: { name: true, slug: true } } } },
+                tiket_servis: {
+                    where: { status: { notIn: ["selesai", "diambil", "dibatalkan"] } },
+                    select: { id: true }
+                }
+            },
+            orderBy: { nama: "asc" }
         });
 
-        return res.json(teknisis);
+        return res.json(teknisis.map(t => ({
+            id: t.id,
+            nama: t.nama,
+            email: t.email,
+            foto_profile: t.foto_profile || null,
+            spesialisasi: normalizeSpecialties(t.spesialisasi),
+            roles: (t.user_roles || []).map(ur => ur.role),
+            active_tickets_count: Array.isArray(t.tiket_servis) ? t.tiket_servis.length : 0
+        })));
     } catch (error) {
         return res.status(500).json({ message: "Terjadi kesalahan", error: error.message });
     }

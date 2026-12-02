@@ -16,7 +16,7 @@ test("a granted view permission opens its API route and revocation denies direct
     const cases = [
         ["perangkat", "devices.view"], ["supplier", "suppliers.view"],
         ["rma", "suppliers.view"], ["loaner", "loaners.view", "/devices"],
-        ["repair-wiki", "wiki.view"], ["dashboard", "dashboard.report", "/admin"],
+        ["repair-wiki", "wiki.view"], ["sop", "sop.view"], ["dashboard", "dashboard.report", "/admin"],
         ["dashboard", "dashboard.view", "/teknisi"]
     ];
     for (const [name, permission, path = "/"] of cases) {
@@ -32,7 +32,8 @@ test("manage permission is required for mutations even with view access", () => 
         ["supplier", "suppliers.view", "suppliers.manage"],
         ["rma", "suppliers.view", "suppliers.manage"],
         ["loaner", "loaners.view", "loaners.manage", "/devices"],
-        ["repair-wiki", "wiki.view", "wiki.manage"]
+        ["repair-wiki", "wiki.view", "wiki.manage"],
+        ["sop", "sop.view", "sop.manage"]
     ];
     for (const [name, view, manage, path = "/"] of cases) {
         const router = require(`../../src/routes/${name}.routes`);

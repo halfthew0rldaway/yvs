@@ -202,7 +202,7 @@ export default function App() {
                     <Route path="/roles" element={<ProtectedRoute superAdmin><RoleManagement /></ProtectedRoute>} />
                     <Route path="/database" element={<ProtectedRoute permissions={["system.database"]}><DatabaseManagement /></ProtectedRoute>} />
                     <Route path="/audit-log" element={<ProtectedRoute permissions={["audit.view"]}><AuditLogList /></ProtectedRoute>} />
-                    <Route path="/wiki" element={<ProtectedRoute permissions={["wiki.view"]}><RepairWikiList /></ProtectedRoute>} />
+                    <Route path="/wiki" element={<ProtectedRoute permissions={["wiki.view", "sop.view"]}><RepairWikiList /></ProtectedRoute>} />
                     <Route path="/attendance" element={<ProtectedRoute permissions={["attendance.self", "attendance.review", "attendance.adjust", "attendance.policy"]}><AttendancePage /></ProtectedRoute>} />
                     <Route path="/recruitment" element={<ProtectedRoute permissions={["recruitment.view"]}><RecruitmentDashboard /></ProtectedRoute>} />
                     <Route path="/recruitment/jobs/tambah" element={<ProtectedRoute permissions={["recruitment.manage"]}><JobPostingForm /></ProtectedRoute>} />

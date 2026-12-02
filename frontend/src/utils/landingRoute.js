@@ -9,6 +9,7 @@ const landingRoutes = [
     ["invoices.view", "/invoice"],
     ["suppliers.view", "/supplier"],
     ["loaners.view", "/loaner"],
+    ["sop.view", "/wiki"],
     ["wiki.view", "/wiki"],
     ["crm.view", "/retensi"],
     ["marketing.view", "/marketing"],

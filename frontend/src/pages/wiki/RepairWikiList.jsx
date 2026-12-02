@@ -55,15 +55,18 @@ const DIFFICULTY_MAP = {
 };
 
 export default function RepairWikiList() {
-    const { user, hasPermission } = useAuth();
-        const isAdmin = hasPermission("wiki.manage");
+    const { hasPermission } = useAuth();
+    const canViewSop = hasPermission("sop.view");
+    const canManageSop = hasPermission("sop.manage");
+    const canViewWiki = hasPermission("wiki.view");
+    const canManageWiki = hasPermission("wiki.manage");
     
-    // Top-Level Mode: "sop" or "wiki"
-    const [mainTab, setMainTab] = useState("sop"); // "sop" | "wiki"
+    // Top-Level Mode: "sop" or "wiki" (fallback cleanly when user only has one capability)
+    const [mainTab, setMainTab] = useState(() => (canViewSop ? "sop" : "wiki")); // "sop" | "wiki"
 
     // SOP States
     const [sops, setSops] = useState([]);
-    const [loadingSop, setLoadingSop] = useState(true);
+    const [loadingSop, setLoadingSop] = useState(canViewSop);
     const [sopSearch, setSopSearch] = useState("");
     const [selectedSopKategori, setSelectedSopKategori] = useState("all");
     const [selectedSopRole, setSelectedSopRole] = useState("all");
@@ -73,7 +76,7 @@ export default function RepairWikiList() {
 
     // Hardware Wiki States
     const [wikis, setWikis] = useState([]);
-    const [loadingWiki, setLoadingWiki] = useState(true);
+    const [loadingWiki, setLoadingWiki] = useState(canViewWiki);
     const [wikiSearch, setWikiSearch] = useState("");
     const [selectedWikiKategori, setSelectedWikiKategori] = useState("all");
     const [selectedMerek, setSelectedMerek] = useState("all");
@@ -84,17 +87,25 @@ export default function RepairWikiList() {
     const [activeWikiDetail, setActiveWikiDetail] = useState(null);
 
     useEffect(() => {
-        fetchBrands();
-        fetchSops();
-    }, []);
+        if (!canViewSop && canViewWiki && mainTab === "sop") {
+            setMainTab("wiki");
+        } else if (canViewSop && !canViewWiki && mainTab === "wiki") {
+            setMainTab("sop");
+        }
+    }, [canViewSop, canViewWiki, mainTab]);
 
     useEffect(() => {
-        if (mainTab === "sop") {
+        if (canViewWiki) fetchBrands();
+        if (canViewSop) fetchSops();
+    }, [canViewSop, canViewWiki]);
+
+    useEffect(() => {
+        if (mainTab === "sop" && canViewSop) {
             fetchSops();
-        } else {
+        } else if (mainTab === "wiki" && canViewWiki) {
             fetchWikis();
         }
-    }, [mainTab, selectedSopKategori, selectedSopRole, selectedWikiKategori, selectedMerek, selectedDifficulty]);
+    }, [mainTab, canViewSop, canViewWiki, selectedSopKategori, selectedSopRole, selectedWikiKategori, selectedMerek, selectedDifficulty]);
 
     async function fetchBrands() {
         try {
@@ -228,7 +239,7 @@ export default function RepairWikiList() {
 
                 <div className="flex items-center gap-2">
                     {mainTab === "sop" ? (
-                        isAdmin && (
+                        canManageSop && (
                             <button
                                 type="button"
                                 onClick={() => {
@@ -242,7 +253,7 @@ export default function RepairWikiList() {
                             </button>
                         )
                     ) : (
-                        isAdmin && (
+                        canManageWiki && (
                             <button
                                 type="button"
                                 onClick={() => {
@@ -261,41 +272,45 @@ export default function RepairWikiList() {
 
             {/* Segmented Main Navigation Tabs */}
             <div className="flex items-center p-1.5 bg-slate-200/70 rounded-2xl w-full sm:max-w-md">
-                <button
-                    type="button"
-                    onClick={() => setMainTab("sop")}
-                    className={`flex-1 min-w-0 py-2 px-2.5 sm:px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer ${
-                        mainTab === "sop"
-                            ? "bg-white text-blue-600 shadow-xs"
-                            : "text-slate-600 hover:text-slate-900"
-                    }`}
-                >
-                    <ShieldCheck className="w-4 h-4 shrink-0" />
-                    <span className="truncate"><span className="hidden sm:inline">Standar </span>SOP<span className="hidden sm:inline"> Operasional</span></span>
-                    <span className={`px-1.5 py-0.5 rounded-full text-3xs font-semibold shrink-0 ${
-                        mainTab === "sop" ? "bg-blue-100 text-blue-700" : "bg-slate-300 text-slate-700"
-                    }`}>
-                        {sops.length}
-                    </span>
-                </button>
+                {canViewSop && (
+                    <button
+                        type="button"
+                        onClick={() => setMainTab("sop")}
+                        className={`flex-1 min-w-0 py-2 px-2.5 sm:px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer ${
+                            mainTab === "sop"
+                                ? "bg-white text-blue-600 shadow-xs"
+                                : "text-slate-600 hover:text-slate-900"
+                        }`}
+                    >
+                        <ShieldCheck className="w-4 h-4 shrink-0" />
+                        <span className="truncate"><span className="hidden sm:inline">Standar </span>SOP<span className="hidden sm:inline"> Operasional</span></span>
+                        <span className={`px-1.5 py-0.5 rounded-full text-3xs font-semibold shrink-0 ${
+                            mainTab === "sop" ? "bg-blue-100 text-blue-700" : "bg-slate-300 text-slate-700"
+                        }`}>
+                            {sops.length}
+                        </span>
+                    </button>
+                )}
 
-                <button
-                    type="button"
-                    onClick={() => setMainTab("wiki")}
-                    className={`flex-1 min-w-0 py-2 px-2.5 sm:px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer ${
-                        mainTab === "wiki"
-                            ? "bg-white text-blue-600 shadow-xs"
-                            : "text-slate-600 hover:text-slate-900"
-                    }`}
-                >
-                    <Wrench className="w-4 h-4 shrink-0" />
-                    <span className="truncate"><span className="hidden sm:inline">Pustaka </span>Wiki Hardware</span>
-                    <span className={`px-1.5 py-0.5 rounded-full text-3xs font-semibold shrink-0 ${
-                        mainTab === "wiki" ? "bg-blue-100 text-blue-700" : "bg-slate-300 text-slate-700"
-                    }`}>
-                        {wikis.length}
-                    </span>
-                </button>
+                {canViewWiki && (
+                    <button
+                        type="button"
+                        onClick={() => setMainTab("wiki")}
+                        className={`flex-1 min-w-0 py-2 px-2.5 sm:px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer ${
+                            mainTab === "wiki"
+                                ? "bg-white text-blue-600 shadow-xs"
+                                : "text-slate-600 hover:text-slate-900"
+                        }`}
+                    >
+                        <Wrench className="w-4 h-4 shrink-0" />
+                        <span className="truncate"><span className="hidden sm:inline">Pustaka </span>Wiki Hardware</span>
+                        <span className={`px-1.5 py-0.5 rounded-full text-3xs font-semibold shrink-0 ${
+                            mainTab === "wiki" ? "bg-blue-100 text-blue-700" : "bg-slate-300 text-slate-700"
+                        }`}>
+                            {wikis.length}
+                        </span>
+                    </button>
+                )}
             </div>
 
             {/* ======================================================== */}
@@ -338,7 +353,9 @@ export default function RepairWikiList() {
                                 >
                                     <option value="all">Semua Peran / Role</option>
                                     <option value="Teknisi">Khusus Teknisi</option>
+                                    <option value="Kepala Teknisi">Khusus Kepala Teknisi</option>
                                     <option value="Frontliner">Khusus Frontliner</option>
+                                    <option value="Kepala Frontliner">Khusus Kepala Frontliner</option>
                                     <option value="Admin">Khusus Admin</option>
                                 </select>
                             </div>
@@ -598,7 +615,7 @@ export default function RepairWikiList() {
                 isOpen={Boolean(activeSopDetail)}
                 onClose={() => setActiveSopDetail(null)}
                 sop={activeSopDetail}
-                canModify={isAdmin}
+                canModify={canManageSop}
                 onEdit={(sop) => {
                     setActiveSopDetail(null);
                     setSopToEdit(sop);
@@ -611,7 +628,7 @@ export default function RepairWikiList() {
                 isOpen={Boolean(activeWikiDetail)}
                 onClose={() => setActiveWikiDetail(null)}
                 wiki={activeWikiDetail}
-                canModify={isAdmin}
+                canModify={canManageWiki}
                 onEdit={(wiki) => {
                     setActiveWikiDetail(null);
                     setWikiToEdit(wiki);

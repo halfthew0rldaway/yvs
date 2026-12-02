@@ -12,7 +12,7 @@ const KATEGORI_OPTIONS = [
     "Manajemen & Finance"
 ];
 
-const ROLE_OPTIONS = ["Semua", "Teknisi", "Frontliner", "Admin"];
+const ROLE_OPTIONS = ["Semua", "Teknisi", "Kepala Teknisi", "Frontliner", "Kepala Frontliner", "Admin"];
 
 export default function SopFormModal({ isOpen, onClose, sopToEdit, onSuccess }) {
     const isEdit = Boolean(sopToEdit);

@@ -90,12 +90,12 @@ async function main() {
     });
 
     const teknisis = await Promise.all([
-        prisma.user.create({ data: { nama: "Budi Santoso (Senior Specialist)", username: "teknisi1", email: "teknisi1@workshop.com", password: defaultPassword, role: "teknisi" } }),
-        prisma.user.create({ data: { nama: "Andi Wijaya (PC Gaming)", username: "teknisi2", email: "teknisi2@workshop.com", password: defaultPassword, role: "teknisi" } }),
-        prisma.user.create({ data: { nama: "Reza Rahadian (MacBook Specialist)", username: "teknisi3", email: "teknisi3@workshop.com", password: defaultPassword, role: "teknisi" } }),
-        prisma.user.create({ data: { nama: "Dedi Kurniawan (Hardware & Display)", username: "teknisi4", email: "teknisi4@workshop.com", password: defaultPassword, role: "teknisi" } }),
-        prisma.user.create({ data: { nama: "Fikri Ardiansyah (Software & OS)", username: "teknisi5", email: "teknisi5@workshop.com", password: defaultPassword, role: "teknisi" } }),
-        prisma.user.create({ data: { nama: "Maya Putri (Motherboard Tech)", username: "teknisi6", email: "teknisi6@workshop.com", password: defaultPassword, role: "teknisi" } }),
+        prisma.user.create({ data: { nama: "Budi Santoso (Senior Specialist)", username: "teknisi1", email: "teknisi1@workshop.com", password: defaultPassword, role: "kepala-teknisi", spesialisasi: ["Hardware", "Software"] } }),
+        prisma.user.create({ data: { nama: "Andi Wijaya (PC Gaming)", username: "teknisi2", email: "teknisi2@workshop.com", password: defaultPassword, role: "teknisi", spesialisasi: ["Hardware"] } }),
+        prisma.user.create({ data: { nama: "Reza Rahadian (MacBook Specialist)", username: "teknisi3", email: "teknisi3@workshop.com", password: defaultPassword, role: "teknisi", spesialisasi: ["Hardware", "Software"] } }),
+        prisma.user.create({ data: { nama: "Dedi Kurniawan (Hardware & Display)", username: "teknisi4", email: "teknisi4@workshop.com", password: defaultPassword, role: "teknisi", spesialisasi: ["Hardware"] } }),
+        prisma.user.create({ data: { nama: "Fikri Ardiansyah (Software & OS)", username: "teknisi5", email: "teknisi5@workshop.com", password: defaultPassword, role: "teknisi", spesialisasi: ["Software"] } }),
+        prisma.user.create({ data: { nama: "Maya Putri (Printer & Motherboard)", username: "teknisi6", email: "teknisi6@workshop.com", password: defaultPassword, role: "teknisi", spesialisasi: ["Hardware", "Printer"] } }),
     ]);
 
     // 3. Master Brand Perangkat & Komponen

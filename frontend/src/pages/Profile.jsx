@@ -19,6 +19,7 @@ import toast from "react-hot-toast";
 import UserAvatar from "../components/common/UserAvatar";
 import ProfilePhotoAdjustModal from "../components/common/ProfilePhotoAdjustModal";
 import ConfirmModal from "../components/ConfirmModal";
+import { getSpecialtyMeta, normalizeSpecialties } from "../utils/technicianSpecialties";
 
 export default function Profile() {
     const { user, updateUser, login } = useAuth();
@@ -278,6 +279,18 @@ export default function Profile() {
                             {isSuperAdmin ? <ShieldCheck className="w-3.5 h-3.5" /> : <Wrench className="w-3.5 h-3.5" />}
                             <span className="capitalize">{user?.roles?.map(role => role.name).join(", ") || user?.role}</span>
                         </div>
+                        {normalizeSpecialties(user?.spesialisasi).length > 0 && (
+                            <div className="flex flex-wrap items-center justify-center gap-1.5 mt-2">
+                                {normalizeSpecialties(user?.spesialisasi).map((spec) => {
+                                    const meta = getSpecialtyMeta(spec);
+                                    return (
+                                        <span key={spec} className={`px-2 py-0.5 rounded-full text-2xs font-semibold border ${meta.badgeClass}`}>
+                                            Spesialis {meta.label}
+                                        </span>
+                                    );
+                                })}
+                            </div>
+                        )}
                     </div>
 
                     {/* Form Edit */}

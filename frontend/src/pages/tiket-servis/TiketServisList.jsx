@@ -32,6 +32,7 @@ import TableLoadingState from "../../components/common/TableLoadingState";
 import SlaBadge from "../../components/SlaBadge";
 import TicketQrModal from "../../components/TicketQrModal";
 import CameraScannerModal from "../../components/CameraScannerModal";
+import { getSpecialtyMeta, normalizeSpecialties } from "../../utils/technicianSpecialties";
 
 const STATUS_LABELS = {
     diterima: { label: "Diterima", color: "bg-blue-50 text-blue-700 border-blue-200", dotColor: "bg-blue-500" },
@@ -115,9 +116,16 @@ const TiketRow = memo(function TiketRow({ tiket, onNavigate, onSelectQr }) {
                         </div>
                     </div>
                 ) : (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded text-3xs font-medium text-slate-400 bg-slate-50 border border-dashed border-slate-200">
-                        Belum Ditugaskan
-                    </span>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded text-3xs font-medium text-slate-400 bg-slate-50 border border-dashed border-slate-200">
+                            Belum Ditugaskan
+                        </span>
+                        {normalizeSpecialties(tiket.recommended_specialties).map((spec) => (
+                            <span key={spec} className={`px-1.5 py-0.5 rounded text-3xs font-semibold border ${getSpecialtyMeta(spec).badgeClass}`}>
+                                {spec}
+                            </span>
+                        ))}
+                    </div>
                 )}
             </td>
             <td className="px-6 py-3.5 align-middle">
@@ -257,9 +265,16 @@ const TiketCard = memo(function TiketCard({ tiket, onNavigate, onSelectQr }) {
                         </span>
                     </div>
                 ) : (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded text-3xs font-medium text-slate-400 bg-slate-50 border border-dashed border-slate-200">
-                        Belum Ditugaskan
-                    </span>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded text-3xs font-medium text-slate-400 bg-slate-50 border border-dashed border-slate-200">
+                            Belum Ditugaskan
+                        </span>
+                        {normalizeSpecialties(tiket.recommended_specialties).map((spec) => (
+                            <span key={spec} className={`px-1.5 py-0.5 rounded text-3xs font-semibold border ${getSpecialtyMeta(spec).badgeClass}`}>
+                                {spec}
+                            </span>
+                        ))}
+                    </div>
                 )}
                 <Link
                     to={`/tiket-servis/${tiket.id}`}
