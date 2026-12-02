@@ -12,16 +12,16 @@ const PERMISSIONS = [
     ["tickets.view", "tickets", "view", "Melihat tiket servis"],
     ["tickets.view_all", "tickets", "view_all", "Melihat semua tiket servis"],
     ["tickets.intake", "tickets", "intake", "Membuat dan mengubah intake tiket"],
-    ["tickets.assign", "tickets", "assign", "Menetapkan teknisi"],
-    ["tickets.claim", "tickets", "claim", "Mengambil tiket yang belum ditugaskan"],
+    ["tickets.assign", "tickets", "assign", "Menetapkan / membagi tiket ke teknisi"],
+    ["tickets.claim", "tickets", "claim", "Mengambil tiket dari antrean (claim mandiri)"],
     ["tickets.diagnosis", "tickets", "diagnosis", "Melakukan diagnosis tiket"],
     ["tickets.repair", "tickets", "repair", "Mencatat pengerjaan servis"],
     ["tickets.qc", "tickets", "qc", "Menyelesaikan QC tiket"],
     ["tickets.approval", "tickets", "approval", "Mengelola persetujuan pelanggan"],
     ["tickets.handover", "tickets", "handover", "Menyerahkan perangkat"],
     ["tickets.cancel", "tickets", "cancel", "Membatalkan atau memulihkan tiket"],
-    ["inventory.view", "inventory", "view", "Melihat inventaris"],
-    ["inventory.manage", "inventory", "manage", "Mengelola inventaris dan restock"],
+    ["inventory.view", "inventory", "view", "Melihat daftar & stok sparepart"],
+    ["inventory.manage", "inventory", "manage", "Mengelola master sparepart & restock"],
     ["inventory.use", "inventory", "use", "Menggunakan sparepart pada tiket"],
     ["invoices.view", "invoices", "view", "Melihat invoice"],
     ["invoices.manage", "invoices", "manage", "Membuat dan mengubah invoice"],
@@ -35,10 +35,10 @@ const PERMISSIONS = [
     ["wiki.view", "wiki", "view", "Melihat pustaka Repair Wiki"],
     ["wiki.contribute", "wiki", "contribute", "Mengusulkan draft artikel Repair Wiki untuk ditinjau"],
     ["wiki.manage", "wiki", "manage", "Mengelola dan menyetujui pustaka Repair Wiki"],
-    ["attendance.self", "attendance", "self", "Melakukan presensi pribadi"],
+    ["attendance.self", "attendance", "self", "Absen, cek kehadiran & riwayat pribadi"],
     ["attendance.exempt", "attendance", "exempt", "Dikecualikan dari kewajiban presensi"],
-    ["attendance.review", "attendance", "review", "Melihat dan meninjau presensi"],
-    ["attendance.adjust", "attendance", "adjust", "Mengoreksi presensi"],
+    ["attendance.review", "attendance", "review", "Meninjau presensi & pengajuan cuti semua staf"],
+    ["attendance.adjust", "attendance", "adjust", "Mengoreksi data presensi staf"],
     ["attendance.policy", "attendance", "policy", "Mengubah kebijakan presensi"],
     ["recruitment.view", "recruitment", "view", "Melihat rekrutmen"],
     ["recruitment.manage", "recruitment", "manage", "Mengelola rekrutmen"],
@@ -58,7 +58,7 @@ const PERMISSIONS = [
 const TEKNISI_BASE_PERMISSIONS = [
     "dashboard.view", "customers.view", "devices.view", "tickets.view", "tickets.claim",
     "tickets.diagnosis", "tickets.repair", "tickets.qc", "inventory.view", "inventory.use",
-    "invoices.view", "suppliers.view", "sop.view", "wiki.view", "wiki.contribute", "attendance.self", "loaners.view"
+    "suppliers.view", "sop.view", "wiki.view", "wiki.contribute", "attendance.self", "loaners.view"
 ];
 
 const FRONTMAN_BASE_PERMISSIONS = [
@@ -69,7 +69,7 @@ const FRONTMAN_BASE_PERMISSIONS = [
 
 const DEFAULT_ROLE_PERMISSIONS = {
     admin: PERMISSIONS.map(([code]) => code).filter(code => !["roles.manage", "attendance.exempt"].includes(code)),
-    pimpinan: ["dashboard.view", "dashboard.report", "tickets.view", "tickets.view_all", "invoices.view", "invoices.report", "suppliers.view", "loaners.view", "sop.view", "wiki.view", "attendance.self", "attendance.exempt", "attendance.review", "recruitment.view", "audit.view", "crm.view", "marketing.view", "marketing.report", "users.view"],
+    pimpinan: ["dashboard.view", "dashboard.report", "customers.view", "devices.view", "tickets.view", "tickets.view_all", "inventory.view", "invoices.view", "invoices.report", "suppliers.view", "loaners.view", "sop.view", "wiki.view", "attendance.self", "attendance.exempt", "attendance.review", "recruitment.view", "audit.view", "crm.view", "marketing.view", "marketing.report", "users.view"],
     frontman: FRONTMAN_BASE_PERMISSIONS,
     teknisi: TEKNISI_BASE_PERMISSIONS,
     "kepala-teknisi": [

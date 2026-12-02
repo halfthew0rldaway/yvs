@@ -18,16 +18,22 @@ describe("RBAC security boundary regression", () => {
         assert.ok(codes.every(code => /^[a-z]+\.[a-z_]+$/.test(code)));
     });
 
-    test("default technician cannot reach admin ticket stages, SOP/Wiki mutations, or financial controls", () => {
+    test("default technician cannot reach admin ticket stages, invoices, inventory restock, team attendance, or SOP/Wiki mutations", () => {
         const technical = new Set(DEFAULT_ROLE_PERMISSIONS.teknisi);
-        ["tickets.intake", "tickets.assign", "tickets.approval", "tickets.handover", "invoices.manage", "roles.manage", "users.manage", "sop.manage", "wiki.manage"].forEach(code => assert.equal(technical.has(code), false, code));
-        ["tickets.diagnosis", "tickets.repair", "tickets.qc", "inventory.use", "sop.view", "wiki.view"].forEach(code => assert.equal(technical.has(code), true, code));
+        [
+            "tickets.intake", "tickets.assign", "tickets.view_all", "tickets.approval", "tickets.handover", "tickets.cancel",
+            "invoices.view", "invoices.manage", "invoices.report",
+            "inventory.manage",
+            "attendance.review", "attendance.adjust", "attendance.policy", "attendance.exempt",
+            "roles.manage", "users.manage", "sop.manage", "wiki.manage"
+        ].forEach(code => assert.equal(technical.has(code), false, code));
+        ["tickets.claim", "tickets.diagnosis", "tickets.repair", "tickets.qc", "inventory.view", "inventory.use", "attendance.self", "sop.view", "wiki.view"].forEach(code => assert.equal(technical.has(code), true, code));
     });
 
     test("lead roles (kepala-teknisi & kepala-frontliner) extend base roles with SOP management and ticket assignment", () => {
         const kepalaTeknisi = new Set(DEFAULT_ROLE_PERMISSIONS["kepala-teknisi"]);
-        ["tickets.diagnosis", "tickets.repair", "tickets.qc", "tickets.view_all", "tickets.assign", "sop.manage", "wiki.manage"].forEach(code => assert.equal(kepalaTeknisi.has(code), true, code));
-        assert.equal(kepalaTeknisi.has("roles.manage"), false);
+        ["tickets.diagnosis", "tickets.repair", "tickets.qc", "tickets.view_all", "tickets.assign", "sop.manage", "wiki.manage", "inventory.manage", "attendance.review"].forEach(code => assert.equal(kepalaTeknisi.has(code), true, code));
+        ["invoices.view", "invoices.manage", "invoices.report", "roles.manage"].forEach(code => assert.equal(kepalaTeknisi.has(code), false, code));
 
         const kepalaFrontliner = new Set(DEFAULT_ROLE_PERMISSIONS["kepala-frontliner"]);
         ["tickets.intake", "tickets.assign", "sop.manage", "marketing.manage", "crm.view"].forEach(code => assert.equal(kepalaFrontliner.has(code), true, code));
