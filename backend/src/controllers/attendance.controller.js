@@ -503,6 +503,7 @@ async function getMyHistory(req, res) {
         const currentYear = tahun ? parseInt(tahun) : new Date().getFullYear();
         const currentMonth = bulan ? parseInt(bulan) : new Date().getMonth() + 1;
 
+        const isSuperAdmin = Boolean(req.authorization?.is_super_admin);
         const startDate = new Date(Date.UTC(currentYear, currentMonth - 1, 1, 0, 0, 0, 0));
         const endDate = new Date(Date.UTC(currentYear, currentMonth, 0, 23, 59, 59, 999));
 
@@ -515,11 +516,16 @@ async function getMyHistory(req, res) {
                 orderBy: { tanggal: "desc" }
             }),
             prisma.staffHoliday.findMany({
-                where: {
-                    tanggal: { gte: startDate, lte: endDate },
-                    OR: [{ user_id: userId }, { user_id: null }]
+                where: isSuperAdmin
+                    ? { tanggal: { gte: startDate, lte: endDate } }
+                    : {
+                        tanggal: { gte: startDate, lte: endDate },
+                        OR: [{ user_id: userId }, { user_id: null }]
+                    },
+                include: {
+                    user: { select: { id: true, nama: true } }
                 },
-                orderBy: { tanggal: "asc" }
+                orderBy: [{ tanggal: "asc" }, { user_id: "asc" }]
             }),
             prisma.leaveRequest.findMany({
                 where: {
