@@ -304,6 +304,11 @@ export default function AttendancePage() {
         alasan: ""
     });
     const [leaveFile, setLeaveFile] = useState(null);
+    const [leaveStatusFilter, setLeaveStatusFilter] = useState("all"); // "all" | "menunggu" | "disetujui" | "ditolak"
+    const [leavePage, setLeavePage] = useState(1);
+    const LEAVE_PAGE_SIZE = 8;
+    const [previewLeaveAttachment, setPreviewLeaveAttachment] = useState(null);
+    const [leavePreviewError, setLeavePreviewError] = useState(false);
 
     // Admin Daily Monitoring State
     const [dailyData, setDailyData] = useState({ list: [], stats: {}, tanggal: new Date() });
@@ -671,6 +676,7 @@ export default function AttendancePage() {
         try {
             const res = await api.get("/attendance/leaves");
             setLeaves(res.data || []);
+            setLeavePage(1);
         } catch (err) {
             toast.error("Gagal memuat daftar pengajuan izin");
         } finally {
@@ -2127,15 +2133,19 @@ export default function AttendancePage() {
                                     } else if (approvedLeave) {
                                         cellStyle = "bg-blue-50 border-blue-200 text-blue-900 hover:bg-blue-100";
                                         dotColor = "bg-blue-600";
-                                        shortTag = approvedLeave.tipe;
+                                        shortTag = canViewTeamCalendar && approvedLeave.user?.nama
+                                            ? `${approvedLeave.user.nama.split(" ")[0]} • ${approvedLeave.tipe}`
+                                            : approvedLeave.tipe;
                                     } else if (rec?.status === "terlambat") {
                                         cellStyle = "bg-amber-50 border-amber-200 text-amber-900 hover:bg-amber-100";
                                         dotColor = "bg-amber-500";
-                                        shortTag = "Telat";
+                                        shortTag = canViewTeamCalendar && rec.user?.nama ? `${rec.user.nama.split(" ")[0]} • Telat` : "Telat";
                                     } else if (rec?.status === "hadir" || rec?.status === "pulang_cepat") {
                                         cellStyle = "bg-emerald-50 border-emerald-200 text-emerald-900 hover:bg-emerald-100";
                                         dotColor = "bg-emerald-600";
-                                        shortTag = "Hadir";
+                                        shortTag = canViewTeamCalendar && cell.records.length > 1
+                                            ? `${cell.records.length} Hadir`
+                                            : (canViewTeamCalendar && rec.user?.nama ? rec.user.nama.split(" ")[0] : "Hadir");
                                     } else if (rec?.status === "alfa") {
                                         cellStyle = "bg-rose-50 border-rose-200 text-rose-900 hover:bg-rose-100";
                                         dotColor = "bg-rose-600";
@@ -2143,11 +2153,15 @@ export default function AttendancePage() {
                                     } else if (pendingLeave) {
                                         cellStyle = "bg-amber-50/60 border-amber-300 border-dashed text-amber-900";
                                         dotColor = "bg-amber-500";
-                                        shortTag = "Menunggu";
+                                        shortTag = canViewTeamCalendar && pendingLeave.user?.nama
+                                            ? `${pendingLeave.user.nama.split(" ")[0]} (Menunggu)`
+                                            : "Menunggu";
                                     } else if (rejectedLeave) {
                                         cellStyle = "bg-rose-50/60 border-rose-200 text-rose-800";
                                         dotColor = "bg-rose-500";
-                                        shortTag = "Ditolak";
+                                        shortTag = canViewTeamCalendar && rejectedLeave.user?.nama
+                                            ? `${rejectedLeave.user.nama.split(" ")[0]} (Ditolak)`
+                                            : "Ditolak";
                                     }
                                     return (
                                         <button
@@ -2210,12 +2224,30 @@ export default function AttendancePage() {
                                     })}
                                     {selectedDayDetail.leaves.map(l => (
                                         <div key={l.id} className={`rounded-xl border p-3 ${l.status === "disetujui" ? "border-blue-200 bg-blue-50 text-blue-900" : l.status === "ditolak" ? "border-rose-200 bg-rose-50 text-rose-900" : "border-amber-200 bg-amber-50 text-amber-900"}`}>
-                                            <div className="flex items-center justify-between gap-2">
-                                                <span className="font-bold uppercase">{l.tipe}</span>
-                                                <span className="text-2xs font-bold px-2 py-0.5 rounded-full bg-white/80">{l.status === "disetujui" ? "Disetujui" : l.status === "ditolak" ? "Ditolak" : "Menunggu"}</span>
+                                            <div className="flex items-start justify-between gap-2">
+                                                <div className="min-w-0">
+                                                    <span className="font-bold uppercase">{l.tipe}</span>
+                                                    {l.user?.nama && (
+                                                        <p className="text-xs font-bold mt-0.5 truncate">
+                                                            {l.user.nama}
+                                                            {l.user.role && <span className="ml-1.5 text-2xs font-normal opacity-75">({l.user.role})</span>}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                                <span className="text-2xs font-bold px-2 py-0.5 rounded-full bg-white/80 shrink-0">{l.status === "disetujui" ? "Disetujui" : l.status === "ditolak" ? "Ditolak" : "Menunggu"}</span>
                                             </div>
                                             <p className="mt-1 text-xs">{l.alasan}</p>
                                             {l.catatan_approver && <p className="mt-1 text-2xs opacity-80">Catatan: {l.catatan_approver}</p>}
+                                            {l.lampiran_url && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => { setLeavePreviewError(false); setPreviewLeaveAttachment(l); }}
+                                                    className="mt-2 inline-flex items-center gap-1 text-2xs font-bold underline cursor-pointer"
+                                                >
+                                                    <Eye className="w-3 h-3" />
+                                                    <span>Lihat Bukti Lampiran</span>
+                                                </button>
+                                            )}
                                         </div>
                                     ))}
                                     {selectedDayDetail.records.length > 0 ? (
@@ -2360,28 +2392,56 @@ export default function AttendancePage() {
             {/* TAB 3: PENGAJUAN IZIN & CUTI */}
             {activeTab === "leaves" && (
                 <div className="space-y-4">
-                    {/* Header + Add Button */}
-                    <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs flex items-center justify-between">
-                        <div>
-                            <h2 className="text-sm font-bold text-slate-800">Pengajuan Izin, Cuti, & Sakit</h2>
-                            <p className="text-2xs text-slate-500">Form pengajuan dispensasi ketidakhadiran kerja dengan bukti pendukung</p>
+                    {/* Header + Add Button + Status Filter */}
+                    <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h2 className="text-sm font-bold text-slate-800">Pengajuan Izin, Cuti, & Sakit</h2>
+                                <p className="text-2xs text-slate-500">Form pengajuan dispensasi ketidakhadiran kerja dengan bukti pendukung</p>
+                            </div>
+                            <button
+                                onClick={() => setLeaveModalOpen(true)}
+                                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
+                            >
+                                <Plus className="w-3.5 h-3.5 stroke-[3]" />
+                                <span>Ajukan Permohonan</span>
+                            </button>
                         </div>
-                        <button
-                            onClick={() => setLeaveModalOpen(true)}
-                            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
-                        >
-                            <Plus className="w-3.5 h-3.5 stroke-[3]" />
-                            <span>Ajukan Permohonan</span>
-                        </button>
+                        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
+                            {[
+                                { key: "all", label: `Semua (${leaves.length})` },
+                                { key: "menunggu", label: `Menunggu (${leaves.filter(l => l.status === "menunggu").length})` },
+                                { key: "disetujui", label: `Disetujui (${leaves.filter(l => l.status === "disetujui").length})` },
+                                { key: "ditolak", label: `Ditolak (${leaves.filter(l => l.status === "ditolak").length})` }
+                            ].map(tab => (
+                                <button
+                                    key={tab.key}
+                                    type="button"
+                                    onClick={() => { setLeaveStatusFilter(tab.key); setLeavePage(1); }}
+                                    className={`px-2.5 py-1 rounded-lg text-2xs font-bold border transition-colors cursor-pointer ${leaveStatusFilter === tab.key ? "bg-slate-900 text-white border-slate-900" : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"}`}
+                                >
+                                    {tab.label}
+                                </button>
+                            ))}
+                        </div>
                     </div>
 
+                    {(() => {
+                        const filteredLeaves = leaveStatusFilter === "all" ? leaves : leaves.filter(l => l.status === leaveStatusFilter);
+                        const pagedLeaves = filteredLeaves.slice((leavePage - 1) * LEAVE_PAGE_SIZE, leavePage * LEAVE_PAGE_SIZE);
+                        const openLeavePreview = (leave) => {
+                            setLeavePreviewError(false);
+                            setPreviewLeaveAttachment(leave);
+                        };
+                        return (
+                        <>
                     {/* Table / Mobile Cards of Leaves */}
                     <div className="lg:hidden space-y-2.5">
                         {loadingLeaves ? (
                             <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-400 font-semibold">Memuat data permohonan izin...</div>
-                        ) : leaves.length === 0 ? (
-                            <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-400 font-semibold">Belum ada pengajuan izin atau cuti yang tercatat.</div>
-                        ) : leaves.map(l => (
+                        ) : filteredLeaves.length === 0 ? (
+                            <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-400 font-semibold">Belum ada pengajuan izin atau cuti pada filter ini.</div>
+                        ) : pagedLeaves.map(l => (
                             <div key={l.id} className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs space-y-2.5 min-w-0">
                                 <div className="flex items-start justify-between gap-2">
                                     <div className="min-w-0">
@@ -2405,9 +2465,9 @@ export default function AttendancePage() {
                                 )}
                                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
                                     {l.lampiran_url ? (
-                                        <a href={resolveMedia(l.lampiran_url)} target="_blank" rel="noreferrer" className="text-2xs font-semibold text-blue-600 hover:underline flex items-center gap-1">
+                                        <button type="button" onClick={() => openLeavePreview(l)} className="text-2xs font-semibold text-blue-600 hover:underline flex items-center gap-1 cursor-pointer">
                                             <Eye className="w-3 h-3" /><span>Lihat Bukti</span>
-                                        </a>
+                                        </button>
                                     ) : <span className="text-2xs text-slate-400">Tanpa lampiran</span>}
                                     {isPimpinanOrAdmin && l.status === "menunggu" ? (
                                         <div className="flex items-center gap-1.5">
@@ -2426,7 +2486,7 @@ export default function AttendancePage() {
                         <div className="overflow-x-auto">
                             <table className="w-full text-left border-collapse">
                                 <thead>
-                                    <tr className="bg-slate-50 border-b border-slate-200 text-3xs font-extrabold uppercase tracking-wider text-slate-500">
+                                    <tr className="bg-slate-50 border-b border-slate-200 text-2xs font-extrabold uppercase tracking-wider text-slate-500">
                                         <th className="py-3 px-4">Karyawan</th>
                                         <th className="py-3 px-4">Tipe Izin</th>
                                         <th className="py-3 px-4">Rentang Tanggal</th>
@@ -2444,18 +2504,18 @@ export default function AttendancePage() {
                                                 Memuat data permohonan izin...
                                             </td>
                                         </tr>
-                                    ) : leaves.length === 0 ? (
+                                    ) : filteredLeaves.length === 0 ? (
                                         <tr>
                                             <td colSpan="8" className="py-8 text-center text-slate-400 font-semibold">
-                                                Belum ada pengajuan izin atau cuti yang tercatat.
+                                                Belum ada pengajuan izin atau cuti pada filter ini.
                                             </td>
                                         </tr>
                                     ) : (
-                                        leaves.map(l => (
+                                        pagedLeaves.map(l => (
                                             <tr key={l.id} className="hover:bg-slate-50/70 transition-colors">
                                                 <td className="py-3 px-4 font-bold text-slate-800">
                                                     {l.user?.nama}
-                                                    <span className="block text-3xs font-normal text-slate-400">{l.user?.role}</span>
+                                                    <span className="block text-2xs font-normal text-slate-400">{l.user?.role}</span>
                                                 </td>
                                                 <td className="py-3 px-4 font-bold uppercase text-blue-600">
                                                     {l.tipe}
@@ -2472,15 +2532,14 @@ export default function AttendancePage() {
                                                 </td>
                                                 <td className="py-3 px-4">
                                                     {l.lampiran_url ? (
-                                                        <a
-                                                            href={resolveMedia(l.lampiran_url)}
-                                                            target="_blank"
-                                                            rel="noreferrer"
-                                                            className="text-2xs font-semibold text-blue-600 hover:underline flex items-center gap-1"
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => openLeavePreview(l)}
+                                                            className="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-2xs font-bold text-blue-700 inline-flex items-center gap-1 cursor-pointer"
                                                         >
                                                             <Eye className="w-3 h-3" />
                                                             <span>Lihat Bukti</span>
-                                                        </a>
+                                                        </button>
                                                     ) : (
                                                         <span className="text-slate-400 text-2xs">-</span>
                                                     )}
@@ -2524,19 +2583,22 @@ export default function AttendancePage() {
                                 </tbody>
                             </table>
                         </div>
-                        {filteredMyHistory.length > HISTORY_PAGE_SIZE && (
+                        {filteredLeaves.length > LEAVE_PAGE_SIZE && (
                             <div className="px-4 py-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
                                 <span className="text-slate-500 font-medium">
-                                    Menampilkan <strong className="text-slate-800">{(historyPage - 1) * HISTORY_PAGE_SIZE + 1}–{Math.min(historyPage * HISTORY_PAGE_SIZE, filteredMyHistory.length)}</strong> dari <strong className="text-slate-800">{filteredMyHistory.length}</strong>
+                                    Menampilkan <strong className="text-slate-800">{(leavePage - 1) * LEAVE_PAGE_SIZE + 1}–{Math.min(leavePage * LEAVE_PAGE_SIZE, filteredLeaves.length)}</strong> dari <strong className="text-slate-800">{filteredLeaves.length}</strong>
                                 </span>
                                 <div className="flex items-center gap-1.5">
-                                    <button type="button" disabled={historyPage <= 1} onClick={() => setHistoryPage(p => Math.max(1, p - 1))} className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold disabled:opacity-40 cursor-pointer">Sebelumnya</button>
-                                    <span className="px-2.5 py-1 font-bold text-slate-700 tabular-nums">{historyPage} / {Math.ceil(filteredMyHistory.length / HISTORY_PAGE_SIZE)}</span>
-                                    <button type="button" disabled={historyPage >= Math.ceil(filteredMyHistory.length / HISTORY_PAGE_SIZE)} onClick={() => setHistoryPage(p => Math.min(Math.ceil(filteredMyHistory.length / HISTORY_PAGE_SIZE), p + 1))} className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold disabled:opacity-40 cursor-pointer">Berikutnya</button>
+                                    <button type="button" disabled={leavePage <= 1} onClick={() => setLeavePage(p => Math.max(1, p - 1))} className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold disabled:opacity-40 cursor-pointer">Sebelumnya</button>
+                                    <span className="px-2.5 py-1 font-bold text-slate-700 tabular-nums">{leavePage} / {Math.ceil(filteredLeaves.length / LEAVE_PAGE_SIZE)}</span>
+                                    <button type="button" disabled={leavePage >= Math.ceil(filteredLeaves.length / LEAVE_PAGE_SIZE)} onClick={() => setLeavePage(p => Math.min(Math.ceil(filteredLeaves.length / LEAVE_PAGE_SIZE), p + 1))} className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold disabled:opacity-40 cursor-pointer">Berikutnya</button>
                                 </div>
                             </div>
                         )}
                     </div>
+                    </>
+                    );
+                    })()}
                 </div>
             )}
 
@@ -4708,20 +4770,90 @@ export default function AttendancePage() {
 
             {/* MODAL 4: PREVIEW FOTO SELFIE WATERMARKED */}
             {previewPhotoUrl && (
-                <div className="modal-shell bg-slate-900/80 backdrop-blur-xs">
-                    <div className="modal-panel max-w-md bg-slate-900 border-slate-700 text-slate-100">
+                <div className="modal-shell bg-slate-900/80 backdrop-blur-xs" onClick={() => setPreviewPhotoUrl(null)}>
+                    <div className="modal-panel max-w-md bg-slate-900 border-slate-700 text-slate-100" onClick={e => e.stopPropagation()}>
                     <div className="modal-grabber" />
                         <div className="p-3 bg-slate-800/80 flex items-center justify-between text-white border-b border-slate-700">
                             <span className="text-xs font-bold flex items-center gap-2">
                                 <ShieldCheck className="w-4 h-4 text-emerald-400" />
                                 <span>Verifikasi Foto Selfie Terstempel GPS</span>
                             </span>
-                            <button onClick={() => setPreviewPhotoUrl(null)} className="text-slate-400 hover:text-white p-1 cursor-pointer">
-                                <X className="w-4 h-4" />
-                            </button>
+                            <div className="flex items-center gap-2">
+                                <a href={previewPhotoUrl} target="_blank" rel="noreferrer" className="text-2xs font-semibold text-blue-300 hover:text-blue-200 inline-flex items-center gap-1">
+                                    <ExternalLink className="w-3.5 h-3.5" />
+                                </a>
+                                <button onClick={() => setPreviewPhotoUrl(null)} className="text-slate-400 hover:text-white p-1 cursor-pointer">
+                                    <X className="w-4 h-4" />
+                                </button>
+                            </div>
                         </div>
                         <div className="p-2 flex items-center justify-center bg-black">
                             <img src={previewPhotoUrl} alt="Bukti Selfie" className="max-h-[75vh] w-auto object-contain rounded-lg" />
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* MODAL 4B: PREVIEW LAMPIRAN IZIN / CUTI / SAKIT */}
+            {previewLeaveAttachment && (
+                <div className="modal-shell bg-slate-900/80 backdrop-blur-xs" onClick={() => setPreviewLeaveAttachment(null)}>
+                    <div className="modal-panel max-w-2xl bg-white border-slate-200 text-slate-900" onClick={e => e.stopPropagation()}>
+                        <div className="modal-grabber" />
+                        <div className="modal-header flex items-center justify-between gap-2 shrink-0">
+                            <div className="min-w-0">
+                                <h3 className="text-sm font-bold text-slate-800 truncate">
+                                    Bukti Lampiran {String(previewLeaveAttachment.tipe || "").toUpperCase()} — {previewLeaveAttachment.user?.nama}
+                                </h3>
+                                <p className="text-2xs text-slate-500 truncate">
+                                    {new Date(previewLeaveAttachment.tgl_mulai).toLocaleDateString("id-ID", { day: "numeric", month: "short" })} s.d {new Date(previewLeaveAttachment.tgl_selesai).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })} • {previewLeaveAttachment.alasan}
+                                </p>
+                            </div>
+                            <button onClick={() => setPreviewLeaveAttachment(null)} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer shrink-0">
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+                        <div className="modal-body bg-slate-950/95 flex items-center justify-center p-3 overflow-y-auto">
+                            {(() => {
+                                const url = resolveMedia(previewLeaveAttachment.lampiran_url);
+                                const isPdf = /\.pdf(\?|$)/i.test(String(previewLeaveAttachment.lampiran_url || ""));
+                                if (leavePreviewError) {
+                                    return (
+                                        <div className="py-12 px-4 text-center text-slate-300 space-y-3">
+                                            <AlertCircle className="w-8 h-8 text-amber-400 mx-auto" />
+                                            <p className="text-xs font-semibold">Lampiran tidak dapat dirender langsung di preview.</p>
+                                            <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700">
+                                                <ExternalLink className="w-3.5 h-3.5" />
+                                                <span>Buka di Tab Baru</span>
+                                            </a>
+                                        </div>
+                                    );
+                                }
+                                if (isPdf) {
+                                    return <iframe src={url} title="Preview Lampiran PDF" className="w-full h-[65vh] rounded-xl bg-white" onError={() => setLeavePreviewError(true)} />;
+                                }
+                                return (
+                                    <img
+                                        src={url}
+                                        alt="Lampiran Bukti Izin"
+                                        onError={() => setLeavePreviewError(true)}
+                                        className="max-h-[65vh] w-auto object-contain rounded-xl"
+                                    />
+                                );
+                            })()}
+                        </div>
+                        <div className="modal-footer flex items-center justify-between gap-2 shrink-0">
+                            <a
+                                href={resolveMedia(previewLeaveAttachment.lampiran_url)}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700"
+                            >
+                                <ExternalLink className="w-3.5 h-3.5" />
+                                <span>Buka di Tab Baru</span>
+                            </a>
+                            <button type="button" onClick={() => setPreviewLeaveAttachment(null)} className="btn-primary">
+                                Tutup
+                            </button>
                         </div>
                     </div>
                 </div>
