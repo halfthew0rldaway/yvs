@@ -67,17 +67,29 @@ const FRONTMAN_BASE_PERMISSIONS = [
     "invoices.view", "invoices.manage", "loaners.view", "loaners.manage", "sop.view", "attendance.self"
 ];
 
+// Reserved for Super Admin; never offered in the assignable role catalog.
+const RESERVED_ROLE_PERMISSIONS = ["roles.manage", "users.view", "users.manage", "system.settings"];
+
+const ADMIN_EXCLUDED_PERMISSIONS = new Set([
+    ...RESERVED_ROLE_PERMISSIONS,
+    "attendance.review",
+    "attendance.adjust",
+    "attendance.policy",
+    "attendance.exempt",
+    "recruitment.view",
+    "recruitment.manage"
+]);
+
 const DEFAULT_ROLE_PERMISSIONS = {
-    admin: PERMISSIONS.map(([code]) => code).filter(code => !["roles.manage", "attendance.exempt"].includes(code)),
+    admin: PERMISSIONS.map(([code]) => code).filter(code => !ADMIN_EXCLUDED_PERMISSIONS.has(code)),
     pimpinan: ["dashboard.view", "dashboard.report", "customers.view", "devices.view", "tickets.view", "tickets.view_all", "inventory.view", "invoices.view", "invoices.report", "suppliers.view", "loaners.view", "sop.view", "wiki.view", "attendance.self", "attendance.exempt", "attendance.review", "recruitment.view", "audit.view", "crm.view", "marketing.view", "marketing.report", "users.view"],
     frontman: FRONTMAN_BASE_PERMISSIONS,
     teknisi: TEKNISI_BASE_PERMISSIONS,
     "kepala-teknisi": [
         ...new Set([
             ...TEKNISI_BASE_PERMISSIONS,
-            "tickets.view_all", "tickets.assign", "tickets.cancel",
-            "sop.manage", "wiki.manage",
-            "inventory.manage"
+            "tickets.view_all", "tickets.assign",
+            "sop.manage", "wiki.manage"
         ])
     ],
     "kepala-frontliner": [
@@ -91,11 +103,11 @@ const DEFAULT_ROLE_PERMISSIONS = {
 };
 
 const DEFAULT_ROLE_METADATA = {
-    admin: { name: "Admin", description: "Administrator operasional workshop sehari-hari.", icon: "shield", is_system: true },
+    admin: { name: "Admin", description: "Administrator operasional workshop (SOP, Wiki, inventaris, invoice) tanpa akses HRD presensi, rekrutmen, atau peran.", icon: "shield", is_system: true },
     pimpinan: { name: "Pimpinan", description: "Owner dan manajemen eksekutif untuk laporan, audit, dan pengawasan.", icon: "briefcase", is_system: true },
     frontman: { name: "Frontman", description: "Frontliner / CS untuk penerimaan unit, approval, kasir, dan serah terima.", icon: "headset", is_system: true },
     teknisi: { name: "Teknisi", description: "Teknisi lapangan untuk diagnosis, perbaikan, penggunaan part, dan QC.", icon: "wrench", is_system: true },
-    "kepala-teknisi": { name: "Kepala Teknisi", description: "Koordinator teknisi dengan hak kelola SOP, Repair Wiki, distribusi tiket, dan inventaris sparepart.", icon: "wrench", is_system: false },
+    "kepala-teknisi": { name: "Kepala Teknisi", description: "Koordinator teknisi untuk distribusi tiket, SOP, dan Repair Wiki (tanpa CRUD inventaris/customer).", icon: "wrench", is_system: false },
     "kepala-frontliner": { name: "Kepala Frontliner", description: "Koordinator CS/Frontliner dengan hak kelola SOP, distribusi tiket, CRM, dan promosi.", icon: "headset", is_system: false }
 };
 
@@ -126,9 +138,6 @@ function expandPermissions(codes = []) {
     }
     return [...expanded];
 }
-
-// Reserved for Super Admin; never offered in the assignable role catalog.
-const RESERVED_ROLE_PERMISSIONS = ["roles.manage", "users.view", "users.manage", "system.settings"];
 
 // High-impact capabilities that deserve an explicit review before granting.
 const SENSITIVE_PERMISSIONS = {

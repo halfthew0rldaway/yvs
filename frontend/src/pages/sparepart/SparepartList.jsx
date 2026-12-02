@@ -21,7 +21,9 @@ export default function SparepartList() {
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
     const { hasPermission } = useAuth();
-        const isAdmin = hasPermission("inventory.manage");
+    const isAdmin = hasPermission("inventory.manage");
+    const canViewRma = hasPermission("suppliers.view");
+    const canManageRma = hasPermission("suppliers.manage");
     const [spareparts, setSpareparts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [deleteTarget, setDeleteTarget] = useState(null);
@@ -420,43 +422,51 @@ export default function SparepartList() {
                     <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Manajemen Sparepart & Logistik</h1>
                     <p className="text-xs sm:text-sm text-slate-500 mt-1">Kelola stok, harga modal (HPP), quick restock, dan audit pemakaian suku cadang</p>
                 </div>
-                {isAdmin && (
+                {(isAdmin || canViewRma) && (
                     <div className="flex flex-wrap items-center gap-2.5">
-                        <button
-                            type="button"
-                            onClick={handleOpenGlobalRestock}
-                            className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-semibold transition-all shadow-2xs"
-                        >
-                            <History className="w-4 h-4 text-slate-500" />
-                            <span>Log Pengadaan & Restok</span>
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setIsRestockManifestOpen(true)}
-                            className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-semibold transition-all shadow-2xs"
-                        >
-                            <ShoppingCart className="w-4 h-4 text-slate-500" />
-                            <span>Daftar Belanja Supplier</span>
-                            {(lowStockCount + outOfStockCount) > 0 && (
-                                <span className="px-2 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 rounded-full text-xs font-bold whitespace-nowrap shrink-0">
-                                    {lowStockCount + outOfStockCount}
-                                </span>
-                            )}
-                        </button>
-                        <Link
-                            to="/rma"
-                            className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-semibold transition-all shadow-2xs whitespace-nowrap shrink-0"
-                        >
-                            <RotateCcw className="w-4 h-4 text-blue-600" />
-                            <span>Klaim RMA Supplier</span>
-                        </Link>
-                        <Link
-                            to="/sparepart/tambah"
-                            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition-colors shadow-sm whitespace-nowrap shrink-0"
-                        >
-                            <Plus className="w-4 h-4" />
-                            <span>Tambah Sparepart Baru</span>
-                        </Link>
+                        {isAdmin && (
+                            <>
+                                <button
+                                    type="button"
+                                    onClick={handleOpenGlobalRestock}
+                                    className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-semibold transition-all shadow-2xs"
+                                >
+                                    <History className="w-4 h-4 text-slate-500" />
+                                    <span>Log Pengadaan & Restok</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setIsRestockManifestOpen(true)}
+                                    className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-semibold transition-all shadow-2xs"
+                                >
+                                    <ShoppingCart className="w-4 h-4 text-slate-500" />
+                                    <span>Daftar Belanja Supplier</span>
+                                    {(lowStockCount + outOfStockCount) > 0 && (
+                                        <span className="px-2 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 rounded-full text-xs font-bold whitespace-nowrap shrink-0">
+                                            {lowStockCount + outOfStockCount}
+                                        </span>
+                                    )}
+                                </button>
+                            </>
+                        )}
+                        {canViewRma && (
+                            <Link
+                                to="/rma"
+                                className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-semibold transition-all shadow-2xs whitespace-nowrap shrink-0"
+                            >
+                                <RotateCcw className="w-4 h-4 text-blue-600" />
+                                <span>Klaim RMA Supplier</span>
+                            </Link>
+                        )}
+                        {isAdmin && (
+                            <Link
+                                to="/sparepart/tambah"
+                                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition-colors shadow-sm whitespace-nowrap shrink-0"
+                            >
+                                <Plus className="w-4 h-4" />
+                                <span>Tambah Sparepart Baru</span>
+                            </Link>
+                        )}
                     </div>
                 )}
             </div>
@@ -900,23 +910,25 @@ export default function SparepartList() {
                                                     Audit
                                                 </button>
                                                 <div className="flex items-center gap-1">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setQrModalTarget(s)}
-                                                        className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                                                        title="Cetak Stiker Label & QR Code Part"
-                                                    >
-                                                        <QrCode className="w-4 h-4" />
-                                                    </button>
-                                                    <Link
-                                                        to={`/rma/tambah?sparepart_id=${s.id}`}
-                                                        className="p-2 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
-                                                        title="Klaim Retur Garansi Distributor (RMA)"
-                                                    >
-                                                        <RotateCcw className="w-4 h-4" />
-                                                    </Link>
+                                                    {canManageRma && (
+                                                        <Link
+                                                            to={`/rma/tambah?sparepart_id=${s.id}`}
+                                                            className="p-2 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
+                                                            title="Klaim Retur Garansi Distributor (RMA)"
+                                                        >
+                                                            <RotateCcw className="w-4 h-4" />
+                                                        </Link>
+                                                    )}
                                                     {isAdmin ? (
                                                         <>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setQrModalTarget(s)}
+                                                                className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                                                                title="Cetak Stiker Label & QR Code Part"
+                                                            >
+                                                                <QrCode className="w-4 h-4" />
+                                                            </button>
                                                             <button
                                                                 onClick={() => handleOpenRestock(s)}
                                                                 className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
@@ -1074,13 +1086,15 @@ export default function SparepartList() {
                                                         >
                                                             <QrCode className="w-4 h-4" />
                                                         </button>
-                                                        <Link
-                                                            to={`/rma/tambah?sparepart_id=${s.id}`}
-                                                            className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
-                                                            title="Klaim Retur Garansi Distributor (RMA)"
-                                                        >
-                                                            <RotateCcw className="w-4 h-4" />
-                                                        </Link>
+                                                        {canManageRma && (
+                                                            <Link
+                                                                to={`/rma/tambah?sparepart_id=${s.id}`}
+                                                                className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
+                                                                title="Klaim Retur Garansi Distributor (RMA)"
+                                                            >
+                                                                <RotateCcw className="w-4 h-4" />
+                                                            </Link>
+                                                        )}
                                                         <Link
                                                             to={`/sparepart/edit/${s.id}`}
                                                             className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
@@ -1098,21 +1112,15 @@ export default function SparepartList() {
                                                     </div>
                                                 ) : (
                                                     <div className="flex items-center justify-end gap-1.5">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => setQrModalTarget(s)}
-                                                            className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
-                                                            title="Cetak Stiker Label & QR Code Part"
-                                                        >
-                                                            <QrCode className="w-4 h-4" />
-                                                        </button>
-                                                        <Link
-                                                            to={`/rma/tambah?sparepart_id=${s.id}`}
-                                                            className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
-                                                            title="Klaim Retur Garansi Distributor (RMA)"
-                                                        >
-                                                            <RotateCcw className="w-4 h-4" />
-                                                        </Link>
+                                                        {canManageRma && (
+                                                            <Link
+                                                                to={`/rma/tambah?sparepart_id=${s.id}`}
+                                                                className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
+                                                                title="Klaim Retur Garansi Distributor (RMA)"
+                                                            >
+                                                                <RotateCcw className="w-4 h-4" />
+                                                            </Link>
+                                                        )}
                                                         {s.stok <= 5 ? (
                                                             <button
                                                                 type="button"

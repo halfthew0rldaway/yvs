@@ -895,7 +895,7 @@ export default function TiketServisList() {
                                 : "Belum ada tiket servis yang dibuat di bengkel."
                         }
                         actionLabel={hasActiveFilters ? "Reset Filter" : (canIntake ? "Buat Tiket Baru" : undefined)}
-                        onAction={hasActiveFilters ? handleResetAllFilters : () => navigate("/tiket-servis/tambah")}
+                        onAction={hasActiveFilters ? handleResetAllFilters : (canIntake ? () => navigate("/tiket-servis/tambah") : undefined)}
                     />
                 ) : (
                     <>

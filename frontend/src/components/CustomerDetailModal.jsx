@@ -271,7 +271,7 @@ export default function CustomerDetailModal({ customerId, isOpen, onClose, onSel
                         </button>
                     </div>
 
-                    {customer && (
+                    {customer && hasPermission("devices.manage") && (
                         <div className="hidden sm:flex items-center gap-2 pb-2 shrink-0">
                             <Link
                                 to={`/perangkat/tambah?customer_id=${customer.id}`}
@@ -305,13 +305,15 @@ export default function CustomerDetailModal({ customerId, isOpen, onClose, onSel
                                         <p className="text-xs text-slate-500">
                                             Daftar seluruh unit komputer/perangkat milik <strong>{customer.nama}</strong>:
                                         </p>
-                                        <Link
-                                            to={`/perangkat/tambah?customer_id=${customer.id}`}
-                                            className="sm:hidden inline-flex items-center gap-1 text-xs font-semibold text-blue-600"
-                                        >
-                                            <Plus className="w-3.5 h-3.5" />
-                                            <span>Tambah Unit</span>
-                                        </Link>
+                                        {hasPermission("devices.manage") && (
+                                            <Link
+                                                to={`/perangkat/tambah?customer_id=${customer.id}`}
+                                                className="sm:hidden inline-flex items-center gap-1 text-xs font-semibold text-blue-600"
+                                            >
+                                                <Plus className="w-3.5 h-3.5" />
+                                                <span>Tambah Unit</span>
+                                            </Link>
+                                        )}
                                     </div>
 
                                     {!customer.perangkat || customer.perangkat.length === 0 ? (
@@ -321,13 +323,15 @@ export default function CustomerDetailModal({ customerId, isOpen, onClose, onSel
                                             <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto mb-4">
                                                 Pelanggan ini belum memiliki perangkat yang terdaftar di bengkel.
                                             </p>
-                                            <Link
-                                                to={`/perangkat/tambah?customer_id=${customer.id}`}
-                                                className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold transition-all shadow-sm"
-                                            >
-                                                <Plus className="w-4 h-4" />
-                                                <span>Daftarkan Perangkat Baru</span>
-                                            </Link>
+                                            {hasPermission("devices.manage") && (
+                                                <Link
+                                                    to={`/perangkat/tambah?customer_id=${customer.id}`}
+                                                    className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold transition-all shadow-sm"
+                                                >
+                                                    <Plus className="w-4 h-4" />
+                                                    <span>Daftarkan Perangkat Baru</span>
+                                                </Link>
+                                            )}
                                         </div>
                                     ) : (
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -391,14 +395,16 @@ export default function CustomerDetailModal({ customerId, isOpen, onClose, onSel
                                                                 <span>Rekam Medis</span>
                                                             </button>
 
-                                                            <Link
-                                                                to={`/tiket-servis/tambah?perangkat_id=${p.id}&customer_id=${customer.id}`}
-                                                                className="py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 shadow-2xs"
-                                                                title="Buat tiket servis baru untuk perangkat ini"
-                                                            >
-                                                                <Wrench className="w-3.5 h-3.5" />
-                                                                <span>Buat Tiket</span>
-                                                            </Link>
+                                                            {hasPermission("tickets.intake") && (
+                                                                <Link
+                                                                    to={`/tiket-servis/tambah?perangkat_id=${p.id}&customer_id=${customer.id}`}
+                                                                    className="py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 shadow-2xs"
+                                                                    title="Buat tiket servis baru untuk perangkat ini"
+                                                                >
+                                                                    <Wrench className="w-3.5 h-3.5" />
+                                                                    <span>Buat Tiket</span>
+                                                                </Link>
+                                                            )}
                                                         </div>
                                                     </div>
                                                 );

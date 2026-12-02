@@ -31,14 +31,20 @@ describe("RBAC security boundary regression", () => {
         ["tickets.claim", "tickets.diagnosis", "tickets.repair", "tickets.qc", "inventory.view", "inventory.use", "attendance.self", "sop.view", "wiki.view"].forEach(code => assert.equal(technical.has(code), true, code));
     });
 
-    test("lead roles (kepala-teknisi & kepala-frontliner) extend base roles with SOP management and ticket assignment without HR/supplier overreach", () => {
+    test("lead roles (kepala-teknisi & kepala-frontliner) extend base roles with SOP management and ticket assignment without HR/supplier/inventory CRUD overreach", () => {
         const kepalaTeknisi = new Set(DEFAULT_ROLE_PERMISSIONS["kepala-teknisi"]);
-        ["tickets.diagnosis", "tickets.repair", "tickets.qc", "tickets.view_all", "tickets.assign", "sop.manage", "wiki.manage", "inventory.manage", "attendance.self"].forEach(code => assert.equal(kepalaTeknisi.has(code), true, code));
-        ["invoices.view", "invoices.manage", "invoices.report", "suppliers.view", "suppliers.manage", "attendance.review", "attendance.adjust", "roles.manage"].forEach(code => assert.equal(kepalaTeknisi.has(code), false, code));
+        ["tickets.diagnosis", "tickets.repair", "tickets.qc", "tickets.view_all", "tickets.assign", "sop.manage", "wiki.manage", "inventory.view", "inventory.use", "attendance.self"].forEach(code => assert.equal(kepalaTeknisi.has(code), true, code));
+        ["invoices.view", "invoices.manage", "invoices.report", "suppliers.view", "suppliers.manage", "inventory.manage", "tickets.cancel", "tickets.intake", "tickets.approval", "tickets.handover", "attendance.review", "attendance.adjust", "roles.manage"].forEach(code => assert.equal(kepalaTeknisi.has(code), false, code));
 
         const kepalaFrontliner = new Set(DEFAULT_ROLE_PERMISSIONS["kepala-frontliner"]);
         ["tickets.intake", "tickets.assign", "sop.manage", "marketing.manage", "crm.view", "attendance.self"].forEach(code => assert.equal(kepalaFrontliner.has(code), true, code));
         ["tickets.diagnosis", "attendance.review"].forEach(code => assert.equal(kepalaFrontliner.has(code), false, code));
+    });
+
+    test("admin role has workshop CRUD & SOP/Wiki management without HRD attendance, recruitment, or Super Admin controls", () => {
+        const admin = new Set(DEFAULT_ROLE_PERMISSIONS.admin);
+        ["sop.manage", "wiki.manage", "inventory.manage", "invoices.manage", "tickets.intake", "attendance.self"].forEach(code => assert.equal(admin.has(code), true, code));
+        ["attendance.review", "attendance.adjust", "attendance.policy", "attendance.exempt", "recruitment.view", "recruitment.manage", "roles.manage", "users.view", "users.manage", "system.settings"].forEach(code => assert.equal(admin.has(code), false, code));
     });
 
     test("malformed authorization objects fail closed", () => {
