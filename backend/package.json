@@ -12,6 +12,7 @@
         "seed:append": "node scripts/append_realistic_dummy.js",
         "seed:marketing": "node scripts/seed-marketing-dummy.js",
         "seed:rbac": "node scripts/seed-rbac.js",
+        "migrate:bpbs": "node scripts/migrate-bpbs.js",
         "db:normalize": "node scripts/normalize_database.js",
         "db:migrate-brands": "node scripts/migrate_brands.js",
         "db:push": "npx prisma db push",

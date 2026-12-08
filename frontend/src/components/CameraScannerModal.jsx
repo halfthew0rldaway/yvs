@@ -656,7 +656,7 @@ export default function CameraScannerModal({
                                     type="text"
                                     value={manualCode}
                                     onChange={(e) => setManualCode(e.target.value)}
-                                    placeholder="Contoh: SRV-2026-073 atau SP-RAM-01"
+                                    placeholder="Contoh: 215323 (BPBS) atau SP-RAM-01"
                                     className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100 transition-all font-mono"
                                 />
                             </div>

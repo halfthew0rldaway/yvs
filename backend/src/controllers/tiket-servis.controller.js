@@ -282,10 +282,11 @@ async function getById(req, res) {
                 { teknisi_id: null, status: { notIn: ["selesai", "diambil", "dibatalkan"] } }
             ]
         };
-        const rawId = req.params.id;
+        const rawId = String(req.params.id || "").trim();
         const isNumeric = /^\d+$/.test(rawId);
+        // Numeric parameter can be either DB primary key (id) or pure numeric BPBS nomor_tiket (e.g. "215323")
         const whereClause = isNumeric
-            ? { id: Number(rawId) }
+            ? { OR: [{ id: Number(rawId) }, { nomor_tiket: rawId }] }
             : { nomor_tiket: rawId };
 
         const tiket = await prisma.tiketServis.findFirst({
@@ -295,7 +296,14 @@ async function getById(req, res) {
                     include: {
                         customer: true,
                         tiket_servis: {
-                            where: { AND: [isNumeric ? { id: { not: Number(rawId) } } : { nomor_tiket: { not: rawId } }, relatedScope] },
+                            where: {
+                                AND: [
+                                    isNumeric
+                                        ? { NOT: { OR: [{ id: Number(rawId) }, { nomor_tiket: rawId }] } }
+                                        : { nomor_tiket: { not: rawId } },
+                                    relatedScope
+                                ]
+                            },
                             include: {
                                 teknisi: { select: { id: true, nama: true, foto_profile: true, spesialisasi: true } },
                                 diagnosis: true,

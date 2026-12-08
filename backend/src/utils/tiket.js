@@ -1,29 +1,45 @@
-// Menghasilkan nomor tiket unik: SRV-TAHUN-XXX
+// Baseline urutan BPBS terakhir dari migrasi SERVICE 2026 (dapat dioverride via env BPBS_START_NUMBER)
+const DEFAULT_BPBS_BASE = 215261;
+
+// Menghasilkan nomor tiket berformat angka urut BPBS (mis. "215323")
 function generateNomorTiket(sequence) {
-    const year = new Date().getFullYear();
-    const num = String(sequence).padStart(3, "0");
-    return `SRV-${year}-${num}`;
+    return String(sequence);
 }
 
-// Menghitung nomor tiket berikutnya yang dijamin unik berdasarkan sequence tahun berjalan
+// Menghitung nomor tiket BPBS berikutnya yang dijamin unik berdasarkan angka BPBS tertinggi di database
 async function getNextNomorTiket(prisma, offset = 0) {
-    const year = new Date().getFullYear();
-    const prefix = `SRV-${year}-`;
-    const latest = await prisma.tiketServis.findFirst({
-        where: { nomor_tiket: { startsWith: prefix } },
-        orderBy: { id: "desc" },
-        select: { nomor_tiket: true }
-    });
+    const envBase = parseInt(process.env.BPBS_START_NUMBER, 10);
+    let maxBpbs = Number.isInteger(envBase) && envBase > 0 ? envBase : DEFAULT_BPBS_BASE;
 
-    let nextSeq = 1;
-    if (latest && latest.nomor_tiket) {
-        const parts = latest.nomor_tiket.split("-");
-        const lastNum = parseInt(parts[parts.length - 1], 10);
-        if (!isNaN(lastNum)) {
-            nextSeq = lastNum + 1;
+    if (typeof prisma?.tiketServis?.findMany === "function") {
+        const rows = await prisma.tiketServis.findMany({
+            where: { nomor_tiket: { not: { startsWith: "SRV-" } } },
+            select: { nomor_tiket: true }
+        });
+        for (const row of rows || []) {
+            const match = String(row?.nomor_tiket || "").trim().match(/^(\d+)(?:-\d+)?$/);
+            if (match) {
+                const parsed = parseInt(match[1], 10);
+                if (!Number.isNaN(parsed) && parsed > maxBpbs) {
+                    maxBpbs = parsed;
+                }
+            }
+        }
+    } else if (typeof prisma?.tiketServis?.findFirst === "function") {
+        const latest = await prisma.tiketServis.findFirst({
+            orderBy: { id: "desc" },
+            select: { nomor_tiket: true }
+        });
+        const match = String(latest?.nomor_tiket || "").trim().match(/^(\d+)(?:-\d+)?$/);
+        if (match) {
+            const parsed = parseInt(match[1], 10);
+            if (!Number.isNaN(parsed) && parsed > maxBpbs) {
+                maxBpbs = parsed;
+            }
         }
     }
-    return `${prefix}${String(nextSeq + offset).padStart(3, "0")}`;
+
+    return generateNomorTiket(maxBpbs + 1 + offset);
 }
 
 // Menghitung tanggal kadaluwarsa garansi dari tanggal mulai dan string durasi
