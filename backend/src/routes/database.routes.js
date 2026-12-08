@@ -20,5 +20,8 @@ router.post("/seed-dummy", requireSuperAdmin, databaseController.seedDummy);
 // POST /api/database/normalize-existing - Standardize existing customer & device records
 router.post("/normalize-existing", requirePermission("system.database_maintain"), databaseController.normalizeExisting);
 
+// POST /api/database/import-bpbs - Super Admin only: Dry-run or apply historical BPBS CSV/Excel migration
+router.post("/import-bpbs", requireSuperAdmin, databaseController.importBpbs);
+
 module.exports = router;
 

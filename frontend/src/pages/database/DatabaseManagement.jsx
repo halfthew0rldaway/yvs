@@ -28,8 +28,10 @@ import {
     Activity,
     Check,
     Info,
-    Sparkles
+    Sparkles,
+    Upload
 } from "lucide-react";
+import ConfirmModal from "../../components/ConfirmModal";
 
 export default function DatabaseManagement() {
     const { user, hasPermission } = useAuth();
@@ -62,6 +64,71 @@ export default function DatabaseManagement() {
     const [isCleanupModalOpen, setIsCleanupModalOpen] = useState(false);
     const [cleanupDays, setCleanupDays] = useState(365);
     const [isCleaning, setIsCleaning] = useState(false);
+
+    // Super Admin BPBS Migration Import State
+    const [bpbsFiles, setBpbsFiles] = useState([]); // [{ name, content }]
+    const [bpbsCleanDummy, setBpbsCleanDummy] = useState(false);
+    const [bpbsPreview, setBpbsPreview] = useState(null);
+    const [bpbsImportResult, setBpbsImportResult] = useState(null);
+    const [bpbsLoading, setBpbsLoading] = useState(false);
+    const [bpbsConfirmOpen, setBpbsConfirmOpen] = useState(false);
+
+    const handleBpbsFileChange = async (e) => {
+        const selected = Array.from(e.target.files || []);
+        if (!selected.length) return;
+        setBpbsPreview(null);
+        setBpbsImportResult(null);
+        try {
+            const parsed = [];
+            for (const file of selected) {
+                if (/\.xlsx?$/i.test(file.name)) {
+                    const XLSX = await import("xlsx");
+                    const buf = await file.arrayBuffer();
+                    const wb = XLSX.read(buf, { type: "array" });
+                    for (const sheetName of wb.SheetNames) {
+                        const csv = XLSX.utils.sheet_to_csv(wb.Sheets[sheetName]);
+                        if (csv && csv.trim()) parsed.push({ name: sheetName, content: csv });
+                    }
+                } else if (/\.csv$/i.test(file.name)) {
+                    const text = await file.text();
+                    if (text && text.trim()) parsed.push({ name: file.name, content: text });
+                }
+            }
+            if (!parsed.length) {
+                toast.error("Tidak ada file CSV/Excel valid yang terbaca.");
+                return;
+            }
+            setBpbsFiles(parsed);
+            toast.success(`${parsed.length} sheet/file siap disimulasikan (Dry-Run).`);
+        } catch (err) {
+            toast.error("Gagal membaca file Excel/CSV: " + (err.message || "format tidak valid"));
+        }
+    };
+
+    const runBpbsMigrationApi = async (apply) => {
+        if (!bpbsFiles.length) return toast.error("Pilih file CSV atau Excel terlebih dahulu.");
+        setBpbsLoading(true);
+        try {
+            const res = await api.post("/database/import-bpbs", {
+                files: bpbsFiles,
+                apply,
+                cleanDummy: apply ? bpbsCleanDummy : false
+            });
+            setBpbsPreview(res.data.preview || null);
+            if (apply) {
+                setBpbsImportResult(res.data.imported || null);
+                setBpbsConfirmOpen(false);
+                toast.success(res.data.message || "Migrasi BPBS berhasil!");
+                await fetchStats();
+            } else {
+                toast.success(res.data.message || "Simulasi dry-run selesai.");
+            }
+        } catch (err) {
+            toast.error(err.response?.data?.message || "Gagal memproses migrasi BPBS");
+        } finally {
+            setBpbsLoading(false);
+        }
+    };
 
     const moduleOptions = [
         {
@@ -707,6 +774,136 @@ export default function DatabaseManagement() {
                     </button>
                 </div>
             </div>
+
+            {/* Super Admin BPBS Historical Migration Card */}
+            {user?.is_super_admin && (
+                <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                                <Upload className="w-5 h-5 text-blue-600" />
+                                <span>Import Migrasi Data BPBS (CSV / Excel)</span>
+                            </h2>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                                Khusus Super Admin: impor data pelanggan, perangkat, dan riwayat servis BPBS dari Google Sheets / Excel (`SERVICE 2026.xlsx` atau multi-file `.csv`). Idempoten — nomor BPBS yang sudah ada otomatis dilewati.
+                            </p>
+                        </div>
+                        <span className="px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-2xs font-bold text-blue-700 self-start sm:self-auto shrink-0">
+                            SUPER ADMIN
+                        </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-4 items-start">
+                        <div className="space-y-3">
+                            <label className="block rounded-xl border-2 border-dashed border-slate-200 hover:border-blue-400 bg-slate-50/70 p-4 text-center cursor-pointer transition-colors">
+                                <input
+                                    type="file"
+                                    multiple
+                                    accept=".csv,.xlsx,.xls"
+                                    onChange={handleBpbsFileChange}
+                                    className="hidden"
+                                />
+                                <FileSpreadsheet className="w-7 h-7 text-blue-600 mx-auto mb-1.5" />
+                                <p className="text-xs font-bold text-slate-800">
+                                    {bpbsFiles.length > 0
+                                        ? `${bpbsFiles.length} sheet/file siap diproses`
+                                        : "Pilih file Excel (.xlsx) atau beberapa file CSV bulanan"}
+                                </p>
+                                <p className="text-2xs text-slate-500 mt-0.5">
+                                    Anda dapat memilih langsung 1 file `SERVICE 2026.xlsx` atau seluruh 12 file `.csv` sekaligus.
+                                </p>
+                            </label>
+
+                            <label className="flex items-start gap-2.5 p-3 rounded-xl border border-amber-200 bg-amber-50/70 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={bpbsCleanDummy}
+                                    onChange={(e) => setBpbsCleanDummy(e.target.checked)}
+                                    className="mt-0.5 w-4 h-4 accent-amber-600 cursor-pointer shrink-0"
+                                />
+                                <div className="text-xs text-amber-900">
+                                    <span className="font-bold block">Bersihkan data dummy servis & pelanggan sebelum impor</span>
+                                    <span className="text-2xs text-amber-800">
+                                        Hanya menghapus dummy Pelanggan, Perangkat, Tiket, Diagnosis, Log, Invoice, dan Loaner Record. User, Role, Sparepart, Supplier, SOP, Wiki, Presensi, Marketing & Rekrutmen <strong>tidak disentuh</strong>.
+                                    </span>
+                                </div>
+                            </label>
+
+                            <div className="flex flex-wrap gap-2">
+                                <button
+                                    type="button"
+                                    disabled={bpbsLoading || !bpbsFiles.length}
+                                    onClick={() => runBpbsMigrationApi(false)}
+                                    className="px-4 py-2.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+                                >
+                                    {bpbsLoading ? "Memproses..." : "1. Simulasi (Dry-Run Preview)"}
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={bpbsLoading || !bpbsFiles.length}
+                                    onClick={() => setBpbsConfirmOpen(true)}
+                                    className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                                >
+                                    2. Jalankan Impor ke Database
+                                </button>
+                            </div>
+                        </div>
+
+                        <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5 text-xs min-w-0">
+                            <h3 className="font-bold text-slate-800">Ringkasan Simulasi / Hasil Impor</h3>
+                            {!bpbsPreview ? (
+                                <p className="text-slate-400 py-4 text-center">
+                                    Pilih file lalu klik <strong>Simulasi (Dry-Run Preview)</strong> untuk melihat laporan data sebelum disimpan.
+                                </p>
+                            ) : (
+                                <div className="space-y-2">
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <div className="bg-white rounded-lg border border-slate-200 p-2.5">
+                                            <span className="text-2xs text-slate-400 block">Tiket Valid</span>
+                                            <strong className="text-sm text-slate-900 tabular-nums">{bpbsPreview.validTicketsToImport}</strong>
+                                        </div>
+                                        <div className="bg-white rounded-lg border border-slate-200 p-2.5">
+                                            <span className="text-2xs text-slate-400 block">Estimasi Pelanggan</span>
+                                            <strong className="text-sm text-slate-900 tabular-nums">{bpbsPreview.uniqueCustomersEstimate}</strong>
+                                        </div>
+                                        <div className="bg-white rounded-lg border border-slate-200 p-2.5">
+                                            <span className="text-2xs text-slate-400 block">Rentang BPBS</span>
+                                            <strong className="text-xs text-slate-900 tabular-nums">{bpbsPreview.bpbsRange}</strong>
+                                        </div>
+                                        <div className="bg-white rounded-lg border border-slate-200 p-2.5">
+                                            <span className="text-2xs text-slate-400 block">BPBS Berikutnya</span>
+                                            <strong className="text-sm text-blue-600 tabular-nums">{bpbsPreview.nextTicketAfterImport}</strong>
+                                        </div>
+                                    </div>
+                                    <p className="text-2xs text-slate-500">
+                                        Sheet: <strong>{bpbsPreview.sheetsLoaded}</strong> • Kosong dilewati: <strong>{bpbsPreview.skippedEmpty}</strong> • Duplikat digabung: <strong>{bpbsPreview.mergedDuplicates}</strong>
+                                    </p>
+                                    {bpbsImportResult && (
+                                        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-emerald-900 text-2xs space-y-0.5">
+                                            <p className="font-bold">Impor Selesai:</p>
+                                            <p>Pelanggan baru: <strong>{bpbsImportResult.createdCustomers}</strong> • Perangkat baru: <strong>{bpbsImportResult.createdDevices}</strong></p>
+                                            <p>Tiket baru: <strong>{bpbsImportResult.createdTickets}</strong> • Diagnosis: <strong>{bpbsImportResult.createdDiagnoses}</strong> • Dilewati (sudah ada): <strong>{bpbsImportResult.skippedExisting}</strong></p>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            <ConfirmModal
+                isOpen={bpbsConfirmOpen}
+                title="Jalankan Impor Migrasi BPBS?"
+                message={bpbsCleanDummy
+                    ? `PERHATIAN: Data dummy servis & pelanggan saat ini akan dibersihkan terlebih dahulu (User, Role, Sparepart, Supplier, SOP, Wiki, Presensi tetap aman), lalu ${bpbsFiles.length} sheet/file BPBS akan diimpor ke database. Lanjutkan?`
+                    : `${bpbsFiles.length} sheet/file BPBS akan diimpor secara idempoten ke database (nomor BPBS yang sudah ada akan dilewati). Lanjutkan?`}
+                confirmText={bpbsCleanDummy ? "Ya, Bersihkan Dummy & Impor" : "Ya, Impor Sekarang"}
+                onCancel={() => setBpbsConfirmOpen(false)}
+                onConfirm={() => runBpbsMigrationApi(true)}
+                loading={bpbsLoading}
+                variant={bpbsCleanDummy ? "warning" : "primary"}
+            />
 
             {/* Bottom Maintenance / Housekeeping Card */}
             {canMaintain && <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">

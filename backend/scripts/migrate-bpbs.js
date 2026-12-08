@@ -418,20 +418,9 @@ function buildTechnicianMatcher(users) {
     };
 }
 
-async function main() {
-    const args = process.argv.slice(2);
-    const apply = args.includes("--apply");
-    const cleanDummy = args.includes("--clean-dummy");
-    const sourceArg = args.find(a => a.startsWith("--source="))?.slice("--source=".length)
-        || args.find(a => a.startsWith("--file="))?.slice("--file=".length)
-        || path.resolve(__dirname, "../../migrationdatafromgoogleworkspace/services2026");
-
-    console.log(`📂 Membaca sumber migrasi: ${sourceArg}`);
-    console.log(`🛡️  Mode: ${apply ? "APPLY (MENULIS KE DATABASE)" : "DRY-RUN (SIMULASI, TANPA PERUBAHAN DB)"}`);
-    if (cleanDummy) console.log("⚠️  Flag --clean-dummy aktif (hanya membersihkan data servis/pelanggan terkait).");
-
-    const sheets = loadRowsFromSource(sourceArg);
-    const { records, stats } = extractRecords(sheets);
+async function runBpbsMigration(sheets, { apply = false, cleanDummy = false } = {}) {
+    const orderedSheets = [...sheets].sort((a, b) => monthRank(a.sheetName) - monthRank(b.sheetName) || String(a.sheetName || "").localeCompare(String(b.sheetName || "")));
+    const { records, stats } = extractRecords(orderedSheets);
 
     const statusCounts = {};
     const jenisCounts = {};
@@ -456,28 +445,25 @@ async function main() {
         }
     }
 
-    console.log("\n📊 RINGKASAN PARSING MIGRASI BPBS:");
-    console.log({
-        sheetsLoaded: sheets.length,
+    const preview = {
+        sheetsLoaded: orderedSheets.length,
         validTicketsToImport: records.length,
         uniqueCustomersEstimate: uniqueCustomers.size,
         missingPhoneRows: missingPhoneCount,
-        bpbsRange: `${minBpbsNum} .. ${maxBpbsNum}`,
-        nextTicketAfterImport: String(maxBpbsNum + 1),
+        bpbsRange: maxBpbsNum > 0 ? `${minBpbsNum} .. ${maxBpbsNum}` : "-",
+        nextTicketAfterImport: maxBpbsNum > 0 ? String(maxBpbsNum + 1) : "215262",
         ...stats,
         statusCounts,
         jenisCounts
-    });
+    };
 
     if (!apply) {
-        console.log("\n✅ Dry-run selesai. Tidak ada data yang ditulis ke database.");
-        console.log("   Untuk menjalankan impor nyata: node scripts/migrate-bpbs.js --apply");
-        console.log("   Untuk bersihkan dummy servis lalu impor: node scripts/migrate-bpbs.js --clean-dummy --apply");
-        return;
+        return { mode: "dry-run", preview, cleanup: null, imported: null };
     }
 
+    let cleanup = null;
     if (cleanDummy) {
-        await cleanScopedDummyServiceData();
+        cleanup = await cleanScopedDummyServiceData();
     }
 
     const users = await prisma.user.findMany({ select: { id: true, nama: true } });
@@ -512,7 +498,7 @@ async function main() {
                     nama: rec.nama.slice(0, 190),
                     nomor_telepon: phone,
                     alamat: rec.alamat ? rec.alamat.slice(0, 250) : null,
-                    catatan_khusus: "Migrasi historis BPBS 2026"
+                    catatan_khusus: "Migrasi historis BPBS"
                 }
             });
             customerId = created.id;
@@ -588,15 +574,48 @@ async function main() {
         }
     }
 
+    return {
+        mode: "apply",
+        preview,
+        cleanup,
+        imported: {
+            createdCustomers,
+            createdDevices,
+            createdTickets,
+            createdDiagnoses,
+            matchedTechCount,
+            skippedExisting
+        }
+    };
+}
+
+async function main() {
+    const args = process.argv.slice(2);
+    const apply = args.includes("--apply");
+    const cleanDummy = args.includes("--clean-dummy");
+    const sourceArg = args.find(a => a.startsWith("--source="))?.slice("--source=".length)
+        || args.find(a => a.startsWith("--file="))?.slice("--file=".length)
+        || path.resolve(__dirname, "../../migrationdatafromgoogleworkspace/services2026");
+
+    console.log(`📂 Membaca sumber migrasi: ${sourceArg}`);
+    console.log(`🛡️  Mode: ${apply ? "APPLY (MENULIS KE DATABASE)" : "DRY-RUN (SIMULASI, TANPA PERUBAHAN DB)"}`);
+    if (cleanDummy) console.log("⚠️  Flag --clean-dummy aktif (hanya membersihkan data servis/pelanggan terkait).");
+
+    const sheets = loadRowsFromSource(sourceArg);
+    const result = await runBpbsMigration(sheets, { apply, cleanDummy });
+
+    console.log("\n📊 RINGKASAN PARSING MIGRASI BPBS:");
+    console.log(result.preview);
+
+    if (!apply) {
+        console.log("\n✅ Dry-run selesai. Tidak ada data yang ditulis ke database.");
+        console.log("   Untuk menjalankan impor nyata: node scripts/migrate-bpbs.js --apply");
+        console.log("   Untuk bersihkan dummy servis lalu impor: node scripts/migrate-bpbs.js --clean-dummy --apply");
+        return;
+    }
+
     console.log("\n🎉 MIGRASI BPBS SELESAI:");
-    console.log({
-        createdCustomers,
-        createdDevices,
-        createdTickets,
-        createdDiagnoses,
-        matchedTechCount,
-        skippedExisting
-    });
+    console.log(result.imported);
 }
 
 if (require.main === module) {
@@ -610,10 +629,13 @@ if (require.main === module) {
 
 module.exports = {
     parseCsv,
+    monthRank,
     normalizePhoneStrict,
     parseExcelOrCsvDate,
     mapJenisPerangkat,
     extractBrandAndModel,
     mapTicketStatus,
-    extractRecords
+    extractRecords,
+    cleanScopedDummyServiceData,
+    runBpbsMigration
 };

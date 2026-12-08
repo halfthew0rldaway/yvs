@@ -529,11 +529,67 @@ async function normalizeExisting(req, res) {
     }
 }
 
+const { parseCsv, runBpbsMigration } = require("../../scripts/migrate-bpbs");
+
+/**
+ * POST /api/database/import-bpbs
+ * Super Admin only: Dry-run or apply BPBS CSV/Excel migration (+ optional scoped dummy cleanup).
+ */
+async function importBpbs(req, res) {
+    try {
+        const { files, apply = false, cleanDummy = false } = req.body || {};
+        if (!Array.isArray(files) || files.length === 0) {
+            return res.status(400).json({ message: "Pilih minimal satu file CSV atau Excel (.xlsx) untuk dimigrasi." });
+        }
+        if (files.length > 36) {
+            return res.status(400).json({ message: "Maksimal 36 sheet/file per proses impor." });
+        }
+
+        const sheets = files
+            .filter(f => f && typeof f.content === "string" && f.content.trim().length > 0)
+            .map((f, idx) => ({
+                sheetName: String(f.name || `Sheet-${idx + 1}`).replace(/\.csv$/i, ""),
+                rows: parseCsv(f.content)
+            }));
+
+        if (!sheets.length) {
+            return res.status(400).json({ message: "Isi file CSV/sheet kosong atau tidak dapat dibaca." });
+        }
+
+        const result = await runBpbsMigration(sheets, {
+            apply: Boolean(apply),
+            cleanDummy: Boolean(cleanDummy)
+        });
+
+        if (apply) {
+            await prisma.activityLog.create({
+                data: {
+                    user_id: req.user?.id || null,
+                    user_nama: req.user?.nama || "Super Admin",
+                    action: `Migrasi BPBS (${result.imported?.createdTickets || 0} tiket, ${result.imported?.createdCustomers || 0} pelanggan${cleanDummy ? ", bersihkan dummy servis" : ""})`,
+                    entity: "Database"
+                }
+            }).catch(() => {});
+        }
+
+        return res.json({
+            message: apply
+                ? `Migrasi selesai: ${result.imported?.createdTickets || 0} tiket dan ${result.imported?.createdCustomers || 0} pelanggan berhasil diimpor.`
+                : `Simulasi dry-run selesai: ${result.preview?.validTicketsToImport || 0} tiket siap diimpor.`,
+            ...result
+        });
+    } catch (error) {
+        console.error("Error in importBpbs:", error);
+        return res.status(500).json({ message: "Gagal memproses migrasi BPBS", error: error.message });
+    }
+}
+
 module.exports = {
     getStats,
     exportData,
     cleanupLogs,
     seedDummy,
-    normalizeExisting
+    normalizeExisting,
+    importBpbs
 };
 
