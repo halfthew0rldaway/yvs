@@ -42,6 +42,23 @@ async function getNextNomorTiket(prisma, offset = 0) {
     return generateNomorTiket(maxBpbs + 1 + offset);
 }
 
+async function createWithNextBpbs(prisma, createTicket) {
+    const maxAttempts = 5;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        const number = await getNextNomorTiket(prisma);
+        try {
+            return await createTicket(number);
+        } catch (error) {
+            const target = error.meta?.target;
+            const duplicateNumber = error.code === "P2002" && (
+                Array.isArray(target) ? target.includes("nomor_tiket")
+                    : typeof target === "string" && target.includes("nomor_tiket")
+            );
+            if (!duplicateNumber || attempt === maxAttempts) throw error;
+        }
+    }
+}
+
 // Menghitung tanggal kadaluwarsa garansi dari tanggal mulai dan string durasi
 function calculateWarrantyExpiry(startDate, durationStr) {
     if (!startDate) return null;
@@ -329,7 +346,8 @@ function getSlaStatus(tiket) {
 
 module.exports = { 
     generateNomorTiket, 
-    getNextNomorTiket, 
+    getNextNomorTiket,
+    createWithNextBpbs,
     calculateWarrantyExpiry, 
     getWarrantyStatus,
     calculateSlaPengecekanTarget,

@@ -518,7 +518,9 @@ async function seedDummy(req, res) {
 async function normalizeExisting(req, res) {
     try {
         const runNormalization = require("../../scripts/normalize_database");
-        const stats = await runNormalization();
+        const dryRun = req.body?.dryRun === true;
+        const stats = await runNormalization({ dryRun });
+        if (dryRun) return res.json({ mode: "dry-run", stats });
         return res.json({
             message: `Normalisasi selesai! Standarisasi berhasil diterapkan: ${stats.customersUpdated} customer, ${stats.perangkatsUpdated} perangkat, ${stats.brandsUpdated} brand (${stats.brandsMerged} digabung), ${stats.sparepartsUpdated} sparepart, ${stats.suppliersUpdated} supplier, dan ${stats.usersUpdated} user.`,
             stats
@@ -537,7 +539,10 @@ const { parseCsv, runBpbsMigration } = require("../../scripts/migrate-bpbs");
  */
 async function importBpbs(req, res) {
     try {
-        const { files, apply = false, cleanDummy = false } = req.body || {};
+        const { files, apply = false, cleanDummy = false, reconcile = false } = req.body || {};
+        if (typeof apply !== "boolean" || typeof cleanDummy !== "boolean" || typeof reconcile !== "boolean") {
+            return res.status(400).json({ message: "Pilihan impor harus berupa boolean." });
+        }
         if (!Array.isArray(files) || files.length === 0) {
             return res.status(400).json({ message: "Pilih minimal satu file CSV atau Excel (.xlsx) untuk dimigrasi." });
         }
@@ -557,8 +562,9 @@ async function importBpbs(req, res) {
         }
 
         const result = await runBpbsMigration(sheets, {
-            apply: Boolean(apply),
-            cleanDummy: Boolean(cleanDummy)
+            apply,
+            cleanDummy,
+            reconcile
         });
 
         if (apply) {
@@ -566,19 +572,24 @@ async function importBpbs(req, res) {
                 data: {
                     user_id: req.user?.id || null,
                     user_nama: req.user?.nama || "Super Admin",
-                    action: `Migrasi BPBS (${result.imported?.createdTickets || 0} tiket, ${result.imported?.createdCustomers || 0} pelanggan${cleanDummy ? ", bersihkan dummy servis" : ""})`,
+                    action: reconcile
+                        ? `Rekonsiliasi BPBS (${result.report.ticketsToUpdate} tiket, ${result.report.customerPhonesToUpdate} nomor telepon)`
+                        : `Migrasi BPBS (${result.imported.createdTickets} tiket, ${result.imported.createdCustomers} pelanggan)`,
                     entity: "Database"
                 }
             }).catch(() => {});
         }
 
         return res.json({
-            message: apply
+            message: reconcile ? (apply ? "Rekonsiliasi BPBS selesai." : "Simulasi rekonsiliasi BPBS selesai.") : apply
                 ? `Migrasi selesai: ${result.imported?.createdTickets || 0} tiket dan ${result.imported?.createdCustomers || 0} pelanggan berhasil diimpor.`
                 : `Simulasi dry-run selesai: ${result.preview?.validTicketsToImport || 0} tiket siap diimpor.`,
             ...result
         });
     } catch (error) {
+        if (error.statusCode === 400) {
+            return res.status(400).json({ message: error.message });
+        }
         console.error("Error in importBpbs:", error);
         return res.status(500).json({ message: "Gagal memproses migrasi BPBS", error: error.message });
     }

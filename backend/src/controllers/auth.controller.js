@@ -7,6 +7,7 @@ const prisma = require("../config/database");
 const { recordActivity } = require("../services/activityLog.service");
 const { normalizeEmail, normalizeName } = require("../utils/normalize");
 const { getAuthorization } = require("../services/authorization.service");
+const { isStaging, isPublicDemoPassword, stagingSessionClaims } = require("../utils/stagingAccess");
 const { normalizeSpecialties } = require("../utils/technicianSpecialties");
 
 async function serializeAuthUser(user) {
@@ -80,6 +81,10 @@ async function login(req, res) {
             return res.status(400).json({ message: "Username dan password wajib diisi" });
         }
 
+        if (isStaging() && isPublicDemoPassword(password)) {
+            return res.status(401).json({ message: "Username atau password salah" });
+        }
+
         const cleanId = identifier.toLowerCase();
         const user = await findLoginUser(identifier);
 
@@ -110,7 +115,7 @@ async function login(req, res) {
         const resolvedUsername = user.username || (user.email ? user.email.split("@")[0] : `user${user.id}`);
 
         const token = jwt.sign(
-            { id: user.id, nama: user.nama, username: resolvedUsername, email: user.email, role: user.role },
+            { id: user.id, nama: user.nama, username: resolvedUsername, email: user.email, role: user.role, ...stagingSessionClaims() },
             process.env.JWT_SECRET,
             { expiresIn }
         );
@@ -152,7 +157,7 @@ async function refreshSession(req, res) {
         const resolvedUsername = user.username || (user.email ? user.email.split("@")[0] : `user${user.id}`);
 
         const token = jwt.sign(
-            { id: user.id, nama: user.nama, username: resolvedUsername, email: user.email, role: user.role },
+            { id: user.id, nama: user.nama, username: resolvedUsername, email: user.email, role: user.role, ...stagingSessionClaims() },
             process.env.JWT_SECRET,
             { expiresIn }
         );
@@ -240,6 +245,9 @@ async function updateProfile(req, res) {
         if (currentPassword && newPassword) {
             const valid = await bcrypt.compare(currentPassword, user.password);
             if (!valid) return res.status(400).json({ message: "Password lama tidak sesuai" });
+            if (isStaging() && isPublicDemoPassword(newPassword)) {
+                return res.status(400).json({ message: "Gunakan kata sandi pribadi untuk staging." });
+            }
             if (newPassword.length < 6) return res.status(400).json({ message: "Password baru minimal 6 karakter" });
             
             dataToUpdate.password = await bcrypt.hash(newPassword, 10);

@@ -1,7 +1,7 @@
 const prisma = require("../config/database");
 const { 
     generateNomorTiket, 
-    getNextNomorTiket, 
+    createWithNextBpbs,
     calculateWarrantyExpiry, 
     getWarrantyStatus,
     calculateSlaPengecekanTarget,
@@ -541,61 +541,44 @@ async function create(req, res) {
             ? new Date(target_selesai_at) 
             : calculateSlaPengerjaanTarget(new Date(), selectedSlaPaket);
 
-        let tiket = null;
-        let retries = 3;
-        let offset = 0;
-
-        while (retries > 0) {
-            try {
-                const nomor_tiket = await getNextNomorTiket(prisma, offset);
-
-                let currentFotoKondisi = initialFotoKondisi;
-                if (req.files && req.files.length > 0) {
-                    currentFotoKondisi = relocateTicketMedia(req.files, nomor_tiket, "MASUK");
-                }
-
-                tiket = await prisma.tiketServis.create({
-                    data: {
-                        nomor_tiket,
-                        perangkat_id: Number(perangkat_id),
-                        teknisi_id: teknisi_id ? Number(teknisi_id) : null,
-                        keluhan,
-                        harapan_pelanggan: registrationDetails?.harapan || null,
-                        kelengkapan,
-                        kelengkapan_detail: parsedKelengkapanDetail,
-                        foto_kondisi: currentFotoKondisi && currentFotoKondisi.length > 0 ? JSON.stringify(currentFotoKondisi) : null,
-                        checklist_intake: parsedIntake,
-                        tipe_kunci: tipe_kunci || "Tidak Ada",
-                        password_perangkat: password_perangkat || null,
-                        izin_bongkar: parsedIzinBongkar,
-                        izin_akses_os: parsedIzinAksesOs,
-                        izin_backup_mandiri: parsedIzinBackup,
-                        batasan_izin: batasan_izin || null,
-                        kondisi_fisik: kondisi_fisik || "Bersih",
-                        spesifikasi_awal: spesifikasi_awal || null,
-                        prioritas_pelanggan: prioritas_pelanggan || "Standar",
-                        defect_map: parsedDefectMap,
-                        sla_paket: selectedSlaPaket,
-                        target_pengecekan_at: calculatedTargetPengecekan,
-                        target_selesai_at: calculatedTargetSelesai,
-                        status: "diterima",
-                    },
-                    include: {
-                        perangkat: { include: { customer: true } },
-                        teknisi: { select: { id: true, nama: true, foto_profile: true, spesialisasi: true } },
-                    },
-                });
-                break;
-            } catch (err) {
-                if (err.code === 'P2002' && err.meta?.target?.includes('nomor_tiket')) {
-                    retries--;
-                    offset++;
-                    if (retries === 0) throw err;
-                } else {
-                    throw err;
-                }
+        const tiket = await createWithNextBpbs(prisma, (nomor_tiket) => {
+            let currentFotoKondisi = initialFotoKondisi;
+            if (req.files && req.files.length > 0) {
+                currentFotoKondisi = relocateTicketMedia(req.files, nomor_tiket, "MASUK");
             }
-        }
+
+            return prisma.tiketServis.create({
+                data: {
+                    nomor_tiket,
+                    perangkat_id: Number(perangkat_id),
+                    teknisi_id: teknisi_id ? Number(teknisi_id) : null,
+                    keluhan,
+                    harapan_pelanggan: registrationDetails?.harapan || null,
+                    kelengkapan,
+                    kelengkapan_detail: parsedKelengkapanDetail,
+                    foto_kondisi: currentFotoKondisi && currentFotoKondisi.length > 0 ? JSON.stringify(currentFotoKondisi) : null,
+                    checklist_intake: parsedIntake,
+                    tipe_kunci: tipe_kunci || "Tidak Ada",
+                    password_perangkat: password_perangkat || null,
+                    izin_bongkar: parsedIzinBongkar,
+                    izin_akses_os: parsedIzinAksesOs,
+                    izin_backup_mandiri: parsedIzinBackup,
+                    batasan_izin: batasan_izin || null,
+                    kondisi_fisik: kondisi_fisik || "Bersih",
+                    spesifikasi_awal: spesifikasi_awal || null,
+                    prioritas_pelanggan: prioritas_pelanggan || "Standar",
+                    defect_map: parsedDefectMap,
+                    sla_paket: selectedSlaPaket,
+                    target_pengecekan_at: calculatedTargetPengecekan,
+                    target_selesai_at: calculatedTargetSelesai,
+                    status: "diterima",
+                },
+                include: {
+                    perangkat: { include: { customer: true } },
+                    teknisi: { select: { id: true, nama: true, foto_profile: true, spesialisasi: true } },
+                },
+            });
+        });
 
         if (registrationId) {
             try {
@@ -1202,45 +1185,27 @@ async function createWarrantyClaim(req, res) {
         const alasanKlaim = req.body.alasan || req.body.keluhan_detail || "Kerusakan kembali terjadi setelah unit diambil.";
         const kelengkapanKlaim = req.body.kelengkapan || parentTiket.kelengkapan;
 
-        let claimTiket = null;
-        let retries = 3;
-        let offset = 0;
-
-        while (retries > 0) {
-            try {
-                const nomor_tiket = await getNextNomorTiket(prisma, offset);
-                claimTiket = await prisma.tiketServis.create({
-                    data: {
-                        nomor_tiket,
-                        perangkat_id: parentTiket.perangkat_id,
-                        teknisi_id: parentTiket.teknisi_id,
-                        keluhan: `[KLAIM GARANSI - ${kategoriKlaim}] ${alasanKlaim} (Ref Tiket: #${parentTiket.nomor_tiket})`,
-                        kelengkapan: kelengkapanKlaim,
-                        kelengkapan_detail: parentTiket.kelengkapan_detail,
-                        kondisi_fisik: parentTiket.kondisi_fisik,
-                        status: "diterima",
-                        is_garansi_claim: true,
-                        parent_tiket_id: parentTiket.id,
-                        durasi_garansi: parentTiket.durasi_garansi,
-                        sla_paket: "express"
-                    },
-                    include: {
-                        perangkat: { include: { customer: true } },
-                        teknisi: { select: { id: true, nama: true, foto_profile: true, spesialisasi: true } },
-                        parent_tiket: { select: { id: true, nomor_tiket: true } }
-                    }
-                });
-                break;
-            } catch (err) {
-                if (err.code === 'P2002' && err.meta?.target?.includes('nomor_tiket')) {
-                    retries--;
-                    offset++;
-                    if (retries === 0) throw err;
-                } else {
-                    throw err;
-                }
+        const claimTiket = await createWithNextBpbs(prisma, (nomor_tiket) => prisma.tiketServis.create({
+            data: {
+                nomor_tiket,
+                perangkat_id: parentTiket.perangkat_id,
+                teknisi_id: parentTiket.teknisi_id,
+                keluhan: `[KLAIM GARANSI - ${kategoriKlaim}] ${alasanKlaim} (Ref Tiket: #${parentTiket.nomor_tiket})`,
+                kelengkapan: kelengkapanKlaim,
+                kelengkapan_detail: parentTiket.kelengkapan_detail,
+                kondisi_fisik: parentTiket.kondisi_fisik,
+                status: "diterima",
+                is_garansi_claim: true,
+                parent_tiket_id: parentTiket.id,
+                durasi_garansi: parentTiket.durasi_garansi,
+                sla_paket: "express"
+            },
+            include: {
+                perangkat: { include: { customer: true } },
+                teknisi: { select: { id: true, nama: true, foto_profile: true, spesialisasi: true } },
+                parent_tiket: { select: { id: true, nomor_tiket: true } }
             }
-        }
+        }));
 
         // Insert log item pada tiket baru
         await prisma.logPerbaikan.create({

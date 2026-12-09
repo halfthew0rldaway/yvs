@@ -1,4 +1,4 @@
-const jwt = require("jsonwebtoken");
+const { verifySessionToken } = require("./stagingAccess");
 const { getAuthorization, hasPermission } = require("../services/authorization.service");
 
 // Active SSE client connections pool
@@ -15,7 +15,7 @@ async function sseHandler(req, res) {
     let tokenExpiresAt;
     try {
         if (!token) return res.status(401).json({ message: "Token tidak ditemukan" });
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        const decoded = verifySessionToken(token);
         tokenExpiresAt = decoded.exp;
         user = await getAuthorization(decoded.id);
         if (!user) return res.status(401).json({ message: "User tidak ditemukan" });

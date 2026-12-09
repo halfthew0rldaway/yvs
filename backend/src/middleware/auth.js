@@ -1,4 +1,4 @@
-const jwt = require("jsonwebtoken");
+const { verifySessionToken } = require("../utils/stagingAccess");
 const { getAuthorization, hasPermission } = require("../services/authorization.service");
 
 // Permissions are looked up on every request so revoked access takes effect immediately.
@@ -17,7 +17,7 @@ async function authenticate(req, res, next) {
     }
 
     try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        const decoded = verifySessionToken(token);
         const authorization = await getAuthorization(decoded.id);
         if (!authorization) {
             return res.status(401).json({ message: "User tidak ditemukan", code: "USER_NOT_FOUND" });

@@ -3,7 +3,9 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const prisma = require("../src/config/database");
-const { normalizePhone } = require("../src/utils/normalize");
+const { reconcileBpbs, IMPORT_NOTE } = require("./reconcile-bpbs");
+const { getNextNomorTiket } = require("../src/utils/tiket");
+const { normalizeName, normalizePhone, normalizeBrand, normalizeDeviceType, normalizeSerialNumber } = require("../src/utils/normalize");
 
 const MONTH_ORDER = [
     "JANUARI", "FEBRUARI", "MARET", "APRIL", "MEI", "JUNI",
@@ -112,7 +114,7 @@ function loadRowsFromSource(sourcePath) {
             .sort((a, b) => monthRank(a) - monthRank(b))
             .map(name => ({
                 sheetName: name,
-                rows: XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: "" })
+                rows: parseCsv(XLSX.utils.sheet_to_csv(wb.Sheets[name], { rawNumbers: true }))
             }));
     }
     throw new Error(`Format sumber tidak didukung: ${abs}`);
@@ -128,6 +130,7 @@ function normalizePhoneStrict(rawPrimary, rawFallback, customerName) {
         if (!s) continue;
         // Take first phone if separated by / or ,
         const firstPart = s.split(/[/,;]+/)[0].trim();
+        if (/^[+-]?\d+(?:\.\d+)?e[+-]?\d+$/i.test(firstPart)) continue;
         let digits = firstPart.replace(/\D/g, "");
         if (!digits || digits.length < 7) continue;
         if (digits.startsWith("8")) digits = "0" + digits;
@@ -167,6 +170,9 @@ function parseExcelOrCsvDate(dateVal, timeVal) {
 
     if (month < 1 || month > 12 || day < 1 || day > 31 || year < 2000 || year > 2100) return null;
 
+    const calendarDate = new Date(Date.UTC(year, month - 1, day));
+    if (calendarDate.getUTCMonth() !== month - 1) return null;
+
     let hours = 10;
     let minutes = 0;
     const rawTime = cleanStr(timeVal);
@@ -186,6 +192,12 @@ function parseExcelOrCsvDate(dateVal, timeVal) {
 
     // Store as WIB (UTC+7) -> subtract 7 hours to get exact UTC timestamp
     return new Date(Date.UTC(year, month - 1, day, hours - 7, minutes, 0, 0));
+}
+
+function getHistoricalCompletion(intake, exit) {
+    if (!intake || !exit || exit >= intake) return exit;
+    const wibDay = (date) => Math.floor((date.getTime() + 7 * 3600_000) / 86_400_000);
+    return wibDay(intake) === wibDay(exit) ? intake : null;
 }
 
 function mapJenisPerangkat(rawJenis) {
@@ -232,7 +244,7 @@ function cleanSerialNumber(rawSn) {
     if (["TIDAK ADA", "TERHAPUS", "TERHAPUS,TIDAK ADA", "TIDAK ADA, TIDAK ADA", "-", "N/A", "NONE"].includes(upper)) {
         return null;
     }
-    return sn.slice(0, 100);
+    return normalizeSerialNumber(sn.slice(0, 100));
 }
 
 function mapTicketStatus(rawStatus, rawHasil, rawSolusi, rawTeknisi) {
@@ -250,6 +262,12 @@ function mapTicketStatus(rawStatus, rawHasil, rawSolusi, rawTeknisi) {
 
 function extractRecords(sheets) {
     const byBpbs = new Map();
+    const issues = [];
+    let issueCount = 0;
+    function report(sheet, row, reason) {
+        issueCount++;
+        if (issues.length < 50) issues.push({ sheet, row, reason });
+    }
     let rawRowCount = 0;
     let skippedEmpty = 0;
     let mergedDuplicates = 0;
@@ -291,19 +309,22 @@ function extractRecords(sheets) {
             const row = rows[r];
             if (!row || !row.length) continue;
 
-            const bpbs = cleanStr(row[idxBpbs]);
+            const rawBpbs = cleanStr(row[idxBpbs]);
             const nama = cleanStr(row[idxNama]);
             const jenis = cleanStr(row[idxJenis]);
             const keluhan = cleanStr(row[idxKeluhan]);
 
             // Skip empty/template rows (e.g. pre-dragged BPBS numbers with no customer/device/complaint)
             if (!nama && !jenis && !keluhan) {
-                if (bpbs) skippedEmpty++;
+                if (rawBpbs) skippedEmpty++;
                 continue;
             }
-            if (!bpbs) continue;
-
             rawRowCount++;
+            if (!/^\d+$/.test(rawBpbs) || !Number.isSafeInteger(Number(rawBpbs)) || Number(rawBpbs) < 1) {
+                report(sheetName, r + 1, "Nomor BPBS kosong atau tidak valid");
+                continue;
+            }
+            const bpbs = String(Number(rawBpbs));
             const entry = {
                 sheetName,
                 bpbs,
@@ -325,78 +346,56 @@ function extractRecords(sheets) {
                 password: idxPassword >= 0 ? cleanStr(row[idxPassword]) : ""
             };
 
-            if (!byBpbs.has(bpbs)) {
-                byBpbs.set(bpbs, entry);
+            const receipts = byBpbs.get(bpbs) || [];
+            const samePerson = receipts.filter(prev =>
+                normalizeName(prev.nama) === normalizeName(entry.nama)
+                && (!cleanStr(prev.rawTelp) || !cleanStr(entry.rawTelp)
+                    || normalizePhoneStrict(prev.rawTelp, prev.rawTelpFallback, prev.nama).phone
+                        === normalizePhoneStrict(entry.rawTelp, entry.rawTelpFallback, entry.nama).phone)
+            );
+            const sameDevice = samePerson.find(prev => entry.serialNumber && prev.serialNumber === entry.serialNumber);
+            const uncertain = samePerson.filter(prev => !prev.serialNumber || !entry.serialNumber);
+            const sameUnit = uncertain.length === 1 && samePerson.length === 1
+                && uncertain[0].rawJenis === entry.rawJenis
+                && uncertain[0].perlengkapan === entry.perlengkapan
+                && uncertain[0].keluhan === entry.keluhan;
+            if (!sameDevice && uncertain.length && !sameUnit) {
+                report(sheetName, r + 1, "Perangkat untuk nomor BPBS berulang perlu diperiksa");
+                continue;
+            }
+            const prev = sameDevice || (sameUnit ? uncertain[0] : null);
+            if (prev) {
+                // Carry-over to later month: merge latest non-empty progress
+                Object.assign(prev, {
+                    alamat: entry.alamat || prev.alamat,
+                    rawTelp: cleanStr(entry.rawTelp) ? entry.rawTelp : prev.rawTelp,
+                    perlengkapan: entry.perlengkapan || prev.perlengkapan,
+                    serialNumber: entry.serialNumber || prev.serialNumber,
+                    keluhan: entry.keluhan.length > prev.keluhan.length ? entry.keluhan : prev.keluhan,
+                    tglMasuk: prev.tglMasuk || entry.tglMasuk,
+                    hasil: entry.hasil || prev.hasil,
+                    solusi: entry.solusi || prev.solusi,
+                    tglKeluar: entry.tglKeluar || prev.tglKeluar,
+                    teknisiRaw: entry.teknisiRaw || prev.teknisiRaw,
+                    statusRaw: entry.statusRaw || prev.statusRaw,
+                    password: entry.password || prev.password
+                });
+                mergedDuplicates++;
             } else {
-                const prev = byBpbs.get(bpbs);
-                const sameCustomer = prev.nama.toUpperCase() === entry.nama.toUpperCase();
-                if (sameCustomer) {
-                    // Carry-over to later month: merge latest non-empty progress
-                    byBpbs.set(bpbs, {
-                        ...prev,
-                        alamat: entry.alamat || prev.alamat,
-                        rawTelp: cleanStr(entry.rawTelp) ? entry.rawTelp : prev.rawTelp,
-                        perlengkapan: entry.perlengkapan || prev.perlengkapan,
-                        serialNumber: entry.serialNumber || prev.serialNumber,
-                        keluhan: entry.keluhan.length > prev.keluhan.length ? entry.keluhan : prev.keluhan,
-                        tglMasuk: prev.tglMasuk || entry.tglMasuk,
-                        hasil: entry.hasil || prev.hasil,
-                        solusi: entry.solusi || prev.solusi,
-                        tglKeluar: entry.tglKeluar || prev.tglKeluar,
-                        teknisiRaw: entry.teknisiRaw || prev.teknisiRaw,
-                        statusRaw: entry.statusRaw || prev.statusRaw,
-                        password: entry.password || prev.password
-                    });
-                    mergedDuplicates++;
-                } else {
-                    // Different customer/unit sharing same BPBS receipt -> suffix safely
-                    let suffix = 2;
-                    while (byBpbs.has(`${bpbs}-${suffix}`)) suffix++;
-                    entry.bpbs = `${bpbs}-${suffix}`;
-                    byBpbs.set(entry.bpbs, entry);
+                if (receipts.length) {
+                    entry.bpbs = `${bpbs}-${receipts.length + 1}`;
                     suffixedDuplicates++;
                 }
+                receipts.push(entry);
+                byBpbs.set(bpbs, receipts);
             }
         }
     }
 
     return {
-        records: [...byBpbs.values()],
-        stats: { rawRowCount, skippedEmpty, mergedDuplicates, suffixedDuplicates }
+        records: [...byBpbs.values()].flat(),
+        stats: { rawRowCount, skippedEmpty, mergedDuplicates, suffixedDuplicates, issueCount, issues }
     };
-}
-
-async function cleanScopedDummyServiceData() {
-    console.log("🧹 Membersihkan data dummy terkait servis & pelanggan (tanpa menyentuh User/RBAC/Sparepart/Supplier/SOP/Wiki/Presensi/Marketing/Rekrutmen)...");
-    const result = await prisma.$transaction(async (tx) => {
-        const penggunaan = await tx.penggunaanSparepart.deleteMany({});
-        const diagnosis = await tx.diagnosis.deleteMany({});
-        const logs = await tx.logPerbaikan.deleteMany({});
-        const invoices = await tx.invoice.deleteMany({});
-        const loanerRecords = await tx.loanerRecord.deleteMany({});
-        const loanerReset = await tx.loanerDevice.updateMany({
-            where: { status: "dipinjam" },
-            data: { status: "tersedia" }
-        });
-        const registrations = await tx.customerRegistration.deleteMany({});
-        const tickets = await tx.tiketServis.deleteMany({});
-        const devices = await tx.perangkat.deleteMany({});
-        const customers = await tx.customer.deleteMany({});
-        return {
-            penggunaan: penggunaan.count,
-            diagnosis: diagnosis.count,
-            logs: logs.count,
-            invoices: invoices.count,
-            loanerRecords: loanerRecords.count,
-            loanerReset: loanerReset.count,
-            registrations: registrations.count,
-            tickets: tickets.count,
-            devices: devices.count,
-            customers: customers.count
-        };
-    });
-    console.log("✅ Pembersihan selesai:", result);
-    return result;
 }
 
 function buildTechnicianMatcher(users) {
@@ -418,14 +417,22 @@ function buildTechnicianMatcher(users) {
     };
 }
 
-async function runBpbsMigration(sheets, { apply = false, cleanDummy = false } = {}) {
-    const orderedSheets = [...sheets].sort((a, b) => monthRank(a.sheetName) - monthRank(b.sheetName) || String(a.sheetName || "").localeCompare(String(b.sheetName || "")));
+async function runBpbsMigration(sheets, { apply = false, cleanDummy = false, client = prisma, reconcile = false } = {}) {
+    if (cleanDummy) {
+        throw Object.assign(new Error("Pembersihan data melalui impor BPBS dinonaktifkan."), { statusCode: 400 });
+    }
+    const year = (name) => Number(String(name).match(/\b20\d{2}\b/g)?.at(-1) || 0);
+    const orderedSheets = [...sheets].sort((a, b) => year(a.sheetName) - year(b.sheetName)
+        || monthRank(a.sheetName) - monthRank(b.sheetName)
+        || String(a.sheetName || "").localeCompare(String(b.sheetName || "")));
     const { records, stats } = extractRecords(orderedSheets);
 
     const statusCounts = {};
     const jenisCounts = {};
     const uniqueCustomers = new Set();
     let missingPhoneCount = 0;
+    let missingIntakeDates = 0;
+    let exitsBeforeIntake = 0;
     let maxBpbsNum = 0;
     let minBpbsNum = Infinity;
 
@@ -434,6 +441,8 @@ async function runBpbsMigration(sheets, { apply = false, cleanDummy = false } = 
         const jenis = mapJenisPerangkat(rec.rawJenis);
         const { phone, missing } = normalizePhoneStrict(rec.rawTelp, rec.rawTelpFallback, rec.nama);
         if (missing) missingPhoneCount++;
+        if (!rec.tglMasuk) missingIntakeDates++;
+        if (rec.tglMasuk && rec.tglKeluar && !getHistoricalCompletion(rec.tglMasuk, rec.tglKeluar)) exitsBeforeIntake++;
         uniqueCustomers.add(phone);
         statusCounts[status] = (statusCounts[status] || 0) + 1;
         jenisCounts[jenis] = (jenisCounts[jenis] || 0) + 1;
@@ -445,36 +454,71 @@ async function runBpbsMigration(sheets, { apply = false, cleanDummy = false } = 
         }
     }
 
+    if (apply && (!records.length || missingIntakeDates || stats.issueCount)) {
+        const message = "Periksa simulasi. Tidak ada tiket BPBS yang valid atau terdapat nomor dan tanggal yang perlu diperbaiki.";
+        throw Object.assign(new Error(message), { statusCode: 400 });
+    }
+    const storedNext = Number(await getNextNomorTiket(client));
     const preview = {
         sheetsLoaded: orderedSheets.length,
         validTicketsToImport: records.length,
         uniqueCustomersEstimate: uniqueCustomers.size,
         missingPhoneRows: missingPhoneCount,
+        missingIntakeDates,
+        exitsBeforeIntake,
         bpbsRange: maxBpbsNum > 0 ? `${minBpbsNum} .. ${maxBpbsNum}` : "-",
-        nextTicketAfterImport: maxBpbsNum > 0 ? String(maxBpbsNum + 1) : "215262",
+        nextTicketAfterImport: String(Math.max(storedNext, maxBpbsNum + 1)),
         ...stats,
         statusCounts,
         jenisCounts
     };
 
+    if (reconcile) {
+        const source = records.map(record => {
+            const { phone, missing } = normalizePhoneStrict(record.rawTelp, record.rawTelpFallback, record.nama);
+            const timing = mapTicketDates(record);
+            return { ...record, ...timing, phone: missing ? "" : phone, device: matchableDevice(record) };
+        });
+        const report = apply
+            ? await client.$transaction(tx => reconcileBpbs(tx, source, true), { isolationLevel: "Serializable", timeout: 120_000 })
+            : await reconcileBpbs(client, source, false);
+        return { mode: apply ? "reconcile" : "reconcile-preview", preview, report };
+    }
     if (!apply) {
-        return { mode: "dry-run", preview, cleanup: null, imported: null };
+        return { mode: "dry-run", preview, imported: null };
     }
 
-    let cleanup = null;
-    if (cleanDummy) {
-        cleanup = await cleanScopedDummyServiceData();
-    }
+    return client.$transaction(
+        tx => applyBpbsMigration(tx, records, preview),
+        { isolationLevel: "Serializable", timeout: 120_000 }
+    );
+}
 
-    const users = await prisma.user.findMany({ select: { id: true, nama: true } });
+function matchableDevice(record) {
+    const { merek, model } = extractBrandAndModel(record.perlengkapan, record.rawJenis);
+    return { jenis_perangkat: normalizeDeviceType(mapJenisPerangkat(record.rawJenis)), merek: normalizeBrand(merek), model };
+}
+
+function mapTicketDates(record) {
+    const status = mapTicketStatus(record.statusRaw, record.hasil, record.solusi, record.teknisiRaw);
+    const completion = ["selesai", "diambil"].includes(status)
+        ? getHistoricalCompletion(record.tglMasuk, record.tglKeluar)
+        : null;
+    return { status, completion, pickup: status === "diambil" ? completion : null };
+}
+
+async function applyBpbsMigration(tx, records, preview) {
+    const users = await tx.user.findMany({ select: { id: true, nama: true } });
     const matchTechnician = buildTechnicianMatcher(users);
 
     const existingTickets = new Set(
-        (await prisma.tiketServis.findMany({ select: { nomor_tiket: true } })).map(t => t.nomor_tiket)
+        (await tx.tiketServis.findMany({ select: { nomor_tiket: true } })).map(t => t.nomor_tiket)
     );
     const customerCache = new Map();
-    for (const c of await prisma.customer.findMany({ select: { id: true, nomor_telepon: true, nama: true } })) {
-        customerCache.set(c.nomor_telepon, c.id);
+    for (const c of await tx.customer.findMany({ select: { id: true, nomor_telepon: true, nama: true } })) {
+        const key = normalizePhone(c.nomor_telepon) || normalizePhoneStrict("", "", c.nama).phone;
+        if (!customerCache.has(key)) customerCache.set(key, []);
+        customerCache.get(key).push(c);
     }
 
     let createdCustomers = 0;
@@ -483,6 +527,7 @@ async function runBpbsMigration(sheets, { apply = false, cleanDummy = false } = 
     let createdDiagnoses = 0;
     let skippedExisting = 0;
     let matchedTechCount = 0;
+    const customerConflicts = [];
 
     for (const rec of records) {
         if (existingTickets.has(rec.bpbs)) {
@@ -490,58 +535,58 @@ async function runBpbsMigration(sheets, { apply = false, cleanDummy = false } = 
             continue;
         }
 
-        const { phone } = normalizePhoneStrict(rec.rawTelp, rec.rawTelpFallback, rec.nama);
-        let customerId = customerCache.get(phone);
+        const { phone, missing } = normalizePhoneStrict(rec.rawTelp, rec.rawTelpFallback, rec.nama);
+        const candidates = customerCache.get(phone) || [];
+        const matching = candidates.filter(customer => customer.nama === normalizeName(rec.nama.slice(0, 190)));
+        if ((candidates.length && !matching.length) || matching.length > 1) {
+            customerConflicts.push(rec.bpbs);
+            continue;
+        }
+        let customerId = matching[0]?.id;
         if (!customerId) {
-            const created = await prisma.customer.create({
+            const created = await tx.customer.create({
                 data: {
                     nama: rec.nama.slice(0, 190),
-                    nomor_telepon: phone,
+                    nomor_telepon: missing ? "" : phone,
                     alamat: rec.alamat ? rec.alamat.slice(0, 250) : null,
-                    catatan_khusus: "Migrasi historis BPBS"
+                    catatan_khusus: IMPORT_NOTE
                 }
             });
             customerId = created.id;
-            customerCache.set(phone, customerId);
+            customerCache.set(phone, [{ id: customerId, nama: normalizeName(rec.nama.slice(0, 190)) }]);
             createdCustomers++;
         }
 
-        const jenis = mapJenisPerangkat(rec.rawJenis);
-        const { merek, model } = extractBrandAndModel(rec.perlengkapan, rec.rawJenis);
-
+        const device = matchableDevice(rec);
         let perangkat = null;
         if (rec.serialNumber) {
-            perangkat = await prisma.perangkat.findFirst({
+            perangkat = await tx.perangkat.findFirst({
                 where: { customer_id: customerId, serial_number: rec.serialNumber }
             });
         }
-        if (!perangkat) {
-            perangkat = await prisma.perangkat.findFirst({
-                where: { customer_id: customerId, jenis_perangkat: jenis, merek, model }
+        if (!perangkat && !rec.serialNumber) {
+            perangkat = await tx.perangkat.findFirst({
+                where: { customer_id: customerId, ...device, serial_number: null }
             });
         }
         if (!perangkat) {
-            perangkat = await prisma.perangkat.create({
+            perangkat = await tx.perangkat.create({
                 data: {
                     customer_id: customerId,
-                    jenis_perangkat: jenis,
-                    merek,
-                    model,
+                    ...device,
                     serial_number: rec.serialNumber
                 }
             });
             createdDevices++;
         }
 
-        const status = mapTicketStatus(rec.statusRaw, rec.hasil, rec.solusi, rec.teknisiRaw);
+        const { status, completion: completedAt, pickup: tglDiambil } = mapTicketDates(rec);
         const teknisiId = matchTechnician(rec.teknisiRaw);
         if (teknisiId) matchedTechCount++;
 
-        const createdAt = rec.tglMasuk || new Date();
-        const completedAt = (status === "selesai" || status === "diambil") ? (rec.tglKeluar || createdAt) : null;
-        const tglDiambil = status === "diambil" ? (rec.tglKeluar || createdAt) : null;
+        const createdAt = rec.tglMasuk;
 
-        const tiket = await prisma.tiketServis.create({
+        const tiket = await tx.tiketServis.create({
             data: {
                 nomor_tiket: rec.bpbs,
                 perangkat_id: perangkat.id,
@@ -561,7 +606,7 @@ async function runBpbsMigration(sheets, { apply = false, cleanDummy = false } = 
         createdTickets++;
 
         if (rec.solusi && rec.solusi.toUpperCase() !== "CANCEL") {
-            await prisma.diagnosis.create({
+            await tx.diagnosis.create({
                 data: {
                     tiket_id: tiket.id,
                     masalah: rec.keluhan,
@@ -577,14 +622,14 @@ async function runBpbsMigration(sheets, { apply = false, cleanDummy = false } = 
     return {
         mode: "apply",
         preview,
-        cleanup,
         imported: {
             createdCustomers,
             createdDevices,
             createdTickets,
             createdDiagnoses,
             matchedTechCount,
-            skippedExisting
+            skippedExisting,
+            customerConflicts
         }
     };
 }
@@ -599,18 +644,17 @@ async function main() {
 
     console.log(`📂 Membaca sumber migrasi: ${sourceArg}`);
     console.log(`🛡️  Mode: ${apply ? "APPLY (MENULIS KE DATABASE)" : "DRY-RUN (SIMULASI, TANPA PERUBAHAN DB)"}`);
-    if (cleanDummy) console.log("⚠️  Flag --clean-dummy aktif (hanya membersihkan data servis/pelanggan terkait).");
 
     const sheets = loadRowsFromSource(sourceArg);
-    const result = await runBpbsMigration(sheets, { apply, cleanDummy });
+    const result = await runBpbsMigration(sheets, { apply, cleanDummy, reconcile: args.includes("--reconcile") });
 
     console.log("\n📊 RINGKASAN PARSING MIGRASI BPBS:");
     console.log(result.preview);
+    if (result.report) console.log(result.report);
 
     if (!apply) {
         console.log("\n✅ Dry-run selesai. Tidak ada data yang ditulis ke database.");
         console.log("   Untuk menjalankan impor nyata: node scripts/migrate-bpbs.js --apply");
-        console.log("   Untuk bersihkan dummy servis lalu impor: node scripts/migrate-bpbs.js --clean-dummy --apply");
         return;
     }
 
@@ -632,10 +676,10 @@ module.exports = {
     monthRank,
     normalizePhoneStrict,
     parseExcelOrCsvDate,
+    getHistoricalCompletion,
     mapJenisPerangkat,
     extractBrandAndModel,
     mapTicketStatus,
     extractRecords,
-    cleanScopedDummyServiceData,
     runBpbsMigration
 };

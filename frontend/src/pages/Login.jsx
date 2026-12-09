@@ -6,7 +6,7 @@ import { getRememberedUsername, setRememberedUsername } from "../utils/authStora
 import { landingRouteFor } from "../utils/landingRoute";
 import { motion } from "framer-motion";
 import Lottie from "lottie-react";
-import { Eye, EyeOff, Lock, User, Wrench, Shield, CheckCircle2, ArrowRight, ShieldCheck, Clock, AlertCircle, Download } from "lucide-react";
+import { Eye, EyeOff, Lock, User, Wrench, Shield, CheckCircle2, ArrowRight, Clock, AlertCircle, Download } from "lucide-react";
 import AppConfig from "../services/config";
 
 export default function Login() {
@@ -83,12 +83,6 @@ export default function Login() {
         }
     }
 
-    // Fungsi bantu cepat isi akun demo
-    function handleSelectDemoAccount(demoUsername, customPassword) {
-        setUsername(demoUsername);
-        setPassword(customPassword || "password123");
-        setError("");
-    }
 
     // Framer Motion Variants for staggered entry
     const containerVariants = {
@@ -272,54 +266,6 @@ export default function Login() {
                         </motion.button>
                     </form>
 
-                    {/* Akun Demo Cepat Klik */}
-                    <motion.div variants={itemVariants} className="mt-7 p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl text-xs text-slate-500">
-                        <div className="flex items-center justify-between mb-2">
-                            <p className="font-semibold text-slate-700 flex items-center gap-1.5">
-                                <ShieldCheck className="w-3.5 h-3.5 text-blue-600"/> Akun Demo (Klik untuk Isi Cepat)
-                            </p>
-                        </div>
-                        <div className="grid grid-cols-2 gap-1.5">
-                            <button
-                                type="button"
-                                onClick={() => handleSelectDemoAccount("arni", "ownerArni2026!")}
-                                className="text-left px-2 py-1.5 bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-300 rounded-lg transition-colors group cursor-pointer"
-                            >
-                                <span className="block text-3xs font-semibold text-slate-700 group-hover:text-blue-700">Super Admin 1</span>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => handleSelectDemoAccount("vivero", "ownerVivero2026!")}
-                                className="text-left px-2 py-1.5 bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-300 rounded-lg transition-colors group cursor-pointer"
-                            >
-                                <span className="block text-3xs font-semibold text-slate-700 group-hover:text-blue-700">Super Admin 2</span>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => handleSelectDemoAccount("admin")}
-                                className="text-left px-2 py-1.5 bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-300 rounded-lg transition-colors group cursor-pointer"
-                            >
-                                <span className="block text-3xs font-semibold text-slate-700 group-hover:text-blue-700">Admin Operasional</span>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => handleSelectDemoAccount("siti.admin")}
-                                className="text-left px-2 py-1.5 bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-300 rounded-lg transition-colors group cursor-pointer"
-                            >
-                                <span className="block text-3xs font-semibold text-slate-700 group-hover:text-blue-700">Service Advisor</span>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => handleSelectDemoAccount("teknisi1")}
-                                className="text-left px-2 py-1.5 bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-300 rounded-lg transition-colors group cursor-pointer"
-                            >
-                                <span className="block text-3xs font-semibold text-slate-700 group-hover:text-blue-700">Teknisi</span>
-                            </button>
-                        </div>
-                        <div className="mt-2 pt-2 border-t border-slate-200/70 text-3xs text-slate-400">
-                            Kata sandi default: <span className="font-mono text-slate-600 font-semibold">password123</span>
-                        </div>
-                    </motion.div>
                     {!AppConfig.isNative && (
                         <motion.div variants={itemVariants} className="mt-4 text-center">
                             <Link to="/download" className="inline-flex items-center gap-2 text-xs font-semibold text-blue-600 hover:text-blue-700">

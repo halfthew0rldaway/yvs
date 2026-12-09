@@ -59,6 +59,7 @@ export default function DatabaseManagement() {
     const [isExporting, setIsExporting] = useState(false);
     const [isSeeding, setIsSeeding] = useState(false);
     const [isNormalizing, setIsNormalizing] = useState(false);
+    const [normalizationPreview, setNormalizationPreview] = useState(null);
 
     // Housekeeping modal
     const [isCleanupModalOpen, setIsCleanupModalOpen] = useState(false);
@@ -67,7 +68,9 @@ export default function DatabaseManagement() {
 
     // Super Admin BPBS Migration Import State
     const [bpbsFiles, setBpbsFiles] = useState([]); // [{ name, content }]
-    const [bpbsCleanDummy, setBpbsCleanDummy] = useState(false);
+    const [bpbsReconcile, setBpbsReconcile] = useState(false);
+    const [bpbsReading, setBpbsReading] = useState(false);
+    const [bpbsReport, setBpbsReport] = useState(null);
     const [bpbsPreview, setBpbsPreview] = useState(null);
     const [bpbsImportResult, setBpbsImportResult] = useState(null);
     const [bpbsLoading, setBpbsLoading] = useState(false);
@@ -75,8 +78,12 @@ export default function DatabaseManagement() {
 
     const handleBpbsFileChange = async (e) => {
         const selected = Array.from(e.target.files || []);
-        if (!selected.length) return;
+        if (!selected.length || bpbsReading || bpbsLoading) return;
+        e.target.value = "";
+        setBpbsReading(true);
+        setBpbsFiles([]);
         setBpbsPreview(null);
+        setBpbsReport(null);
         setBpbsImportResult(null);
         try {
             const parsed = [];
@@ -86,7 +93,7 @@ export default function DatabaseManagement() {
                     const buf = await file.arrayBuffer();
                     const wb = XLSX.read(buf, { type: "array" });
                     for (const sheetName of wb.SheetNames) {
-                        const csv = XLSX.utils.sheet_to_csv(wb.Sheets[sheetName]);
+                        const csv = XLSX.utils.sheet_to_csv(wb.Sheets[sheetName], { rawNumbers: true });
                         if (csv && csv.trim()) parsed.push({ name: sheetName, content: csv });
                     }
                 } else if (/\.csv$/i.test(file.name)) {
@@ -102,6 +109,8 @@ export default function DatabaseManagement() {
             toast.success(`${parsed.length} sheet/file siap disimulasikan (Dry-Run).`);
         } catch (err) {
             toast.error("Gagal membaca file Excel/CSV: " + (err.message || "format tidak valid"));
+        } finally {
+            setBpbsReading(false);
         }
     };
 
@@ -112,9 +121,10 @@ export default function DatabaseManagement() {
             const res = await api.post("/database/import-bpbs", {
                 files: bpbsFiles,
                 apply,
-                cleanDummy: apply ? bpbsCleanDummy : false
-            });
+                reconcile: bpbsReconcile
+            }, { timeout: apply ? 130000 : 30000 });
             setBpbsPreview(res.data.preview || null);
+            setBpbsReport(res.data.report || null);
             if (apply) {
                 setBpbsImportResult(res.data.imported || null);
                 setBpbsConfirmOpen(false);
@@ -366,13 +376,19 @@ export default function DatabaseManagement() {
     };
 
     // Execute Normalization & Deduplication Cleanup
-    const handleNormalize = async () => {
+    const handleNormalize = async (apply = false) => {
         setIsNormalizing(true);
         const toastId = toast.loading("Menstandarisasi nomor WhatsApp (08...) & merek kanonikal (ASUS, HP, Lenovo)...");
         try {
-            const res = await api.post("/database/normalize-existing");
-            toast.success(res.data.message || "Normalisasi database berhasil!", { id: toastId, duration: 6000 });
-            fetchStats();
+            const res = await api.post("/database/normalize-existing", { dryRun: !apply }, { timeout: 130000 });
+            if (apply) {
+                setNormalizationPreview(null);
+                toast.success(res.data.message || "Normalisasi database berhasil!", { id: toastId, duration: 6000 });
+                fetchStats();
+            } else {
+                setNormalizationPreview(res.data.stats);
+                toast.dismiss(toastId);
+            }
         } catch (err) {
             console.error("Gagal normalisasi database:", err);
             toast.error(err.response?.data?.message || "Gagal melakukan normalisasi database", { id: toastId });
@@ -402,7 +418,7 @@ export default function DatabaseManagement() {
                 <div className="flex flex-wrap items-center gap-2.5">
                     {canMaintain && <button
                         type="button"
-                        onClick={handleNormalize}
+                        onClick={() => handleNormalize()}
                         disabled={isNormalizing}
                         className="inline-flex items-center gap-2 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer disabled:opacity-50"
                         title="Menstandarisasi merek (ASUS, HP, Lenovo), nomor WhatsApp (08...), dan serial number tanpa merusak relasi data"
@@ -801,11 +817,12 @@ export default function DatabaseManagement() {
                                     multiple
                                     accept=".csv,.xlsx,.xls"
                                     onChange={handleBpbsFileChange}
+                                    disabled={bpbsReading || bpbsLoading}
                                     className="hidden"
                                 />
                                 <FileSpreadsheet className="w-7 h-7 text-blue-600 mx-auto mb-1.5" />
                                 <p className="text-xs font-bold text-slate-800">
-                                    {bpbsFiles.length > 0
+                                    {bpbsReading ? "Membaca file…" : bpbsFiles.length > 0
                                         ? `${bpbsFiles.length} sheet/file siap diproses`
                                         : "Pilih file Excel (.xlsx) atau beberapa file CSV bulanan"}
                                 </p>
@@ -817,14 +834,20 @@ export default function DatabaseManagement() {
                             <label className="flex items-start gap-2.5 p-3 rounded-xl border border-amber-200 bg-amber-50/70 cursor-pointer">
                                 <input
                                     type="checkbox"
-                                    checked={bpbsCleanDummy}
-                                    onChange={(e) => setBpbsCleanDummy(e.target.checked)}
+                                    checked={bpbsReconcile}
+                                    disabled={bpbsLoading || bpbsReading}
+                                    onChange={(e) => {
+                                        setBpbsReconcile(e.target.checked);
+                                        setBpbsPreview(null);
+                                        setBpbsReport(null);
+                                        setBpbsImportResult(null);
+                                    }}
                                     className="mt-0.5 w-4 h-4 accent-amber-600 cursor-pointer shrink-0"
                                 />
                                 <div className="text-xs text-amber-900">
-                                    <span className="font-bold block">Bersihkan data dummy servis & pelanggan sebelum impor</span>
+                                    <span className="font-bold block">Rekonsiliasi tiket BPBS yang sudah ada</span>
                                     <span className="text-2xs text-amber-800">
-                                        Hanya menghapus dummy Pelanggan, Perangkat, Tiket, Diagnosis, Log, Invoice, dan Loaner Record. User, Role, Sparepart, Supplier, SOP, Wiki, Presensi, Marketing & Rekrutmen <strong>tidak disentuh</strong>.
+                                        Bandingkan tiket dengan sumber. Terapkan koreksi yang dapat diverifikasi dan tampilkan kasus yang perlu diperiksa.
                                     </span>
                                 </div>
                             </label>
@@ -832,7 +855,7 @@ export default function DatabaseManagement() {
                             <div className="flex flex-wrap gap-2">
                                 <button
                                     type="button"
-                                    disabled={bpbsLoading || !bpbsFiles.length}
+                                    disabled={bpbsLoading || bpbsReading || !bpbsFiles.length}
                                     onClick={() => runBpbsMigrationApi(false)}
                                     className="px-4 py-2.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
                                 >
@@ -840,11 +863,12 @@ export default function DatabaseManagement() {
                                 </button>
                                 <button
                                     type="button"
-                                    disabled={bpbsLoading || !bpbsFiles.length}
+                                    disabled={bpbsLoading || bpbsReading || !bpbsPreview?.validTicketsToImport
+                                        || bpbsPreview.issueCount > 0 || bpbsPreview.missingIntakeDates > 0}
                                     onClick={() => setBpbsConfirmOpen(true)}
                                     className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-all cursor-pointer disabled:opacity-50"
                                 >
-                                    2. Jalankan Impor ke Database
+                                    {bpbsReconcile ? "2. Terapkan Koreksi" : "2. Jalankan Impor"}
                                 </button>
                             </div>
                         </div>
@@ -878,10 +902,47 @@ export default function DatabaseManagement() {
                                     <p className="text-2xs text-slate-500">
                                         Sheet: <strong>{bpbsPreview.sheetsLoaded}</strong> • Kosong dilewati: <strong>{bpbsPreview.skippedEmpty}</strong> • Duplikat digabung: <strong>{bpbsPreview.mergedDuplicates}</strong>
                                     </p>
+                                    {(bpbsPreview.missingIntakeDates > 0 || bpbsPreview.exitsBeforeIntake > 0) && (
+                                        <p className="mt-2 text-xs text-amber-800">
+                                            Tanggal masuk kosong atau tidak valid {bpbsPreview.missingIntakeDates}.
+                                            Tanggal keluar sebelum hari masuk {bpbsPreview.exitsBeforeIntake}.
+                                        </p>
+                                    )}
+                                    {bpbsPreview.issueCount > 0 && (
+                                        <div className="rounded-lg bg-amber-50 p-2 text-amber-900">
+                                            <p>{bpbsPreview.issueCount} baris perlu diperbaiki sebelum menyimpan.</p>
+                                            <ul className="mt-1 max-h-32 overflow-y-auto">
+                                                {bpbsPreview.issues.map(issue => (
+                                                    <li key={`${issue.sheet}-${issue.row}`}>
+                                                        {issue.sheet} · baris {issue.row} · {issue.reason}
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </div>
+                                    )}
+                                    {bpbsReport && (
+                                        <div className="space-y-1 rounded-lg bg-blue-50 p-2 text-blue-900">
+                                            <p>Tiket cocok {bpbsReport.matchedTickets} · Belum ada {bpbsReport.missingTickets}</p>
+                                            <p>Koreksi tiket {bpbsReport.ticketsToUpdate} · Nomor telepon {bpbsReport.customerPhonesToUpdate}</p>
+                                            {bpbsReport.review.length > 0 && (
+                                                <details>
+                                                    <summary className="cursor-pointer">{bpbsReport.review.length} temuan perlu diperiksa</summary>
+                                                    <ul className="mt-1 max-h-36 overflow-y-auto">
+                                                        {bpbsReport.review.map(item => (
+                                                            <li key={`${item.bpbs}-${item.reason}`}>{item.bpbs} · {item.reason}</li>
+                                                        ))}
+                                                    </ul>
+                                                </details>
+                                            )}
+                                        </div>
+                                    )}
                                     {bpbsImportResult && (
                                         <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-emerald-900 text-2xs space-y-0.5">
                                             <p className="font-bold">Impor Selesai:</p>
                                             <p>Pelanggan baru: <strong>{bpbsImportResult.createdCustomers}</strong> • Perangkat baru: <strong>{bpbsImportResult.createdDevices}</strong></p>
+                                            {bpbsImportResult.customerConflicts?.length > 0 && (
+                                                <p>Identitas pelanggan perlu dikonfirmasi untuk BPBS {bpbsImportResult.customerConflicts.join(", ")}.</p>
+                                            )}
                                             <p>Tiket baru: <strong>{bpbsImportResult.createdTickets}</strong> • Diagnosis: <strong>{bpbsImportResult.createdDiagnoses}</strong> • Dilewati (sudah ada): <strong>{bpbsImportResult.skippedExisting}</strong></p>
                                         </div>
                                     )}
@@ -894,15 +955,29 @@ export default function DatabaseManagement() {
 
             <ConfirmModal
                 isOpen={bpbsConfirmOpen}
-                title="Jalankan Impor Migrasi BPBS?"
-                message={bpbsCleanDummy
-                    ? `PERHATIAN: Data dummy servis & pelanggan saat ini akan dibersihkan terlebih dahulu (User, Role, Sparepart, Supplier, SOP, Wiki, Presensi tetap aman), lalu ${bpbsFiles.length} sheet/file BPBS akan diimpor ke database. Lanjutkan?`
-                    : `${bpbsFiles.length} sheet/file BPBS akan diimpor secara idempoten ke database (nomor BPBS yang sudah ada akan dilewati). Lanjutkan?`}
-                confirmText={bpbsCleanDummy ? "Ya, Bersihkan Dummy & Impor" : "Ya, Impor Sekarang"}
+                title={bpbsReconcile ? "Terapkan Koreksi BPBS?" : "Jalankan Impor Migrasi BPBS?"}
+                message={bpbsReconcile
+                    ? "Sistem memeriksa ulang sumber dan memperbarui koreksi yang dapat diverifikasi."
+                    : `${bpbsFiles.length} sheet/file akan diproses. Tiket yang sudah ada dipertahankan.`}
+                confirmText={bpbsReconcile ? "Terapkan Koreksi" : "Impor Sekarang"}
                 onCancel={() => setBpbsConfirmOpen(false)}
                 onConfirm={() => runBpbsMigrationApi(true)}
                 loading={bpbsLoading}
-                variant={bpbsCleanDummy ? "warning" : "primary"}
+                variant={bpbsReconcile ? "warning" : "primary"}
+            />
+
+            <ConfirmModal
+                isOpen={Boolean(normalizationPreview)}
+                title="Terapkan Normalisasi Data?"
+                message={normalizationPreview && (
+                    `Baris yang akan diperbarui ${Object.entries(normalizationPreview)
+                        .filter(([key]) => key.endsWith("Updated"))
+                        .reduce((total, [, count]) => total + count, 0)}. Merek duplikat yang akan digabung ${normalizationPreview.brandsMerged}.`
+                )}
+                confirmText="Terapkan Normalisasi"
+                onCancel={() => setNormalizationPreview(null)}
+                onConfirm={() => handleNormalize(true)}
+                loading={isNormalizing}
             />
 
             {/* Bottom Maintenance / Housekeeping Card */}

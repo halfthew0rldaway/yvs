@@ -5,21 +5,19 @@
  * Menggunakan role "pimpinan" (Owner / Manajerial di arsitektur Serv.io)
  * agar memiliki akses penuh dan self-service ubah kata sandi di Web & Mobile.
  * 
- * Mendukung override password via environment variable:
- * - STAGING_OWNER_ARNI_PASSWORD (default: "ownerArni2026!")
- * - STAGING_OWNER_VIVERO_PASSWORD (default: "ownerVivero2026!")
- * atau STAGING_OWNER_PASSWORD sebagai fallback global.
+ * Kata sandi privat diperlukan saat membuat atau merotasi akun.
  */
 
 const bcrypt = require("bcrypt");
 const { PrismaClient } = require("@prisma/client");
+const { isPublicDemoPassword } = require("../src/utils/stagingAccess");
 
 const prisma = new PrismaClient();
 
 async function syncOwnerUsers() {
     console.log("👑 [STAGING-OWNER] Memulai sinkronisasi / perbaikan akun Owner staging...");
 
-    const defaultFallbackPassword = process.env.STAGING_OWNER_PASSWORD || "password123";
+    const defaultFallbackPassword = process.env.STAGING_OWNER_PASSWORD;
     const arniPasswordRaw = process.env.STAGING_OWNER_ARNI_PASSWORD || defaultFallbackPassword;
     const viveroPasswordRaw = process.env.STAGING_OWNER_VIVERO_PASSWORD || defaultFallbackPassword;
 
@@ -76,7 +74,14 @@ async function syncOwnerUsers() {
                 }
             });
 
-            const hashedPassword = await bcrypt.hash(owner.rawPassword, 10);
+            const rotate = process.env.ROTATE_STAGING_OWNER_PASSWORDS === "true";
+            let hashedPassword;
+            if (!existing || rotate) {
+                if (!owner.rawPassword || owner.rawPassword.length < 12 || isPublicDemoPassword(owner.rawPassword)) {
+                    throw new Error(`Atur kata sandi staging pribadi untuk ${owner.username} (minimal 12 karakter).`);
+                }
+                hashedPassword = await bcrypt.hash(owner.rawPassword, 10);
+            }
 
             if (existing) {
                 // Update / perbaiki username, role, nama jika belum sesuai
@@ -89,7 +94,7 @@ async function syncOwnerUsers() {
                         role: "pimpinan", // pastikan role pimpinan
                         // Preserve existing passwords on routine deploys. Rotate only
                         // when an operator explicitly requests it.
-                        ...(process.env.ROTATE_STAGING_OWNER_PASSWORDS === "true"
+                        ...(rotate
                             ? { password: hashedPassword }
                             : {})
                     }
@@ -109,7 +114,7 @@ async function syncOwnerUsers() {
                 console.log(`✨ [STAGING-OWNER] Akun '${owner.username}' (${created.email}) berhasil dibuat (Role: ${created.role}).`);
             }
         } catch (err) {
-            console.error(`⚠️ [STAGING-OWNER] Gagal menyinkronkan akun '${owner.username}':`, err.message);
+            throw new Error(`Gagal menyinkronkan akun staging ${owner.username}: ${err.message}`);
         }
     }
 
