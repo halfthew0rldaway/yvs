@@ -372,14 +372,17 @@ model Supplier {
 }
 
 model Sparepart {
-  id          Int    @id @default(autoincrement())
-  brand_id    Int?
-  supplier_id Int?
-  kategori    String @default("Umum") // Laptop, Desktop, Printer, Umum
-  nama        String
-  stok        Int    @default(0)
-  harga_beli  Float  @default(0) // Harga modal / HPP
-  harga       Float // Harga jual
+  id                   Int     @id @default(autoincrement())
+  brand_id             Int?
+  supplier_id          Int?
+  kategori             String  @default("Umum") // Laptop, Desktop, Printer, Aksesoris, Umum
+  sub_kategori         String? @db.VarChar(80) // Jenis detail: Adaptor, Baterai, Kabel, Harddisk & SSD, Tinta & Pita, dll.
+  lokasi_rak           String? @default("PUSAT") @db.VarChar(80) // Lokasi gudang/cabang: PUSAT, BCP, CIBUBUR, BSQ, KARAWACI, dll.
+  tahun_masuk_terakhir Int? // Tahun masuk stok terbaru (untuk filter kesegaran stok)
+  nama                 String
+  stok                 Int     @default(0)
+  harga_beli           Float   @default(0) // Harga modal / HPP
+  harga                Float // Harga jual
 
   // Fitur Garansi Distributor & Skenario Perhitungan
   has_garansi_distri         Boolean @default(false)
@@ -400,6 +403,9 @@ model Sparepart {
   @@index([brand_id])
   @@index([supplier_id])
   @@index([kategori])
+  @@index([sub_kategori])
+  @@index([lokasi_rak])
+  @@index([tahun_masuk_terakhir])
   @@index([has_garansi_distri])
 }
 

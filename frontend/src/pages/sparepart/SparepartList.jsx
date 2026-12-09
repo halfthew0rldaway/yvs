@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo, useDeferredValue, useTransition, useCallb
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import api from "../../services/api";
-import { Plus, Edit2, Trash2, Wrench, Search, Filter, ArrowUpDown, ChevronLeft, ChevronRight, PackagePlus, History, DollarSign, AlertTriangle, CheckCircle, ExternalLink, X, TrendingUp, Download, Calendar, Building2, FileSpreadsheet, ShoppingCart, Bell, Send, MessageCircle, RotateCcw, QrCode, Camera, ShieldCheck, Award } from "lucide-react";
+import { Plus, Edit2, Trash2, Wrench, Search, Filter, ArrowUpDown, ChevronLeft, ChevronRight, PackagePlus, History, DollarSign, AlertTriangle, CheckCircle, ExternalLink, X, TrendingUp, Download, Calendar, Building2, FileSpreadsheet, ShoppingCart, Bell, Send, MessageCircle, RotateCcw, QrCode, Camera, ShieldCheck, Award, MapPin, Layers } from "lucide-react";
 import ConfirmModal from "../../components/ConfirmModal";
 import TableContainer from "../../components/common/TableContainer";
 import Pagination from "../../components/common/Pagination";
@@ -17,6 +17,23 @@ import FilterPopover from "../../components/FilterPopover";
 function formatRupiah(num) {
     return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0 }).format(num || 0);
 }
+
+function formatSparepartDisplayName(s) {
+    const nama = (s?.nama || "").trim();
+    const brand = s?.brand?.nama && s.brand.nama.toLowerCase() !== "lainnya" ? s.brand.nama.trim() : "";
+    if (!brand) return nama;
+    const escapedBrand = brand.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (new RegExp(`\\b${escapedBrand}\\b`, "i").test(nama)) return nama;
+    return `${brand} ${nama}`;
+}
+
+const PERIOD_LABELS = {
+    all: "Semua Periode",
+    active_2024: "Aktif (2024–2026)",
+    mid_2020: "Menengah (2020–2023)",
+    legacy_old: "Stok Lama (< 2020)",
+    no_year: "Tanpa Tahun"
+};
 
 export default function SparepartList() {
     const navigate = useNavigate();
@@ -50,10 +67,12 @@ export default function SparepartList() {
     const initialSearch = searchParams.get("search") || searchParams.get("q") || "";
     const [searchQuery, setSearchQuery] = useState(initialSearch);
     const [selectedCategories, setSelectedCategories] = useState([]);
+    const [selectedSubCategories, setSelectedSubCategories] = useState([]);
     const [selectedBrands, setSelectedBrands] = useState([]);
-    const [stockStatusFilter, setStockStatusFilter] = useState("all"); // 'all', 'low', 'out'
+    const [locationFilter, setLocationFilter] = useState("all");
+    const [periodFilter, setPeriodFilter] = useState("all");
+    const [stockStatusFilter, setStockStatusFilter] = useState("all"); // 'all', 'low', 'out', 'available'
     const [isFilterOpen, setIsFilterOpen] = useState(false);
-    const [isBrandFilterOpen, setIsBrandFilterOpen] = useState(false);
     const [sortBy, setSortBy] = useState("nama_asc");
 
     // Sync search query when URL parameters change (e.g. from global scanner or external QR tap)
@@ -95,12 +114,12 @@ export default function SparepartList() {
 
     // Pagination State
     const [currentPage, setCurrentPage] = useState(1);
-    const itemsPerPage = 10;
+    const [itemsPerPage, setItemsPerPage] = useState(20);
 
     // Reset pagination to page 1 whenever filters change
     useEffect(() => {
         setCurrentPage(1);
-    }, [searchQuery, selectedCategories, selectedBrands, sortBy]);
+    }, [searchQuery, selectedCategories, selectedSubCategories, selectedBrands, locationFilter, periodFilter, stockStatusFilter, sortBy]);
 
     useEffect(() => {
         fetchSpareparts();
@@ -284,33 +303,93 @@ export default function SparepartList() {
     // Deferred search input value for non-blocking 60 FPS typing
     const deferredSearchQuery = useDeferredValue(searchQuery);
 
-    // Memoize category and brand aggregations from dataset
-    const { categories, brands } = useMemo(() => {
+    // Memoize category, sub-category, location, and brand aggregations from dataset
+    const { categories, subCategories, locations, brands } = useMemo(() => {
         const categoriesRaw = new Set();
+        const subCategoriesRaw = new Set();
+        const locationsCount = new Map();
         const brandsRaw = new Set();
         spareparts.forEach(s => {
             if (s.kategori) {
                 s.kategori.split(',').map(c => c.trim()).forEach(c => categoriesRaw.add(c));
             }
+            if (s.sub_kategori) subCategoriesRaw.add(s.sub_kategori);
+            const loc = (s.lokasi_rak || "PUSAT").trim().toUpperCase();
+            locationsCount.set(loc, (locationsCount.get(loc) || 0) + 1);
             if (s.brand?.nama) brandsRaw.add(s.brand.nama);
         });
+        const sortedLocations = Array.from(locationsCount.entries())
+            .sort((a, b) => {
+                if (a[0] === "PUSAT") return -1;
+                if (b[0] === "PUSAT") return 1;
+                return b[1] - a[1];
+            })
+            .map(([name, count]) => ({ name, count }));
         return {
             categories: Array.from(categoriesRaw).sort(),
+            subCategories: Array.from(subCategoriesRaw).sort(),
+            locations: sortedLocations,
             brands: Array.from(brandsRaw).sort()
         };
     }, [spareparts]);
 
+    const hasActiveFilters = Boolean(
+        deferredSearchQuery.trim() ||
+        stockStatusFilter !== "all" ||
+        locationFilter !== "all" ||
+        periodFilter !== "all" ||
+        selectedCategories.length > 0 ||
+        selectedSubCategories.length > 0 ||
+        selectedBrands.length > 0
+    );
+
+    const activePopoverCount =
+        (stockStatusFilter !== "all" ? 1 : 0) +
+        (locationFilter !== "all" ? 1 : 0) +
+        (periodFilter !== "all" ? 1 : 0) +
+        selectedCategories.length +
+        selectedSubCategories.length +
+        selectedBrands.length;
+
+    function resetAllFilters() {
+        setStockStatusFilter("all");
+        setLocationFilter("all");
+        setPeriodFilter("all");
+        setSelectedCategories([]);
+        setSelectedSubCategories([]);
+        setSelectedBrands([]);
+    }
+
     // Apply Filter & Sort with useMemo
     const processedSpareparts = useMemo(() => {
-        const query = (deferredSearchQuery || "").toLowerCase();
+        const query = (deferredSearchQuery || "").trim().toLowerCase();
         let filtered = spareparts.filter(s => {
-            const brandNameStr = s.brand?.nama && s.brand.nama.toLowerCase() !== "lainnya" ? s.brand.nama + " " : "";
-            const fullName = brandNameStr + (s.nama || "");
-            const matchSearch = !query || fullName.toLowerCase().includes(query);
+            const fullName = formatSparepartDisplayName(s);
+            const matchSearch = !query ||
+                fullName.toLowerCase().includes(query) ||
+                (s.sub_kategori || "").toLowerCase().includes(query) ||
+                (s.lokasi_rak || "").toLowerCase().includes(query) ||
+                (s.supplier?.nama || s.distributor_nama || "").toLowerCase().includes(query);
             const itemCats = s.kategori ? s.kategori.split(',').map(c => c.trim()) : [];
             const matchCategory = selectedCategories.length === 0 || selectedCategories.some(c => itemCats.includes(c));
+            const matchSubCategory = selectedSubCategories.length === 0 || (s.sub_kategori && selectedSubCategories.includes(s.sub_kategori));
             const matchBrand = selectedBrands.length === 0 || (s.brand && selectedBrands.includes(s.brand.nama));
-            
+
+            const loc = (s.lokasi_rak || "PUSAT").trim().toUpperCase();
+            const matchLocation = locationFilter === "all" || loc === locationFilter;
+
+            const yr = s.tahun_masuk_terakhir || null;
+            let matchPeriod = true;
+            if (periodFilter === "active_2024") {
+                matchPeriod = yr !== null && yr >= 2024;
+            } else if (periodFilter === "mid_2020") {
+                matchPeriod = yr !== null && yr >= 2020 && yr <= 2023;
+            } else if (periodFilter === "legacy_old") {
+                matchPeriod = yr !== null && yr < 2020;
+            } else if (periodFilter === "no_year") {
+                matchPeriod = yr === null;
+            }
+
             let matchStock = true;
             if (stockStatusFilter === "low") {
                 matchStock = s.stok > 0 && s.stok <= 5;
@@ -320,14 +399,12 @@ export default function SparepartList() {
                 matchStock = s.stok > 5;
             }
 
-            return matchSearch && matchCategory && matchBrand && matchStock;
+            return matchSearch && matchCategory && matchSubCategory && matchBrand && matchLocation && matchPeriod && matchStock;
         });
 
         return filtered.sort((a, b) => {
-            const aBrandStr = a.brand?.nama && a.brand.nama.toLowerCase() !== "lainnya" ? a.brand.nama + " " : "";
-            const bBrandStr = b.brand?.nama && b.brand.nama.toLowerCase() !== "lainnya" ? b.brand.nama + " " : "";
-            const aName = aBrandStr + (a.nama || "");
-            const bName = bBrandStr + (b.nama || "");
+            const aName = formatSparepartDisplayName(a);
+            const bName = formatSparepartDisplayName(b);
             switch (sortBy) {
                 case "nama_asc": return aName.localeCompare(bName);
                 case "nama_desc": return bName.localeCompare(aName);
@@ -335,17 +412,18 @@ export default function SparepartList() {
                 case "stok_desc": return (b.stok || 0) - (a.stok || 0);
                 case "harga_asc": return (a.harga || 0) - (b.harga || 0);
                 case "harga_desc": return (b.harga || 0) - (a.harga || 0);
+                case "tahun_desc": return (b.tahun_masuk_terakhir || 0) - (a.tahun_masuk_terakhir || 0);
                 default: return 0;
             }
         });
-    }, [spareparts, deferredSearchQuery, selectedCategories, selectedBrands, stockStatusFilter, sortBy]);
+    }, [spareparts, deferredSearchQuery, selectedCategories, selectedSubCategories, selectedBrands, locationFilter, periodFilter, stockStatusFilter, sortBy]);
 
     // Apply Pagination
     const totalPages = Math.ceil(processedSpareparts.length / itemsPerPage) || 1;
     const startIndex = (currentPage - 1) * itemsPerPage;
     const paginatedSpareparts = processedSpareparts.slice(startIndex, startIndex + itemsPerPage);
 
-    // Summary Metrics with useMemo
+    // Summary Metrics with useMemo (reflects active filters for instant auditability)
     const { totalInventoryValue, totalPotentialRevenue, totalUnitsInStock, lowStockCount, outOfStockCount } = useMemo(() => {
         let invVal = 0;
         let potRev = 0;
@@ -353,9 +431,9 @@ export default function SparepartList() {
         let low = 0;
         let out = 0;
 
-        for (const s of spareparts) {
+        for (const s of processedSpareparts) {
             const stok = s.stok || 0;
-            const hargaBeli = s.harga_beli || s.harga * 0.7 || 0;
+            const hargaBeli = s.harga_beli ?? (s.harga ? Math.round(s.harga * 0.7) : 0);
             invVal += hargaBeli * stok;
             potRev += (s.harga || 0) * stok;
             units += stok;
@@ -370,7 +448,7 @@ export default function SparepartList() {
             lowStockCount: low,
             outOfStockCount: out
         };
-    }, [spareparts]);
+    }, [processedSpareparts]);
 
     // Global Restock Filtering & KPI Calculations
     const uniqueSuppliers = Array.from(new Set(
@@ -484,8 +562,10 @@ export default function SparepartList() {
                             <Wrench className="w-4 h-4" />
                         </div>
                     </div>
-                    <h3 className="text-base xs:text-lg sm:text-xl font-bold text-slate-900 tabular-nums tracking-tight truncate">{spareparts.length} Jenis</h3>
-                    <p className="text-xs text-slate-500 mt-1 truncate">Total {totalUnitsInStock} unit fisik di gudang</p>
+                    <h3 className="text-base xs:text-lg sm:text-xl font-bold text-slate-900 tabular-nums tracking-tight truncate">{processedSpareparts.length.toLocaleString("id-ID")} Jenis</h3>
+                    <p className="text-xs text-slate-500 mt-1 truncate">
+                        Total {totalUnitsInStock.toLocaleString("id-ID")} unit fisik{hasActiveFilters ? " (terfilter)" : " di gudang"}
+                    </p>
                 </div>
 
                 {isAdmin ? (
@@ -609,16 +689,76 @@ export default function SparepartList() {
                             isOpen={isFilterOpen}
                             onToggle={() => setIsFilterOpen((v) => !v)}
                             onClose={() => setIsFilterOpen(false)}
-                            activeCount={(stockStatusFilter !== "all" ? 1 : 0) + selectedCategories.length + selectedBrands.length}
-                            onReset={() => {
-                                setStockStatusFilter("all");
-                                setSelectedCategories([]);
-                                setSelectedBrands([]);
-                            }}
+                            activeCount={activePopoverCount}
+                            onReset={resetAllFilters}
                             title="Filter Sparepart"
-                            subtitle="Saring berdasarkan status stok, kategori, dan merek"
-                            panelClassName="sm:w-[580px]"
+                            subtitle="Saring berdasarkan lokasi, periode masuk, jenis barang, status stok, kategori, dan merek"
+                            panelClassName="sm:w-[680px]"
                         >
+                            {/* Location / Branch Filter */}
+                            {locations.length > 1 && (
+                                <div className="space-y-2 pb-3 border-b border-slate-200/70">
+                                    <span className="text-2xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                                        <MapPin className="w-3 h-3 text-blue-600" />
+                                        Lokasi / Cabang
+                                    </span>
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                        <button
+                                            type="button"
+                                            onClick={() => setLocationFilter("all")}
+                                            className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                                                locationFilter === "all"
+                                                    ? "bg-blue-600 text-white shadow-xs"
+                                                    : "bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100"
+                                            }`}
+                                        >
+                                            <span>Semua Lokasi</span>
+                                        </button>
+                                        {locations.map(loc => (
+                                            <button
+                                                key={loc.name}
+                                                type="button"
+                                                onClick={() => setLocationFilter(loc.name)}
+                                                className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                                                    locationFilter === loc.name
+                                                        ? "bg-blue-600 text-white shadow-xs"
+                                                        : "bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100"
+                                                }`}
+                                            >
+                                                <span>{loc.name}</span>
+                                                <span className={`px-1.5 py-0.5 rounded-md text-2xs font-bold tabular-nums leading-none ${
+                                                    locationFilter === loc.name ? "bg-white/20 text-white" : "bg-slate-200/80 text-slate-700"
+                                                }`}>{loc.count}</span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Period / Stock Freshness Filter */}
+                            <div className="space-y-2 pb-3 border-b border-slate-200/70">
+                                <span className="text-2xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                                    <Calendar className="w-3 h-3 text-blue-600" />
+                                    Periode Masuk Terakhir
+                                </span>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    {Object.entries(PERIOD_LABELS).map(([key, label]) => (
+                                        <button
+                                            key={key}
+                                            type="button"
+                                            onClick={() => setPeriodFilter(key)}
+                                            className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                                                periodFilter === key
+                                                    ? "bg-blue-600 text-white shadow-xs"
+                                                    : "bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100"
+                                            }`}
+                                        >
+                                            <span>{label}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
                             {/* Stock Status */}
                             <div className="space-y-2">
                                 <span className="text-2xs font-bold text-slate-500 uppercase tracking-wider block">
@@ -652,7 +792,7 @@ export default function SparepartList() {
                                         <span>Menipis (1–5)</span>
                                         <span className={`px-1.5 py-0.5 rounded-md text-2xs font-bold tabular-nums leading-none ${
                                             stockStatusFilter === "low" ? "bg-white/20 text-white" : "bg-amber-200/70 text-amber-900"
-                                        }`}>{lowStockCount}</span>
+                                        }`}>{spareparts.filter(s => (s.stok || 0) > 0 && (s.stok || 0) <= 5).length}</span>
                                     </button>
                                     <button
                                         type="button"
@@ -666,7 +806,7 @@ export default function SparepartList() {
                                         <span>Stok Habis</span>
                                         <span className={`px-1.5 py-0.5 rounded-md text-2xs font-bold tabular-nums leading-none ${
                                             stockStatusFilter === "out" ? "bg-white/20 text-white" : "bg-red-200/70 text-red-800"
-                                        }`}>{outOfStockCount}</span>
+                                        }`}>{spareparts.filter(s => (s.stok || 0) === 0).length}</span>
                                     </button>
                                     <button
                                         type="button"
@@ -685,8 +825,40 @@ export default function SparepartList() {
                                 </div>
                             </div>
 
-                            {/* Category & Brand Grid */}
-                            <div className="pt-3 border-t border-slate-200/70 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            {/* Sub-Category, Category & Brand Grid */}
+                            <div className="pt-3 border-t border-slate-200/70 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                {subCategories.length > 0 && (
+                                    <div className="space-y-2">
+                                        <div className="flex items-center justify-between">
+                                            <span className="text-2xs font-bold text-slate-500 uppercase tracking-wider">
+                                                Jenis {selectedSubCategories.length > 0 && `(${selectedSubCategories.length})`}
+                                            </span>
+                                            {selectedSubCategories.length > 0 && (
+                                                <button type="button" onClick={() => setSelectedSubCategories([])} className="text-2xs font-semibold text-rose-600 hover:underline cursor-pointer">
+                                                    Hapus
+                                                </button>
+                                            )}
+                                        </div>
+                                        <div className="max-h-44 overflow-y-auto custom-scrollbar space-y-1 pr-1">
+                                            {subCategories.map(sc => (
+                                                <label key={sc} className="flex items-center gap-2 px-2 py-1.5 hover:bg-slate-50 rounded-lg cursor-pointer transition-colors">
+                                                    <input
+                                                        type="checkbox"
+                                                        className="w-3.5 h-3.5 rounded accent-blue-600 cursor-pointer shrink-0"
+                                                        checked={selectedSubCategories.includes(sc)}
+                                                        onChange={() => {
+                                                            setSelectedSubCategories(prev =>
+                                                                prev.includes(sc) ? prev.filter(x => x !== sc) : [...prev, sc]
+                                                            );
+                                                        }}
+                                                    />
+                                                    <span className="text-xs font-medium text-slate-700 truncate">{sc}</span>
+                                                </label>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+
                                 <div className="space-y-2">
                                     <div className="flex items-center justify-between">
                                         <span className="text-2xs font-bold text-slate-500 uppercase tracking-wider">
@@ -700,10 +872,10 @@ export default function SparepartList() {
                                     </div>
                                     <div className="max-h-44 overflow-y-auto custom-scrollbar space-y-1 pr-1">
                                         {categories.map(c => (
-                                            <label key={c} className="flex items-center gap-2.5 px-2 py-1.5 hover:bg-slate-50 rounded-lg cursor-pointer transition-colors">
+                                            <label key={c} className="flex items-center gap-2 px-2 py-1.5 hover:bg-slate-50 rounded-lg cursor-pointer transition-colors">
                                                 <input
                                                     type="checkbox"
-                                                    className="w-3.5 h-3.5 rounded accent-blue-600 cursor-pointer"
+                                                    className="w-3.5 h-3.5 rounded accent-blue-600 cursor-pointer shrink-0"
                                                     checked={selectedCategories.includes(c)}
                                                     onChange={() => {
                                                         setSelectedCategories(prev =>
@@ -730,10 +902,10 @@ export default function SparepartList() {
                                     </div>
                                     <div className="max-h-44 overflow-y-auto custom-scrollbar space-y-1 pr-1">
                                         {brands.map(b => (
-                                            <label key={b} className="flex items-center gap-2.5 px-2 py-1.5 hover:bg-slate-50 rounded-lg cursor-pointer transition-colors">
+                                            <label key={b} className="flex items-center gap-2 px-2 py-1.5 hover:bg-slate-50 rounded-lg cursor-pointer transition-colors">
                                                 <input
                                                     type="checkbox"
-                                                    className="w-3.5 h-3.5 rounded accent-blue-600 cursor-pointer"
+                                                    className="w-3.5 h-3.5 rounded accent-blue-600 cursor-pointer shrink-0"
                                                     checked={selectedBrands.includes(b)}
                                                     onChange={() => {
                                                         setSelectedBrands(prev =>
@@ -761,6 +933,7 @@ export default function SparepartList() {
                             >
                                 <option value="nama_asc">Nama (A–Z)</option>
                                 <option value="nama_desc">Nama (Z–A)</option>
+                                <option value="tahun_desc">Masuk Terbaru</option>
                                 <option value="stok_asc">Stok (Terkecil)</option>
                                 <option value="stok_desc">Stok (Terbanyak)</option>
                                 <option value="harga_asc">Harga (Termurah)</option>
@@ -771,9 +944,27 @@ export default function SparepartList() {
                 </div>
 
                 {/* Compact Active Filter Chips */}
-                {(stockStatusFilter !== "all" || selectedCategories.length > 0 || selectedBrands.length > 0) && (
+                {activePopoverCount > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 text-xs">
                         <span className="text-2xs font-semibold text-slate-400 uppercase tracking-wider mr-1">Aktif:</span>
+                        {locationFilter !== "all" && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold text-2xs">
+                                <MapPin className="w-3 h-3" />
+                                <span>Lokasi: {locationFilter}</span>
+                                <button type="button" onClick={() => setLocationFilter("all")} className="hover:text-indigo-950 cursor-pointer">
+                                    <X className="w-3 h-3" />
+                                </button>
+                            </span>
+                        )}
+                        {periodFilter !== "all" && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-2xs">
+                                <Calendar className="w-3 h-3" />
+                                <span>{PERIOD_LABELS[periodFilter]}</span>
+                                <button type="button" onClick={() => setPeriodFilter("all")} className="hover:text-emerald-950 cursor-pointer">
+                                    <X className="w-3 h-3" />
+                                </button>
+                            </span>
+                        )}
                         {stockStatusFilter !== "all" && (
                             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-semibold text-2xs">
                                 <span>
@@ -784,6 +975,15 @@ export default function SparepartList() {
                                 </button>
                             </span>
                         )}
+                        {selectedSubCategories.map(sc => (
+                            <span key={sc} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 border border-sky-200 font-semibold text-2xs">
+                                <Layers className="w-3 h-3" />
+                                <span>{sc}</span>
+                                <button type="button" onClick={() => setSelectedSubCategories(prev => prev.filter(x => x !== sc))} className="hover:text-sky-900 cursor-pointer">
+                                    <X className="w-3 h-3" />
+                                </button>
+                            </span>
+                        ))}
                         {selectedCategories.map(c => (
                             <span key={c} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 font-semibold text-2xs">
                                 <span>Kategori: {c}</span>
@@ -802,11 +1002,7 @@ export default function SparepartList() {
                         ))}
                         <button
                             type="button"
-                            onClick={() => {
-                                setStockStatusFilter("all");
-                                setSelectedCategories([]);
-                                setSelectedBrands([]);
-                            }}
+                            onClick={resetAllFilters}
                             className="ml-auto inline-flex items-center gap-1 px-2 py-1 rounded-lg text-2xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                         >
                             <RotateCcw className="w-3 h-3" />
@@ -873,10 +1069,23 @@ export default function SparepartList() {
                                                     <div className="flex items-center gap-1.5">
                                                         <span className="text-3xs font-mono text-slate-400 shrink-0">#{startIndex + i + 1}</span>
                                                         <p className="font-bold text-sm text-slate-900 truncate">
-                                                            {brandName ? `${brandName} ` : ""}{s.nama}
+                                                            {formatSparepartDisplayName(s)}
                                                         </p>
                                                     </div>
-                                                    <p className="text-3xs text-slate-500 mt-0.5">{s.kategori}</p>
+                                                    <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                                                        <span className="text-2xs text-slate-500">{s.sub_kategori ? `${s.sub_kategori} · ${s.kategori}` : s.kategori}</span>
+                                                        {s.lokasi_rak && (
+                                                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200/70 text-2xs font-semibold">
+                                                                <MapPin className="w-2.5 h-2.5 shrink-0" />
+                                                                {s.lokasi_rak}
+                                                            </span>
+                                                        )}
+                                                        {s.tahun_masuk_terakhir && (
+                                                            <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-2xs font-medium tabular-nums">
+                                                                {s.tahun_masuk_terakhir}
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                 </div>
                                                 <span className={`shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-3xs font-bold border whitespace-nowrap ${
                                                     s.stok <= 2
@@ -1023,9 +1232,20 @@ export default function SparepartList() {
                                         >
                                             <td className="px-6 py-4 text-slate-500">{startIndex + i + 1}</td>
                                             <td className="px-6 py-4">
-                                                <p className="font-medium text-slate-900">{(s.brand?.nama && s.brand.nama.toLowerCase() !== "lainnya" ? s.brand.nama + " " : "") + s.nama}</p>
+                                                <p className="font-medium text-slate-900 max-w-md truncate" title={formatSparepartDisplayName(s)}>{formatSparepartDisplayName(s)}</p>
                                                 <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                                                    <p className="text-xs text-slate-500">{s.kategori}</p>
+                                                    <p className="text-xs text-slate-500">{s.sub_kategori ? `${s.sub_kategori} · ${s.kategori}` : s.kategori}</p>
+                                                    {s.lokasi_rak && (
+                                                        <span className="inline-flex items-center gap-1 text-2xs text-indigo-700 bg-indigo-50 border border-indigo-200/70 px-1.5 py-0.5 rounded-md font-semibold">
+                                                            <MapPin className="w-2.5 h-2.5 shrink-0" />
+                                                            {s.lokasi_rak}
+                                                        </span>
+                                                    )}
+                                                    {s.tahun_masuk_terakhir && (
+                                                        <span className="inline-flex items-center text-2xs text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded-md font-medium tabular-nums">
+                                                            {s.tahun_masuk_terakhir}
+                                                        </span>
+                                                    )}
                                                     {(s.supplier?.nama || s.distributor_nama) && (
                                                         <span className="inline-flex items-center gap-1 text-2xs text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded-md font-medium">
                                                             <Building2 className="w-3 h-3 text-slate-400" />

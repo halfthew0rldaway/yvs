@@ -136,6 +136,17 @@ async function main() {
                 await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN forwarded_from_id INT NULL;`).catch(() => {});
             });
         }
+        for (const tbl of ["Sparepart", "sparepart"]) {
+            await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN IF NOT EXISTS sub_kategori VARCHAR(80) NULL;`).catch(async () => {
+                await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN sub_kategori VARCHAR(80) NULL;`).catch(() => {});
+            });
+            await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN IF NOT EXISTS lokasi_rak VARCHAR(80) NULL DEFAULT 'PUSAT';`).catch(async () => {
+                await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN lokasi_rak VARCHAR(80) NULL DEFAULT 'PUSAT';`).catch(() => {});
+            });
+            await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN IF NOT EXISTS tahun_masuk_terakhir INT NULL;`).catch(async () => {
+                await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN tahun_masuk_terakhir INT NULL;`).catch(() => {});
+            });
+        }
     } catch (e) {
         // Kolom sudah ada atau variasi casing diabaikan
     }

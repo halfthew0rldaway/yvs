@@ -63,7 +63,9 @@ export default function SparepartForm() {
         brand_id: "", 
         supplier_id: "",
         nama: "", 
-        kategori: "Umum", 
+        kategori: "Umum",
+        sub_kategori: "",
+        lokasi_rak: "PUSAT",
         stok: "", 
         harga: "", 
         harga_beli: "",
@@ -114,7 +116,9 @@ export default function SparepartForm() {
                             brand_id: sp.brand_id ? String(sp.brand_id) : "", 
                             supplier_id: sp.supplier_id ? String(sp.supplier_id) : "",
                             nama: sp.nama, 
-                            kategori: sp.kategori || "Umum", 
+                            kategori: sp.kategori || "Umum",
+                            sub_kategori: sp.sub_kategori || "",
+                            lokasi_rak: sp.lokasi_rak || "PUSAT",
                             stok: String(sp.stok), 
                             harga: String(sp.harga),
                             harga_beli: sp.harga_beli ? String(sp.harga_beli) : "",
@@ -497,6 +501,34 @@ export default function SparepartForm() {
                                     required
                                 />
                                 <p className="text-2xs text-slate-400 mt-1">Jangan ulangi nama merek di kolom ini (cukup seri/model).</p>
+                            </div>
+
+                            {/* Jenis / Sub-Kategori & Lokasi */}
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+                                    <Layers className="w-3.5 h-3.5 text-blue-600" />
+                                    <span>Jenis / Sub-Kategori</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    value={form.sub_kategori}
+                                    onChange={(e) => setForm({ ...form, sub_kategori: e.target.value })}
+                                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all placeholder:text-slate-400"
+                                    placeholder="Contoh: Adaptor, Baterai, Kabel, Harddisk & SSD"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+                                    <MapPin className="w-3.5 h-3.5 text-blue-600" />
+                                    <span>Lokasi / Cabang</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    value={form.lokasi_rak}
+                                    onChange={(e) => setForm({ ...form, lokasi_rak: e.target.value })}
+                                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all placeholder:text-slate-400"
+                                    placeholder="Contoh: PUSAT, BCP, CIBUBUR"
+                                />
                             </div>
 
                             {/* Kompatibilitas Perangkat */}

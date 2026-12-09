@@ -22,7 +22,7 @@ function computeSyncedInvoiceTotals(existingInvoice, biayaSparepart) {
 // Mengambil seluruh data sparepart
 async function getAll(req, res) {
     try {
-        const { search, brand_id, kategori, stokStatus, sortBy, sortOrder } = req.query;
+        const { search, brand_id, kategori, sub_kategori, lokasi_rak, stokStatus, sortBy, sortOrder } = req.query;
         const { isPaginated, page, limit, skip } = parsePagination(req.query);
         const where = {};
 
@@ -30,6 +30,8 @@ async function getAll(req, res) {
             where.OR = [
                 { nama: { contains: search } },
                 { kategori: { contains: search } },
+                { sub_kategori: { contains: search } },
+                { lokasi_rak: { contains: search } },
                 { brand: { nama: { contains: search } } },
             ];
         }
@@ -40,6 +42,14 @@ async function getAll(req, res) {
 
         if (kategori) {
             where.kategori = kategori;
+        }
+
+        if (sub_kategori) {
+            where.sub_kategori = sub_kategori;
+        }
+
+        if (lokasi_rak) {
+            where.lokasi_rak = lokasi_rak;
         }
 
         if (stokStatus === "habis") {
@@ -124,6 +134,9 @@ async function create(req, res) {
         const { 
             nama, 
             kategori, 
+            sub_kategori,
+            lokasi_rak,
+            tahun_masuk_terakhir,
             stok, 
             harga, 
             harga_beli, 
@@ -150,25 +163,31 @@ async function create(req, res) {
             return res.status(400).json({ message: "Nama sparepart wajib diisi" });
         }
         const cleanKategori = normalizeSparepartCategory(kategori);
+        const cleanSubKategori = sub_kategori ? normalizeText(sub_kategori) : null;
+        const cleanLokasi = lokasi_rak ? normalizeText(lokasi_rak).toUpperCase() : "PUSAT";
 
-        // Cek apakah item sparepart ini sudah terdaftar pada brand yang sama
+        // Cek apakah item sparepart ini sudah terdaftar pada brand & lokasi yang sama
         const existing = await prisma.sparepart.findFirst({
             where: {
                 brand_id: Number(brand_id),
-                nama: cleanNama
+                nama: cleanNama,
+                lokasi_rak: cleanLokasi
             },
             include: { brand: true }
         });
 
         if (existing) {
             return res.status(409).json({
-                message: `Sparepart "${cleanNama}" untuk brand "${existing.brand?.nama || 'ini'}" sudah terdaftar (ID: #${existing.id}, Stok saat ini: ${existing.stok}). Silakan gunakan fitur 'Restock' untuk menambah stok barang ini tanpa membuat item duplikat.`,
+                message: `Sparepart "${cleanNama}" untuk brand "${existing.brand?.nama || 'ini'}" (${cleanLokasi}) sudah terdaftar (ID: #${existing.id}, Stok saat ini: ${existing.stok}). Silakan gunakan fitur 'Restock' untuk menambah stok barang ini tanpa membuat item duplikat.`,
                 data: existing
             });
         }
 
         const initialStok = Number(stok) || 0;
         const initialHpp = harga_beli !== undefined ? Number(harga_beli) : Math.round(Number(harga) * 0.7);
+        const parsedTahun = tahun_masuk_terakhir
+            ? Number(tahun_masuk_terakhir)
+            : (tanggal_beli ? new Date(tanggal_beli).getFullYear() : new Date().getFullYear());
 
         const sparepart = await prisma.sparepart.create({
             data: { 
@@ -176,6 +195,9 @@ async function create(req, res) {
                 brand_id: Number(brand_id),
                 supplier_id: supplier_id ? Number(supplier_id) : null,
                 kategori: cleanKategori, 
+                sub_kategori: cleanSubKategori,
+                lokasi_rak: cleanLokasi,
+                tahun_masuk_terakhir: Number.isFinite(parsedTahun) ? parsedTahun : new Date().getFullYear(),
                 stok: initialStok, 
                 harga: Number(harga),
                 harga_beli: initialHpp,
@@ -219,6 +241,9 @@ async function update(req, res) {
         const { 
             nama, 
             kategori, 
+            sub_kategori,
+            lokasi_rak,
+            tahun_masuk_terakhir,
             stok, 
             harga, 
             harga_beli, 
@@ -245,6 +270,9 @@ async function update(req, res) {
                 brand_id: brand_id ? Number(brand_id) : undefined,
                 supplier_id: supplier_id !== undefined ? (supplier_id ? Number(supplier_id) : null) : undefined,
                 kategori: kategori ? normalizeSparepartCategory(kategori) : undefined,
+                sub_kategori: sub_kategori !== undefined ? (sub_kategori ? normalizeText(sub_kategori) : null) : undefined,
+                lokasi_rak: lokasi_rak !== undefined ? (lokasi_rak ? normalizeText(lokasi_rak).toUpperCase() : "PUSAT") : undefined,
+                tahun_masuk_terakhir: tahun_masuk_terakhir !== undefined ? (tahun_masuk_terakhir ? Number(tahun_masuk_terakhir) : null) : undefined,
                 stok: stok !== undefined ? Number(stok) : undefined,
                 harga: harga !== undefined ? Number(harga) : undefined,
                 harga_beli: harga_beli !== undefined ? Number(harga_beli) : undefined,
