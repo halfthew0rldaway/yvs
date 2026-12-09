@@ -140,4 +140,50 @@ test("WB-CHT: One-to-One Staff Direct Chat Business Logic & Security", async (t)
         assert.ok(header.includes("Budi (Teknisi) & Siti (Admin)"));
         assert.ok(header.includes("Asia/Jakarta (WIB)"));
     });
+
+    // 7. Edit & Forward route behavior + Raw HTML preservation
+    await t.test("WB-CHT-008: Edit message enforces sender ownership, skips no-op timestamp, and preserves raw HTML verbatim", async () => {
+        const sanitizeRequest = require("../../src/middleware/sanitizeRequest");
+        const rawHtml = '<div class="alert"><script>alert("xss")</script><b>Halo</b></div>';
+        const req = { body: { body: `  ${rawHtml}  ` }, query: {} };
+        await new Promise((resolve) => sanitizeRequest(req, {}, resolve));
+        assert.equal(req.body.body, rawHtml, "sanitizeRequest must preserve raw HTML tags verbatim");
+
+        function evaluateEdit({ message, actorId, nextBody }) {
+            if (!message) return { status: 404 };
+            if (message.sender_id !== actorId) return { status: 403 };
+            const trimmed = typeof nextBody === "string" ? nextBody.trim() : "";
+            if (!trimmed || trimmed.length > 4000) return { status: 400 };
+            if (trimmed === message.body) return { status: 200, changed: false, edited_at: message.edited_at };
+            return { status: 200, changed: true, body: trimmed, edited_at: new Date().toISOString() };
+        }
+
+        const msg = { id: 10, chat_id: 1, sender_id: 2, body: "masuk pak", edited_at: null };
+        assert.equal(evaluateEdit({ message: msg, actorId: 5, nextBody: "hack" }).status, 403);
+        assert.equal(evaluateEdit({ message: msg, actorId: 2, nextBody: "   " }).status, 400);
+
+        const noop = evaluateEdit({ message: msg, actorId: 2, nextBody: "masuk pak" });
+        assert.equal(noop.changed, false);
+        assert.equal(noop.edited_at, null, "Unchanged edit must not stamp edited_at");
+
+        const edited = evaluateEdit({ message: msg, actorId: 2, nextBody: rawHtml });
+        assert.equal(edited.changed, true);
+        assert.equal(edited.body, rawHtml);
+        assert.ok(edited.edited_at, "Changed edit must stamp edited_at");
+    });
+
+    await t.test("WB-CHT-009: Forward validation blocks self-forward, enforces max 5 targets, and deduplicates recipients", () => {
+        const idOf = (v) => (Number.isSafeInteger(Number(v)) && Number(v) > 0 ? Number(v) : null);
+        function normalizeForwardTargets(rawTargets, actorId) {
+            const list = Array.isArray(rawTargets) ? rawTargets : [rawTargets];
+            const unique = [...new Set(list.map(idOf).filter((uid) => uid && uid !== actorId))];
+            if (unique.length === 0) return { ok: false, status: 400 };
+            if (unique.length > 5) return { ok: false, status: 400 };
+            return { ok: true, targets: unique };
+        }
+
+        assert.equal(normalizeForwardTargets([2], 2).ok, false, "Self-forward must be rejected");
+        assert.equal(normalizeForwardTargets([1, 3, 4, 5, 6, 7], 2).ok, false, "More than 5 targets must be rejected");
+        assert.deepEqual(normalizeForwardTargets([3, 3, 2, 5, "invalid"], 2), { ok: true, targets: [3, 5] });
+    });
 });

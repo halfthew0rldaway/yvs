@@ -77,6 +77,9 @@ model ChatMessage {
   sender_name String @db.VarChar(255)
   body String @db.Text
   created_at DateTime @default(now())
+  edited_at DateTime?
+  is_forwarded Boolean @default(false)
+  forwarded_from_id Int?
   chat Chat @relation(fields: [chat_id], references: [id], onDelete: Cascade)
   sender User? @relation(fields: [sender_id], references: [id], onDelete: SetNull)
   @@index([chat_id, id])

@@ -119,6 +119,17 @@ async function main() {
                 await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN published_at DATETIME NULL;`).catch(() => {});
             });
         }
+        for (const tbl of ["ChatMessage", "chat_message", "chatmessage"]) {
+            await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN IF NOT EXISTS edited_at DATETIME NULL;`).catch(async () => {
+                await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN edited_at DATETIME NULL;`).catch(() => {});
+            });
+            await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN IF NOT EXISTS is_forwarded TINYINT(1) NOT NULL DEFAULT 0;`).catch(async () => {
+                await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN is_forwarded TINYINT(1) NOT NULL DEFAULT 0;`).catch(() => {});
+            });
+            await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN IF NOT EXISTS forwarded_from_id INT NULL;`).catch(async () => {
+                await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN forwarded_from_id INT NULL;`).catch(() => {});
+            });
+        }
     } catch (e) {
         // Kolom sudah ada atau variasi casing diabaikan
     }

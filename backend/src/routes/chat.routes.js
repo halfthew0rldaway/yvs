@@ -156,10 +156,13 @@ router.post("/:id/messages", async (req, res, next) => {
 
     const eventPayload = {
       chatId,
+      messageId: message.id,
+      action: "created",
       senderId: req.user.id,
       senderName,
       bodySnippet: body.slice(0, 120),
-      createdAt: message.created_at
+      createdAt: message.created_at,
+      message
     };
 
     await Promise.all([
@@ -168,6 +171,153 @@ router.post("/:id/messages", async (req, res, next) => {
     ]);
 
     res.status(201).json(message);
+  } catch (e) { next(e); }
+});
+
+router.patch("/:id/messages/:messageId", async (req, res, next) => {
+  try {
+    const chatId = idOf(req.params.id);
+    const messageId = idOf(req.params.messageId);
+    const body = typeof req.body?.body === "string" ? req.body.body.trim() : "";
+    if (!chatId || !messageId) return fail(res, 400, "ID tidak valid");
+    if (!body || body.length > 4000) return fail(res, 400, "Pesan harus berisi 1–4000 karakter");
+    if (!await member(chatId, req.user.id)) return fail(res, 404, "Percakapan tidak ditemukan");
+
+    const existing = await prisma.chatMessage.findFirst({
+      where: { id: messageId, chat_id: chatId }
+    });
+    if (!existing) return fail(res, 404, "Pesan tidak ditemukan");
+    if (existing.sender_id !== req.user.id) {
+      return fail(res, 403, "Anda hanya dapat mengedit pesan milik sendiri");
+    }
+
+    if (existing.body === body) {
+      return res.json(existing);
+    }
+
+    const updated = await prisma.chatMessage.update({
+      where: { id: messageId },
+      data: {
+        body,
+        edited_at: new Date()
+      }
+    });
+
+    const chat = await prisma.chat.findUnique({
+      where: { id: chatId },
+      select: { first_user_id: true, second_user_id: true }
+    });
+
+    if (chat) {
+      const eventPayload = {
+        chatId,
+        messageId: updated.id,
+        action: "edited",
+        senderId: req.user.id,
+        senderName: updated.sender_name,
+        bodySnippet: body.slice(0, 120),
+        editedAt: updated.edited_at,
+        message: updated
+      };
+      await Promise.all([
+        broadcast("chat:updated", eventPayload, { userId: chat.first_user_id }),
+        broadcast("chat:updated", eventPayload, { userId: chat.second_user_id })
+      ]);
+    }
+
+    res.json(updated);
+  } catch (e) { next(e); }
+});
+
+router.post("/:id/messages/:messageId/forward", async (req, res, next) => {
+  try {
+    const chatId = idOf(req.params.id);
+    const messageId = idOf(req.params.messageId);
+    if (!chatId || !messageId) return fail(res, 400, "ID tidak valid");
+    if (!await member(chatId, req.user.id)) return fail(res, 404, "Percakapan tidak ditemukan");
+
+    const rawTargets = Array.isArray(req.body?.target_user_ids)
+      ? req.body.target_user_ids
+      : req.body?.target_user_id !== undefined
+        ? [req.body.target_user_id]
+        : [];
+
+    const targetIds = [...new Set(rawTargets.map(idOf).filter(uid => uid && uid !== req.user.id))];
+    if (targetIds.length === 0) return fail(res, 400, "Pilih minimal satu rekan staf tujuan yang valid");
+    if (targetIds.length > 5) return fail(res, 400, "Maksimal meneruskan ke 5 rekan staf sekaligus");
+
+    const sourceMessage = await prisma.chatMessage.findFirst({
+      where: { id: messageId, chat_id: chatId }
+    });
+    if (!sourceMessage) return fail(res, 404, "Pesan sumber tidak ditemukan");
+
+    const validUsers = await prisma.user.findMany({
+      where: { id: { in: targetIds } },
+      select: { id: true, nama: true }
+    });
+    const validUserIds = new Set(validUsers.map(u => u.id));
+    const filteredTargets = targetIds.filter(uid => validUserIds.has(uid));
+    if (filteredTargets.length === 0) return fail(res, 404, "Pengguna tujuan tidak ditemukan");
+
+    const sender = await prisma.user.findUnique({ where: { id: req.user.id }, select: { nama: true } });
+    const senderName = sender?.nama || req.user.nama || req.user.username || "Staf";
+
+    const forwarded = [];
+    for (const targetUserId of filteredTargets) {
+      const [first_user_id, second_user_id] = [req.user.id, targetUserId].sort((a, b) => a - b);
+      const targetChat = await prisma.chat.upsert({
+        where: { first_user_id_second_user_id: { first_user_id, second_user_id } },
+        update: {},
+        create: {
+          first_user_id,
+          second_user_id,
+          members: {
+            create: [{ user_id: first_user_id }, { user_id: second_user_id }]
+          }
+        }
+      });
+
+      const [createdMessage] = await prisma.$transaction([
+        prisma.chatMessage.create({
+          data: {
+            chat_id: targetChat.id,
+            sender_id: req.user.id,
+            sender_name: senderName,
+            body: sourceMessage.body,
+            is_forwarded: true,
+            forwarded_from_id: sourceMessage.id
+          }
+        }),
+        prisma.chatMember.update({
+          where: { chat_id_user_id: { chat_id: targetChat.id, user_id: req.user.id } },
+          data: { last_read_at: new Date() }
+        })
+      ]);
+
+      const eventPayload = {
+        chatId: targetChat.id,
+        messageId: createdMessage.id,
+        action: "created",
+        isForwarded: true,
+        senderId: req.user.id,
+        senderName,
+        bodySnippet: createdMessage.body.slice(0, 120),
+        createdAt: createdMessage.created_at,
+        message: createdMessage
+      };
+      await Promise.all([
+        broadcast("chat:updated", eventPayload, { userId: first_user_id }),
+        broadcast("chat:updated", eventPayload, { userId: second_user_id })
+      ]);
+
+      forwarded.push({
+        chatId: targetChat.id,
+        targetUserId,
+        message: createdMessage
+      });
+    }
+
+    res.status(201).json({ forwarded });
   } catch (e) { next(e); }
 });
 
@@ -223,7 +373,11 @@ router.get("/:id/export", async (req, res, next) => {
           res.write((first ? "" : ",") + JSON.stringify(m));
           first = false;
         } else {
-          res.write(`[${date.format(m.created_at)}] ${m.sender_name}:\n${m.body}\n\n`);
+          const flags = [
+            m.is_forwarded ? "[Diteruskan]" : "",
+            m.edited_at ? `(diedit ${date.format(m.edited_at)})` : ""
+          ].filter(Boolean).join(" ");
+          res.write(`[${date.format(m.created_at)}] ${m.sender_name}${flags ? ` ${flags}` : ""}:\n${m.body}\n\n`);
         }
       }
       if (batch.length < 500) break;
