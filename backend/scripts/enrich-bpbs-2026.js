@@ -298,17 +298,20 @@ async function main() {
         let wouldUpdateDiagnosis = 0;
         let wouldCreateLog = 0;
 
+        const seenTicketIds = new Set();
+
         for (const [bpbs, group] of bpbsGroups.entries()) {
             for (let idx = 0; idx < group.length; idx++) {
                 const rec = group[idx];
                 const candidateKeys = idx === 0
                     ? [bpbs, `${bpbs}-1`]
-                    : [`${bpbs}-${idx + 1}`, bpbs];
+                    : [`${bpbs}-${idx + 1}`];
                 const ticket = candidateKeys.map(k => ticketByNomor.get(k)).find(Boolean);
-                if (!ticket) {
+                if (!ticket || seenTicketIds.has(ticket.id)) {
                     unmatchedRows++;
                     continue;
                 }
+                seenTicketIds.add(ticket.id);
                 matchedTickets++;
 
                 const needsStatusUpdate = ticket.status !== rec.status;
@@ -386,9 +389,7 @@ async function main() {
         console.log(`Belum ada di DB        : ${unmatchedRows}`);
         console.log(`${apply ? "Updated" : "Akan update"} status      : ${wouldUpdateStatus}`);
         console.log(`${apply ? "Created" : "Akan buat"} Diagnosis    : ${wouldCreateDiagnosis}`);
-        if (overwriteDiagnosis) {
-            console.log(`${apply ? "Updated" : "Akan timpa"} Diagnosis   : ${wouldUpdateDiagnosis}`);
-        }
+        console.log(`${apply ? "Updated" : "Akan upgrade"} Diagnosis : ${wouldUpdateDiagnosis}`);
         console.log(`${apply ? "Created" : "Akan buat"} LogPerbaikan : ${wouldCreateLog}`);
     } catch (dbErr) {
         console.log(`\n[INFO] Database lokal tidak terhubung (${dbErr.message.split("\n")[0]}). Preview Excel di atas tetap valid dan skrip siap dijalankan di server/staging.`);
