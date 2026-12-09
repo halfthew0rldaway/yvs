@@ -1,18 +1,16 @@
-import { useState } from "react";
+import { useRef } from "react";
 import { 
     X, 
     Share2, 
     Copy, 
-    Check, 
     ExternalLink, 
     Sparkles, 
-    MessageCircle, 
     Globe, 
-    Briefcase,
     Link2
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { generateBroadcastText } from "./jobPresets";
+import AppConfig from "../../services/config";
 
 const DEFAULT_PLATFORMS = [
     { name: "Glints", url: "https://employers.glints.id" },
@@ -23,30 +21,39 @@ const DEFAULT_PLATFORMS = [
 ];
 
 export default function ShareJobModal({ isOpen, onClose, job }) {
-    const [copied, setCopied] = useState(false);
-
+    const linkInput = useRef(null);
+    const textInput = useRef(null);
     if (!isOpen || !job) return null;
 
-    const broadcastText = job.iklan_template || generateBroadcastText(job, "KomputerAwet / Yangversa Computer", job.nomor_kontak || "");
+    const active = job.status === "Aktif";
+    const origin = AppConfig.isNative ? AppConfig.assetBaseUrl : window.location.origin;
+    const applicationUrl = active && job.is_public
+        ? new URL(`/karir/${encodeURIComponent(job.id)}`, origin).href
+        : "";
+    const broadcastText = generateBroadcastText(job, applicationUrl);
 
-    const handleCopy = () => {
-        navigator.clipboard.writeText(broadcastText);
-        setCopied(true);
-        toast.success("Teks iklan loker disalin! Siap dipaste ke platform cari kerja / WA");
-        setTimeout(() => setCopied(false), 2500);
-    };
-
-    // Parse external links stored on the job
-    let savedLinks = [];
-    if (Array.isArray(job.external_links)) {
-        savedLinks = job.external_links.filter(l => l.url && l.url.trim() !== "");
-    } else if (typeof job.external_links === "string") {
+    async function copy(value, input, successMessage) {
         try {
-            savedLinks = JSON.parse(job.external_links);
+            await navigator.clipboard.writeText(value);
+            toast.success(successMessage);
+        } catch {
+            input.current?.focus();
+            input.current?.select();
+            toast.error("Penyalinan otomatis tidak tersedia. Salin teks yang sudah dipilih.");
+        }
+    }
+
+    let savedLinks = job.external_links;
+    if (typeof savedLinks === "string") {
+        try {
+            savedLinks = JSON.parse(savedLinks);
         } catch {
             savedLinks = [];
         }
     }
+    savedLinks = Array.isArray(savedLinks)
+        ? savedLinks.filter(link => typeof link?.url === "string" && /^https?:\/\//i.test(link.url.trim()))
+        : [];
 
     return (
         <div className="modal-shell">
@@ -67,10 +74,10 @@ export default function ShareJobModal({ isOpen, onClose, job }) {
                         </div>
                         <div>
                             <h2 className="text-lg font-bold text-slate-900 tracking-tight">
-                                Teks Iklan Loker Siap Sebar (Copas Ready)
+                                Bagikan lowongan
                             </h2>
                             <p className="text-xs text-slate-500 mt-0.5">
-                                Format promosi lowongan untuk WhatsApp, Glints, Jobstreet, LinkedIn & Medsos
+                                Salin tautan lamaran atau teks lowongan untuk kanal rekrutmen.
                             </p>
                         </div>
                     </div>
@@ -86,6 +93,26 @@ export default function ShareJobModal({ isOpen, onClose, job }) {
                 {/* Content */}
                 <div className="modal-body space-y-4 sm:space-y-5">
                     
+                    {applicationUrl ? (
+                        <div className="space-y-2">
+                            <label htmlFor="recruitment-public-link" className="text-sm font-semibold text-slate-800">Tautan lamaran publik</label>
+                            <div className="flex flex-wrap gap-2">
+                                <input id="recruitment-public-link" ref={linkInput} readOnly value={applicationUrl}
+                                    className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-300 px-3 text-sm text-slate-800" />
+                                <button type="button" onClick={() => copy(applicationUrl, linkInput, "Tautan lamaran disalin.")}
+                                    className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 text-sm font-semibold text-blue-800 hover:bg-blue-100">
+                                    <Copy size={16} aria-hidden="true" /> Salin tautan
+                                </button>
+                            </div>
+                            <a href={applicationUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-blue-700 hover:underline">
+                                Buka formulir lamaran <ExternalLink size={15} aria-hidden="true" />
+                            </a>
+                        </div>
+                    ) : (
+                        <p className="rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-700">
+                            {active ? "Aktifkan formulir lamaran publik di pengaturan lowongan untuk mendapatkan tautan." : "Aktifkan kembali lowongan sebelum membagikannya."}
+                        </p>
+                    )}
                     {/* Shortcut Buttons to Open External Platforms */}
                     <div className="space-y-2">
                         <div className="flex items-center justify-between">
@@ -140,27 +167,26 @@ export default function ShareJobModal({ isOpen, onClose, job }) {
                                 <span>Format Teks Siap Copas:</span>
                             </div>
 
-                            <button
-                                type="button"
-                                onClick={handleCopy}
-                                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer ${
-                                    copied
-                                        ? "bg-emerald-600 text-white"
-                                        : "bg-blue-600 hover:bg-blue-700 text-white"
-                                }`}
-                            >
-                                {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                                <span>{copied ? "Tersalin ke Clipboard!" : "Salin Teks (1-Click)"}</span>
-                            </button>
+                            {active && (
+                                <button
+                                    type="button"
+                                    onClick={() => copy(broadcastText, textInput, "Teks lowongan disalin.")}
+                                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 text-xs font-semibold text-white hover:bg-blue-700"
+                                >
+                                    <Copy size={15} aria-hidden="true" /> Salin teks
+                                </button>
+                            )}
                         </div>
 
                         <div className="relative">
                             <textarea
+                                ref={textInput}
                                 readOnly
+                                aria-label="Teks lowongan"
                                 rows={12}
                                 value={broadcastText}
                                 onClick={(e) => e.target.select()}
-                                className="w-full p-4 bg-slate-50 text-slate-800 font-mono text-xs rounded-2xl border border-slate-200 leading-relaxed shadow-xs select-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                                className="w-full p-4 bg-slate-50 text-slate-800 text-sm rounded-2xl border border-slate-200 leading-relaxed shadow-xs select-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
                             />
                         </div>
                     </div>

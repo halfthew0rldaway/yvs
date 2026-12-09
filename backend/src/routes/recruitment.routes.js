@@ -1,5 +1,6 @@
 const express = require("express");
-const { authenticate, requirePermission } = require("../middleware/auth");
+const rateLimit = require("express-rate-limit");
+const { authenticate, requirePermission, requireSuperAdmin } = require("../middleware/auth");
 const {
     getOverviewStats,
     getJobPostings,
@@ -13,10 +14,21 @@ const {
     updateApplicant,
     evaluateApplicant,
     hireApplicant,
-    deleteApplicant
+    deleteApplicant,
+    getPublicJob,
+    applyToPublicJob
 } = require("../controllers/recruitment.controller");
 
 const router = express.Router();
+
+router.get("/public/jobs/:id", getPublicJob);
+router.post("/public/jobs/:id/applications", rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: "Terlalu banyak pengajuan. Coba lagi nanti." }
+}), applyToPublicJob);
 
 router.use(authenticate);
 router.use((req, res, next) => requirePermission(req.method === "GET" ? "recruitment.view" : "recruitment.manage")(req, res, next));
@@ -40,7 +52,7 @@ router.delete("/applicants/:id", deleteApplicant);
 
 // Candidate Actions: Evaluation & One-Click Hire
 router.post("/applicants/:id/evaluate", evaluateApplicant);
-router.post("/applicants/:id/hire", hireApplicant);
+router.post("/applicants/:id/hire", requireSuperAdmin, hireApplicant);
 
 module.exports = router;
 

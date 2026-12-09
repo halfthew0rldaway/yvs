@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { 
     Briefcase, 
@@ -20,14 +20,13 @@ import {
     Laptop,
     Cpu,
     Headphones,
-    MessageCircle,
     Building2,
     Calendar,
     Users
 } from "lucide-react";
 import api from "../../services/api";
 import toast from "react-hot-toast";
-import { JOB_PRESETS, generateBroadcastText } from "./jobPresets";
+import { JOB_PRESETS, generateBroadcastText, recruitmentContact } from "./jobPresets";
 
 const DEPARTEMEN_OPTIONS = [
     { value: "Teknisi", label: "Teknisi Hardware & Software", icon: Laptop },
@@ -48,14 +47,16 @@ export default function JobPostingForm() {
     const [fetching, setFetching] = useState(isEdit);
     const [submitting, setSubmitting] = useState(false);
     const [copied, setCopied] = useState(false);
+    const broadcastInput = useRef(null);
 
     // Form fields
     const [judulPosisi, setJudulPosisi] = useState("");
     const [departemen, setDepartemen] = useState("Teknisi");
     const [tipeKerja, setTipeKerja] = useState("Full Time");
     const [lokasi, setLokasi] = useState("Workshop Utama");
-    const [nomorKontak, setNomorKontak] = useState("0812-3456-7890");
-    const [status, setStatus] = useState("Aktif");
+    const [nomorKontak, setNomorKontak] = useState("");
+    const [status, setStatus] = useState("Draft");
+    const [isPublic, setIsPublic] = useState(false);
     const [gajiMin, setGajiMin] = useState("");
     const [gajiMax, setGajiMax] = useState("");
     const [deskripsi, setDeskripsi] = useState("");
@@ -80,18 +81,20 @@ export default function JobPostingForm() {
                     setDepartemen(job.departemen || "Teknisi");
                     setTipeKerja(job.tipe_kerja || "Full Time");
                     setLokasi(job.lokasi || "Workshop Utama");
-                    setNomorKontak(job.nomor_kontak || "0812-3456-7890");
-                    setStatus(job.status || "Aktif");
+                    setNomorKontak(recruitmentContact(job.nomor_kontak) ? job.nomor_kontak : "");
+                    setStatus(job.status || "Draft");
+                    setIsPublic(job.is_public === true);
                     setGajiMin(job.gaji_min || "");
                     setGajiMax(job.gaji_max || "");
                     setDeskripsi(job.deskripsi || "");
                     setKualifikasi(job.kualifikasi || "");
 
                     if (Array.isArray(job.external_links)) {
-                        setExternalLinks(job.external_links);
+                        setExternalLinks(job.external_links.filter(Boolean));
                     } else if (typeof job.external_links === "string") {
                         try {
-                            setExternalLinks(JSON.parse(job.external_links));
+                            const links = JSON.parse(job.external_links);
+                            setExternalLinks(Array.isArray(links) ? links.filter(Boolean) : []);
                         } catch {
                             setExternalLinks([]);
                         }
@@ -116,7 +119,6 @@ export default function JobPostingForm() {
         setDepartemen(preset.departemen);
         setTipeKerja(preset.tipe_kerja);
         setLokasi(preset.lokasi);
-        setStatus("Aktif");
         setGajiMin(preset.gaji_min || "");
         setGajiMax(preset.gaji_max || "");
         setDeskripsi(preset.deskripsi || "");
@@ -144,24 +146,26 @@ export default function JobPostingForm() {
         departemen,
         tipe_kerja: tipeKerja,
         lokasi: lokasi || "Workshop Utama",
-        nomor_kontak: nomorKontak || "0812-3456-7890",
+        nomor_kontak: nomorKontak,
         gaji_min: parseInt(gajiMin) || 0,
         gaji_max: parseInt(gajiMax) || 0,
         deskripsi,
         kualifikasi
     };
 
-    const liveBroadcastText = generateBroadcastText(
-        currentJobPreview, 
-        "KomputerAwet / Yangversa Computer", 
-        nomorKontak.trim()
-    );
+    const liveBroadcastText = generateBroadcastText(currentJobPreview);
 
-    const handleCopyBroadcast = () => {
-        navigator.clipboard.writeText(liveBroadcastText);
-        setCopied(true);
-        toast.success("Teks siaran iklan disalin ke clipboard! Siap dipaste ke Glints / WhatsApp.");
-        setTimeout(() => setCopied(false), 2500);
+    const handleCopyBroadcast = async () => {
+        try {
+            await navigator.clipboard.writeText(liveBroadcastText);
+            setCopied(true);
+            toast.success("Teks lowongan disalin.");
+            setTimeout(() => setCopied(false), 2500);
+        } catch {
+            broadcastInput.current?.focus();
+            broadcastInput.current?.select();
+            toast.error("Penyalinan otomatis tidak tersedia. Salin teks yang sudah dipilih.");
+        }
     };
 
     const handleSubmit = async (e) => {
@@ -182,12 +186,13 @@ export default function JobPostingForm() {
                 departemen,
                 tipe_kerja: tipeKerja,
                 lokasi: lokasi.trim(),
-                nomor_kontak: nomorKontak.trim(),
+                nomor_kontak: recruitmentContact(nomorKontak) ? nomorKontak.trim() : null,
                 gaji_min: parseInt(gajiMin) || 0,
                 gaji_max: parseInt(gajiMax) || 0,
                 deskripsi: deskripsi.trim(),
                 kualifikasi: kualifikasi.trim(),
                 status,
+                is_public: status === "Aktif" && isPublic,
                 external_links: filteredLinks,
                 iklan_template: liveBroadcastText
             };
@@ -197,7 +202,7 @@ export default function JobPostingForm() {
                 toast.success("Lowongan posisi berhasil diperbarui!");
             } else {
                 await api.post("/recruitment/jobs", payload);
-                toast.success("Lowongan posisi baru berhasil diterbitkan!");
+                toast.success("Lowongan baru berhasil disimpan.");
             }
 
             navigate("/recruitment");
@@ -209,9 +214,6 @@ export default function JobPostingForm() {
     };
 
     // Clean phone number for direct WA link
-    let cleanWaPhone = (nomorKontak || "").replace(/\D/g, "");
-    if (cleanWaPhone.startsWith("0")) cleanWaPhone = "62" + cleanWaPhone.slice(1);
-    else if (cleanWaPhone.startsWith("8")) cleanWaPhone = "62" + cleanWaPhone;
 
     if (fetching) {
         return (
@@ -414,6 +416,24 @@ export default function JobPostingForm() {
                                     </div>
                                 </div>
 
+                                <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                                    <input
+                                        type="checkbox"
+                                        checked={status === "Aktif" && isPublic}
+                                        disabled={status !== "Aktif"}
+                                        onChange={(e) => setIsPublic(e.target.checked)}
+                                        className="mt-0.5 h-4 w-4 shrink-0 accent-blue-600"
+                                    />
+                                    <span>
+                                        <span className="block text-sm font-semibold text-slate-800">Terima lamaran melalui formulir publik</span>
+                                        <span className="mt-1 block text-xs text-slate-600">
+                                            {status === "Aktif"
+                                                ? "Simpan lowongan, lalu gunakan tautan di menu Bagikan."
+                                                : "Pilih status Aktif untuk membuka formulir publik."}
+                                        </span>
+                                    </span>
+                                </label>
+
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                                     <div>
                                         <label className="block text-xs font-semibold text-slate-700 mb-1.5 flex items-center gap-1.5">
@@ -432,18 +452,17 @@ export default function JobPostingForm() {
                                     <div>
                                         <label className="block text-xs font-semibold text-slate-700 mb-1.5 flex items-center gap-1.5">
                                             <Phone className="w-3.5 h-3.5 text-blue-600" />
-                                            <span>Nomor WhatsApp HR / PIC <span className="text-rose-500">*</span></span>
+                                            <span>Nomor WhatsApp HR / PIC (opsional)</span>
                                         </label>
                                         <input
-                                            type="text"
-                                            placeholder="Contoh: 0812-3456-7890"
+                                            type="tel"
+                                            placeholder="Masukkan nomor narahubung"
                                             value={nomorKontak}
                                             onChange={(e) => setNomorKontak(e.target.value)}
                                             className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-mono text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
-                                            required
                                         />
                                         <p className="text-2xs text-slate-400 mt-1">
-                                            Otomatis disematkan pada link WhatsApp di template siaran iklan
+                                            Tercantum di teks lowongan bila nomor diisi.
                                         </p>
                                     </div>
                                 </div>
@@ -681,11 +700,14 @@ export default function JobPostingForm() {
                                     Teks di bawah otomatis ter-generate dari isian formulir di samping. Siap disalin dan diposting ke <strong>Glints</strong>, <strong>WhatsApp Group</strong>, atau <strong>Jobstreet</strong>:
                                 </p>
 
-                                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 max-h-72 overflow-y-auto">
-                                    <pre className="text-2xs text-slate-800 font-mono whitespace-pre-wrap leading-relaxed select-all">
-                                        {liveBroadcastText}
-                                    </pre>
-                                </div>
+                                <textarea
+                                    ref={broadcastInput}
+                                    readOnly
+                                    rows={10}
+                                    aria-label="Pratinjau teks lowongan"
+                                    value={liveBroadcastText}
+                                    className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm leading-relaxed text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                />
 
                                 <div className="space-y-2 pt-1">
                                     <button
@@ -710,16 +732,10 @@ export default function JobPostingForm() {
                                         )}
                                     </button>
 
-                                    {cleanWaPhone && (
-                                        <a
-                                            href={`https://wa.me/?text=${encodeURIComponent(liveBroadcastText)}`}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="w-full py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors"
-                                        >
-                                            <MessageCircle className="w-4 h-4 text-emerald-600" />
-                                            <span>Share ke WhatsApp Langsung</span>
-                                        </a>
+                                    {isPublic && status === "Aktif" && (
+                                        <p className="text-xs text-slate-600">
+                                            Menu Bagikan menyertakan tautan formulir setelah lowongan disimpan.
+                                        </p>
                                     )}
                                 </div>
                             </div>
@@ -784,7 +800,7 @@ export default function JobPostingForm() {
                                     Konfirmasi & Terbitkan
                                 </h3>
                                 <p className="text-xs text-slate-600 leading-relaxed">
-                                    Lowongan yang berstatus <strong>Aktif</strong> akan langsung tersedia di pipeline rekrutmen dan siap menampung data pelamar masuk.
+                                    Formulir publik tersedia setelah lowongan berstatus <strong>Aktif</strong> dan opsi lamaran publik dicentang.
                                 </p>
                             </div>
 

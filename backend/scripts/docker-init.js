@@ -61,6 +61,17 @@ async function main() {
             await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN IF NOT EXISTS sumber_lamaran VARCHAR(100) DEFAULT 'Walk-in';`).catch(async () => {
                 await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN sumber_lamaran VARCHAR(100) DEFAULT 'Walk-in';`).catch(() => {});
             });
+            await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN IF NOT EXISTS interview_at DATETIME NULL;`).catch(async () => {
+                await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN interview_at DATETIME NULL;`).catch(() => {});
+            });
+            await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN IF NOT EXISTS interview_location VARCHAR(191) NULL;`).catch(async () => {
+                await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN interview_location VARCHAR(191) NULL;`).catch(() => {});
+            });
+        }
+        for (const tbl of ["JobPosting", "job_posting", "jobposting"]) {
+            await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN IF NOT EXISTS is_public TINYINT(1) NOT NULL DEFAULT 0;`).catch(async () => {
+                await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN is_public TINYINT(1) NOT NULL DEFAULT 0;`).catch(() => {});
+            });
         }
         for (const tbl of ["User", "user"]) {
             await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN IF NOT EXISTS foto_profile VARCHAR(255) NULL;`).catch(async () => {

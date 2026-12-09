@@ -1,566 +1,358 @@
 const prisma = require("../config/database");
 const bcrypt = require("bcrypt");
 const { normalizePhone, normalizeEmail, normalizeName, normalizeApplicantSource } = require("../utils/normalize");
+const { parsePagination, buildPaginationResponse } = require("../utils/pagination");
 
-// Master seed initial positions based on Boss's Blueprint
-const DEFAULT_JOBS = [
-    {
-        judul_posisi: "Teknisi Software & Sistem Operasi",
-        departemen: "Teknisi",
-        tipe_kerja: "Full Time",
-        lokasi: "Workshop Utama",
-        status: "Aktif",
-        deskripsi: "Bertanggung jawab atas instalasi clean OS (Windows/Linux/macOS), backup & migrasi data aman, penanganan driver & BIOS update, pembersihan malware, serta optimalisasi sistem.",
-        kualifikasi: "Paham troubleshooting software, partisi disk (GPT/MBR), integritas data tinggi, teliti, bersedia mematuhi 8-Point QC Checklist.",
-        gaji_min: 2500000,
-        gaji_max: 3800000
-    },
-    {
-        judul_posisi: "Teknisi Hardware & Motherboard",
-        departemen: "Teknisi",
-        tipe_kerja: "Full Time",
-        lokasi: "Workshop Utama",
-        status: "Aktif",
-        deskripsi: "Bertanggung jawab atas diagnosa level komponen (short circuit, VCore, 3V/5V rail), reballing/soldering, deep cleaning & repasting thermal, penggantian engsel, layar LCD, dan port I/O.",
-        kualifikasi: "Mampu membaca skematik & boardview, terampil menggunakan multitester & solder station, memahami prinsip proteksi ESD.",
-        gaji_min: 3000000,
-        gaji_max: 5000000
-    },
-    {
-        judul_posisi: "Frontdesk & Customer Service (Service Advisor)",
-        departemen: "Frontliner",
-        tipe_kerja: "Full Time",
-        lokasi: "Workshop Utama",
-        status: "Aktif",
-        deskripsi: "Pintu gerbang pelayanan servis: menerima pelanggan dengan standar 3S, mencatat keluhan pada Defect Map, menerbitkan tanda terima BPBS, serta follow-up pengerjaan & retensi via WhatsApp.",
-        kualifikasi: "Komunikasi ramah, berpenampilan rapi sesuai SOP Grooming, teliti, mampu menjelaskan kendala teknis secara sederhana kepada pelanggan awam.",
-        gaji_min: 2300000,
-        gaji_max: 3500000
-    }
-];
-
-// Seed initial jobs if table is empty
-async function ensureSeedJobs() {
-    try {
-        const count = await prisma.jobPosting.count();
-        if (count === 0) {
-            for (const job of DEFAULT_JOBS) {
-                await prisma.jobPosting.create({ data: job });
-            }
-            console.log("✅ Seeded default KEOS Job Postings into database");
-        }
-    } catch (err) {
-        console.warn("Could not check/seed JobPostings in DB:", err.message);
-    }
-}
-
-ensureSeedJobs();
-
-// GET recruitment overview metrics
-async function getOverviewStats(req, res) {
-    try {
-        let totalApplicants = 0;
-        let baruMasuk = 0;
-        let screening = 0;
-        let tesTeknis = 0;
-        let trialWawancara = 0;
-        let diterima = 0;
-        let ditolak = 0;
-        let activeJobsCount = 0;
-        let sumberStats = [];
-
-        try {
-            totalApplicants = await prisma.applicant.count();
-            baruMasuk = await prisma.applicant.count({ where: { status: "Baru Masuk" } });
-            screening = await prisma.applicant.count({ where: { status: "Screening" } });
-            tesTeknis = await prisma.applicant.count({ where: { status: "Tes Logika & Teknis" } });
-            trialWawancara = await prisma.applicant.count({ where: { status: "Wawancara / Trial" } });
-            diterima = await prisma.applicant.count({ where: { status: "Diterima" } });
-            ditolak = await prisma.applicant.count({ where: { status: "Ditolak" } });
-            activeJobsCount = await prisma.jobPosting.count({ where: { status: "Aktif" } });
-
-            const sumberGroup = await prisma.applicant.groupBy({
-                by: ["sumber_lamaran"],
-                _count: { id: true }
-            }).catch(() => []);
-
-            sumberStats = (sumberGroup || []).map(g => ({
-                sumber: g.sumber_lamaran || "Walk-in",
-                total: g._count?.id || 0
-            })).sort((a, b) => b.total - a.total);
-        } catch (dbErr) {
-            // In-memory defaults
-            activeJobsCount = DEFAULT_JOBS.length;
-        }
-
-        res.json({
-            success: true,
-            data: {
-                total_pelamar: totalApplicants,
-                baru_masuk: baruMasuk,
-                screening: screening,
-                tes_teknis: tesTeknis,
-                trial_wawancara: trialWawancara,
-                diterima: diterima,
-                ditolak: ditolak,
-                lowongan_aktif: activeJobsCount,
-                sumber_stats: sumberStats
-            }
-        });
-    } catch (error) {
-        console.error("Error fetching recruitment stats:", error);
-        res.status(500).json({ success: false, message: "Gagal memuat statistik rekrutmen" });
-    }
-}
-
-// GET all job postings
-async function getJobPostings(req, res) {
-    try {
-        let jobs = [];
-        try {
-            jobs = await prisma.jobPosting.findMany({
-                include: {
-                    _count: {
-                        select: { pelamar: true }
-                    }
-                },
-                orderBy: { created_at: "desc" }
-            });
-        } catch (dbErr) {
-            jobs = DEFAULT_JOBS.map((j, i) => ({ id: i + 1, ...j, _count: { pelamar: 0 } }));
-        }
-
-        res.json({
-            success: true,
-            data: jobs
-        });
-    } catch (error) {
-        res.status(500).json({ success: false, message: "Gagal memuat daftar lowongan" });
-    }
-}
-
-// GET single job posting by ID
-async function getJobById(req, res) {
-    try {
-        const id = parseInt(req.params.id);
-        const job = await prisma.jobPosting.findUnique({
-            where: { id },
-            include: {
-                _count: {
-                    select: { pelamar: true }
-                }
-            }
-        });
-
-        if (!job) {
-            return res.status(404).json({ success: false, message: "Lowongan tidak ditemukan" });
-        }
-
-        res.json({
-            success: true,
-            data: job
-        });
-    } catch (error) {
-        res.status(500).json({ success: false, message: "Gagal memuat detail lowongan" });
-    }
-}
-
-// CREATE job posting
-async function createJobPosting(req, res) {
-    try {
-        const { judul_posisi, departemen, tipe_kerja, lokasi, nomor_kontak, deskripsi, kualifikasi, gaji_min, gaji_max, status, external_links, iklan_template } = req.body;
-
-        if (!judul_posisi || !departemen) {
-            return res.status(400).json({ success: false, message: "Judul posisi dan departemen wajib diisi" });
-        }
-
-        const newJob = await prisma.jobPosting.create({
-            data: {
-                judul_posisi: judul_posisi.trim(),
-                departemen: departemen.trim(),
-                tipe_kerja: tipe_kerja || "Full Time",
-                lokasi: lokasi || "Workshop Utama",
-                nomor_kontak: nomor_kontak ? nomor_kontak.trim() : null,
-                deskripsi: deskripsi?.trim() || null,
-                kualifikasi: kualifikasi?.trim() || null,
-                gaji_min: parseInt(gaji_min) || 0,
-                gaji_max: parseInt(gaji_max) || 0,
-                external_links: Array.isArray(external_links) ? external_links : null,
-                iklan_template: iklan_template?.trim() || null,
-                status: status || "Aktif"
-            }
-        });
-
-        res.status(201).json({
-            success: true,
-            message: "Lowongan posisi berhasil ditambahkan",
-            data: newJob
-        });
-    } catch (error) {
-        res.status(500).json({ success: false, message: "Gagal membuat lowongan baru" });
-    }
-}
-
-// UPDATE job posting
-async function updateJobPosting(req, res) {
-    try {
-        const id = parseInt(req.params.id);
-        const { judul_posisi, departemen, tipe_kerja, lokasi, nomor_kontak, deskripsi, kualifikasi, gaji_min, gaji_max, status, external_links, iklan_template } = req.body;
-
-        const updated = await prisma.jobPosting.update({
-            where: { id },
-            data: {
-                ...(judul_posisi && { judul_posisi: judul_posisi.trim() }),
-                ...(departemen && { departemen: departemen.trim() }),
-                ...(tipe_kerja && { tipe_kerja }),
-                ...(lokasi && { lokasi }),
-                ...(nomor_kontak !== undefined && { nomor_kontak: nomor_kontak ? nomor_kontak.trim() : null }),
-                ...(deskripsi !== undefined && { deskripsi: deskripsi?.trim() || null }),
-                ...(kualifikasi !== undefined && { kualifikasi: kualifikasi?.trim() || null }),
-                ...(gaji_min !== undefined && { gaji_min: parseInt(gaji_min) || 0 }),
-                ...(gaji_max !== undefined && { gaji_max: parseInt(gaji_max) || 0 }),
-                ...(external_links !== undefined && { external_links: Array.isArray(external_links) ? external_links : null }),
-                ...(iklan_template !== undefined && { iklan_template: iklan_template?.trim() || null }),
-                ...(status && { status })
-            }
-        });
-
-        res.json({
-            success: true,
-            message: "Data lowongan berhasil diperbarui",
-            data: updated
-        });
-    } catch (error) {
-        res.status(500).json({ success: false, message: "Gagal memperbarui lowongan" });
-    }
-}
-
-// DELETE job posting
-async function deleteJobPosting(req, res) {
-    try {
-        const id = parseInt(req.params.id);
-        await prisma.jobPosting.delete({ where: { id } });
-        res.json({ success: true, message: "Lowongan berhasil dihapus" });
-    } catch (error) {
-        res.status(500).json({ success: false, message: "Gagal menghapus lowongan" });
-    }
-}
-
-// GET all applicants
-async function getApplicants(req, res) {
-    try {
-        const { job_id, status, search, sumber } = req.query;
-        const where = {};
-
-        if (job_id && job_id !== "all") {
-            where.job_posting_id = parseInt(job_id);
-        }
-
-        if (status && status !== "all") {
-            where.status = status;
-        }
-
-        if (sumber && sumber !== "all") {
-            where.sumber_lamaran = sumber;
-        }
-
-        if (search && search.trim() !== "") {
-            const q = search.trim();
-            where.OR = [
-                { nama_lengkap: { contains: q } },
-                { nomor_telepon: { contains: q } },
-                { email: { contains: q } },
-                { pendidikan: { contains: q } },
-                { sumber_lamaran: { contains: q } }
-            ];
-        }
-
-        let applicants = [];
-        try {
-            applicants = await prisma.applicant.findMany({
-                where,
-                include: {
-                    job_posting: {
-                        select: { id: true, judul_posisi: true, departemen: true }
-                    },
-                    user_hired: {
-                        select: { id: true, nama: true, email: true, role: true }
-                    }
-                },
-                orderBy: { created_at: "desc" }
-            });
-        } catch (dbErr) {
-            applicants = [];
-        }
-
-        res.json({
-            success: true,
-            total: applicants.length,
-            data: applicants
-        });
-    } catch (error) {
-        res.status(500).json({ success: false, message: "Gagal memuat daftar pelamar" });
-    }
-}
-
-// GET single applicant by ID
-async function getApplicantById(req, res) {
-    try {
-        const id = parseInt(req.params.id);
-        const applicant = await prisma.applicant.findUnique({
-            where: { id },
-            include: {
-                job_posting: true,
-                user_hired: {
-                    select: { id: true, nama: true, email: true, role: true }
-                }
-            }
-        });
-
-        if (!applicant) {
-            return res.status(404).json({ success: false, message: "Data pelamar tidak ditemukan" });
-        }
-
-        res.json({
-            success: true,
-            data: applicant
-        });
-    } catch (error) {
-        res.status(500).json({ success: false, message: "Gagal memuat detail pelamar" });
-    }
-}
-
-// CREATE applicant (Walk-in or Manual entry by Admin)
-async function createApplicant(req, res) {
-    try {
-        const { job_posting_id, nama_lengkap, email, nomor_telepon, alamat, pendidikan, pengalaman_thn, resume_url, portofolio_url, status, sumber_lamaran } = req.body;
-
-        if (!job_posting_id || !nama_lengkap || !nomor_telepon) {
-            return res.status(400).json({ success: false, message: "Posisi lowongan, nama lengkap, dan nomor WhatsApp/telepon wajib diisi" });
-        }
-
-        const newApplicant = await prisma.applicant.create({
-            data: {
-                job_posting_id: parseInt(job_posting_id),
-                nama_lengkap: normalizeName(nama_lengkap),
-                email: email ? normalizeEmail(email) : null,
-                nomor_telepon: normalizePhone(nomor_telepon),
-                alamat: alamat?.trim() || null,
-                pendidikan: pendidikan?.trim() || null,
-                pengalaman_thn: parseInt(pengalaman_thn) || 0,
-                resume_url: resume_url?.trim() || null,
-                portofolio_url: portofolio_url?.trim() || null,
-                sumber_lamaran: normalizeApplicantSource(sumber_lamaran),
-                status: status || "Baru Masuk"
-            },
-            include: {
-                job_posting: true
-            }
-        });
-
-        res.status(201).json({
-            success: true,
-            message: "Kandidat pelamar berhasil dicatat ke sistem",
-            data: newApplicant
-        });
-    } catch (error) {
-        console.error("Error creating applicant:", error);
-        res.status(500).json({ success: false, message: "Gagal mendaftarkan pelamar" });
-    }
-}
-
-// UPDATE applicant info / status
-async function updateApplicant(req, res) {
-    try {
-        const id = parseInt(req.params.id);
-        const { nama_lengkap, email, nomor_telepon, alamat, pendidikan, pengalaman_thn, status, resume_url, portofolio_url, sumber_lamaran } = req.body;
-
-        const updated = await prisma.applicant.update({
-            where: { id },
-            data: {
-                ...(nama_lengkap && { nama_lengkap: nama_lengkap.trim() }),
-                ...(email !== undefined && { email: email?.trim() || null }),
-                ...(nomor_telepon && { nomor_telepon: nomor_telepon.trim() }),
-                ...(alamat !== undefined && { alamat: alamat?.trim() || null }),
-                ...(pendidikan !== undefined && { pendidikan: pendidikan?.trim() || null }),
-                ...(pengalaman_thn !== undefined && { pengalaman_thn: parseInt(pengalaman_thn) || 0 }),
-                ...(status && { status }),
-                ...(resume_url !== undefined && { resume_url: resume_url?.trim() || null }),
-                ...(portofolio_url !== undefined && { portofolio_url: portofolio_url?.trim() || null }),
-                ...(sumber_lamaran !== undefined && { sumber_lamaran: (sumber_lamaran || "Walk-in").trim() })
-            },
-            include: { job_posting: true }
-        });
-
-        res.json({
-            success: true,
-            message: "Data pelamar berhasil diperbarui",
-            data: updated
-        });
-    } catch (error) {
-        res.status(500).json({ success: false, message: "Gagal memperbarui pelamar" });
-    }
-}
-
-// EVALUATE candidate (KEOS Rubric: Logika, Teknis, Attitude, Kepatuhan SOP)
-async function evaluateApplicant(req, res) {
-    try {
-        const id = parseInt(req.params.id);
-        const { skor_logika, skor_teknis, skor_attitude, skor_sop, catatan_evaluasi, status, sumber_lamaran } = req.body;
-
-        const updated = await prisma.applicant.update({
-            where: { id },
-            data: {
-                ...(skor_logika !== undefined && { skor_logika: Math.max(0, Math.min(100, parseInt(skor_logika) || 0)) }),
-                ...(skor_teknis !== undefined && { skor_teknis: Math.max(0, Math.min(100, parseInt(skor_teknis) || 0)) }),
-                ...(skor_attitude !== undefined && { skor_attitude: Math.max(0, Math.min(100, parseInt(skor_attitude) || 0)) }),
-                ...(skor_sop !== undefined && { skor_sop: Math.max(0, Math.min(100, parseInt(skor_sop) || 0)) }),
-                ...(catatan_evaluasi !== undefined && { catatan_evaluasi: catatan_evaluasi?.trim() || null }),
-                ...(status && { status }),
-                ...(sumber_lamaran !== undefined && { sumber_lamaran: (sumber_lamaran || "Walk-in").trim() })
-            },
-            include: { job_posting: true }
-        });
-
-        res.json({
-            success: true,
-            message: "Penilaian rubrik KEOS berhasil disimpan",
-            data: updated
-        });
-    } catch (error) {
-        console.error("Error evaluating applicant:", error);
-        res.status(500).json({ success: false, message: "Gagal menyimpan penilaian kandidat" });
-    }
-}
-
-// ONE-CLICK HIRE TO STAFF (Convert Candidate to System User)
-async function hireApplicant(req, res) {
-    try {
-        const id = parseInt(req.params.id);
-        const { email, password, role, username } = req.body;
-
-        const applicant = await prisma.applicant.findUnique({
-            where: { id },
-            include: { job_posting: true }
-        });
-
-        if (!applicant) {
-            return res.status(404).json({ success: false, message: "Kandidat pelamar tidak ditemukan" });
-        }
-
-        const targetEmail = (email || applicant.email || "").trim().toLowerCase();
-        if (!targetEmail) {
-            return res.status(400).json({ success: false, message: "Email staf wajib diisi untuk pembuatan akun" });
-        }
-
-        // Clean & prepare username
-        let targetUsername = (username || targetEmail.split("@")[0] || applicant.nama_lengkap.replace(/\s+/g, "").toLowerCase())
-            .trim()
-            .toLowerCase()
-            .replace(/[^a-z0-9._-]/g, "");
-
-        const targetPassword = password || "ServioStaff2026!";
-        const targetRole = role || (applicant.job_posting?.departemen === "Frontliner" ? "admin" : "teknisi");
-
-        // Check if user already exists with email
-        const existingEmail = await prisma.user.findUnique({
-            where: { email: targetEmail }
-        });
-
-        if (existingEmail) {
-            return res.status(400).json({
-                success: false,
-                message: `Akun dengan email ${targetEmail} sudah ada di sistem. Gunakan email lain.`
-            });
-        }
-
-        // Check if username already exists
-        if (targetUsername) {
-            const existingUsername = await prisma.user.findFirst({
-                where: { username: targetUsername }
-            });
-            if (existingUsername) {
-                // If collision, append random 2 digits or applicant id
-                targetUsername = `${targetUsername}${applicant.id}`;
-            }
-        }
-
-        // Hash password
-        const hashedPassword = await bcrypt.hash(targetPassword, 10);
-
-        // Transaction to create user and link applicant
-        const result = await prisma.$transaction(async (tx) => {
-            const newUser = await tx.user.create({
-                data: {
-                    nama: applicant.nama_lengkap,
-                    username: targetUsername || null,
-                    email: targetEmail,
-                    password: hashedPassword,
-                    role: targetRole
-                }
-            });
-
-            const updatedApplicant = await tx.applicant.update({
-                where: { id },
-                data: {
-                    status: "Diterima",
-                    user_id_hired: newUser.id
-                },
-                include: {
-                    job_posting: true,
-                    user_hired: {
-                        select: { id: true, nama: true, username: true, email: true, role: true }
-                    }
-                }
-            });
-
-            return { newUser, updatedApplicant };
-        });
-
-        res.status(201).json({
-            success: true,
-            message: `Selamat! ${applicant.nama_lengkap} resmi diterima & akun staf (@${result.newUser.username || result.newUser.email}) telah berhasil dibuat.`,
-            data: {
-                applicant: result.updatedApplicant,
-                staff_user: {
-                    id: result.newUser.id,
-                    nama: result.newUser.nama,
-                    username: result.newUser.username,
-                    email: result.newUser.email,
-                    role: result.newUser.role
-                }
-            }
-        });
-    } catch (error) {
-        console.error("Error hiring applicant:", error);
-        res.status(500).json({ success: false, message: error.message || "Gagal mengonversi kandidat menjadi staf" });
-    }
-}
-
-// DELETE applicant
-async function deleteApplicant(req, res) {
-    try {
-        const id = parseInt(req.params.id);
-        await prisma.applicant.delete({ where: { id } });
-        res.json({ success: true, message: "Data pelamar berhasil dihapus" });
-    } catch (error) {
-        res.status(500).json({ success: false, message: "Gagal menghapus data pelamar" });
-    }
-}
-
-module.exports = {
-    getOverviewStats,
-    getJobPostings,
-    getJobById,
-    createJobPosting,
-    updateJobPosting,
-    deleteJobPosting,
-    getApplicants,
-    getApplicantById,
-    createApplicant,
-    updateApplicant,
-    evaluateApplicant,
-    hireApplicant,
-    deleteApplicant
+const JOB_STATES = ["Draft", "Aktif", "Ditutup"];
+const APPLICANT_STATES = ["Baru Masuk", "Screening", "Tes Logika & Teknis", "Wawancara / Trial", "Diterima", "Ditolak"];
+const SCORE_FIELDS = ["skor_logika", "skor_teknis", "skor_attitude", "skor_sop"];
+const PUBLIC_JOB_FIELDS = {
+    id: true, judul_posisi: true, departemen: true, tipe_kerja: true, lokasi: true,
+    deskripsi: true, kualifikasi: true, gaji_min: true, gaji_max: true
+};
+const ACCOUNT_FIELDS = { id: true, nama: true, username: true, email: true, role: true };
+const APPLICANT_RELATIONS = {
+    job_posting: { select: { id: true, judul_posisi: true, departemen: true } },
+    user_hired: { select: ACCOUNT_FIELDS }
 };
 
+function reject(status, message) {
+    throw Object.assign(new Error(message), { status });
+}
+
+function action(handler, message) {
+    return async (req, res) => {
+        try {
+            return await handler(req, res);
+        } catch (error) {
+            if (error.status) return res.status(error.status).json({ success: false, message: error.message });
+            if (error.code === "P2025") return res.status(404).json({ success: false, message: "Data rekrutmen tidak ditemukan." });
+            if (["P2002", "P2003", "P2034"].includes(error.code)) {
+                return res.status(409).json({ success: false, message: "Data sudah ada, masih digunakan, atau baru berubah. Muat ulang dan coba lagi." });
+            }
+            console.error("Recruitment:", error.code || error.name);
+            return res.status(500).json({ success: false, message });
+        }
+    };
+}
+
+function idOf(value) {
+    if (!/^\d+$/.test(String(value)) || !Number.isSafeInteger(Number(value)) || Number(value) < 1 || Number(value) > 2147483647) {
+        reject(400, "ID rekrutmen tidak valid.");
+    }
+    return Number(value);
+}
+
+function text(value, label, max, required = false) {
+    const clean = typeof value === "string" ? value.trim() : "";
+    if ((value != null && typeof value !== "string") || clean.length > max || (required && !clean)) {
+        reject(400, `${label} tidak valid.`);
+    }
+    return clean || null;
+}
+
+function number(value, label, max) {
+    if (value === "" || value == null) return 0;
+    if (!/^\d+$/.test(String(value)) || Number(value) > max) reject(400, `${label} tidak valid.`);
+    return Number(value);
+}
+
+function choice(value, allowed, label) {
+    if (!allowed.includes(value)) reject(400, `${label} tidak valid.`);
+    return value;
+}
+
+function link(value, label) {
+    const clean = text(value, label, 255);
+    if (!clean) return null;
+    try {
+        const url = new URL(clean);
+        if (["https:", "http:"].includes(url.protocol) && !url.username && !url.password) return clean;
+    } catch {}
+    return reject(400, `${label} harus menggunakan tautan HTTP atau HTTPS yang valid.`);
+}
+
+function getJobChanges(body, current) {
+    const changes = {};
+    for (const [field, label, max, required] of [
+        ["judul_posisi", "Judul posisi", 150, true], ["departemen", "Departemen", 100, true],
+        ["tipe_kerja", "Tipe kerja", 100, true], ["lokasi", "Lokasi", 191, true],
+        ["nomor_kontak", "Nomor kontak", 50], ["deskripsi", "Deskripsi", 20000],
+        ["kualifikasi", "Kualifikasi", 20000], ["iklan_template", "Teks iklan", 20000]
+    ]) {
+        if (body[field] !== undefined || (!current && ["judul_posisi", "departemen"].includes(field))) {
+            changes[field] = text(body[field], label, max, required);
+        }
+    }
+    for (const field of ["gaji_min", "gaji_max"]) {
+        if (body[field] !== undefined) changes[field] = number(body[field], "Gaji", 2147483647);
+    }
+    const minimum = changes.gaji_min ?? current?.gaji_min ?? 0;
+    const maximum = changes.gaji_max ?? current?.gaji_max ?? 0;
+    if (maximum && minimum > maximum) reject(400, "Gaji minimum harus lebih kecil atau sama dengan maksimum.");
+    if (body.status !== undefined) changes.status = choice(body.status, JOB_STATES, "Status lowongan");
+    else if (!current) changes.status = "Draft";
+    if (body.is_public !== undefined) {
+        if (typeof body.is_public !== "boolean") reject(400, "Status publikasi tidak valid.");
+        changes.is_public = body.is_public;
+    }
+    if (body.external_links !== undefined) {
+        if (!Array.isArray(body.external_links) || body.external_links.length > 20) reject(400, "Daftar tautan tidak valid.");
+        changes.external_links = body.external_links.map(item => ({
+            platform: text(item?.platform, "Nama platform", 80) || "Lowongan",
+            url: link(item?.url, "Tautan lowongan")
+        })).filter(item => item.url);
+    }
+    return changes;
+}
+
+function getContactChanges(body, creating) {
+    const changes = {};
+    if (creating || body.nama_lengkap !== undefined) changes.nama_lengkap = normalizeName(text(body.nama_lengkap, "Nama lengkap", 150, true));
+    if (creating || body.nomor_telepon !== undefined) {
+        const phone = text(body.nomor_telepon, "Nomor telepon", 50, true);
+        const normalized = normalizePhone(phone);
+        if (!/^[+\d()\s.-]+$/.test(phone) || !/^0\d{8,13}$/.test(normalized)) reject(400, "Nomor telepon tidak valid.");
+        changes.nomor_telepon = normalized;
+    }
+    if (body.email !== undefined) {
+        const email = normalizeEmail(text(body.email, "Email", 150) || "");
+        if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) reject(400, "Email tidak valid.");
+        changes.email = email || null;
+    }
+    if (body.alamat !== undefined) changes.alamat = text(body.alamat, "Alamat", 255);
+    if (body.pendidikan !== undefined) changes.pendidikan = text(body.pendidikan, "Pendidikan", 100);
+    if (body.pengalaman_thn !== undefined) changes.pengalaman_thn = number(body.pengalaman_thn, "Pengalaman kerja", 70);
+    if (body.resume_url !== undefined) changes.resume_url = link(body.resume_url, "Tautan CV");
+    if (body.portofolio_url !== undefined) changes.portofolio_url = link(body.portofolio_url, "Tautan portofolio");
+    return changes;
+}
+
+const getOverviewStats = action(async (req, res) => {
+    const now = new Date();
+    const [groups, sources, activeJobs, onboarded, overdueInterviews, interviews] = await Promise.all([
+        prisma.applicant.groupBy({ by: ["status"], _count: { id: true } }),
+        prisma.applicant.groupBy({ by: ["sumber_lamaran"], _count: { id: true } }),
+        prisma.jobPosting.count({ where: { status: "Aktif" } }),
+        prisma.applicant.count({ where: { user_id_hired: { not: null } } }),
+        prisma.applicant.count({ where: { status: "Wawancara / Trial", interview_at: { lt: now } } }),
+        prisma.applicant.findMany({
+            where: { status: "Wawancara / Trial", interview_at: { gte: now } },
+            select: { id: true, nama_lengkap: true, interview_at: true, interview_location: true, job_posting: { select: { judul_posisi: true } } },
+            orderBy: [{ interview_at: "asc" }, { id: "asc" }], take: 12
+        })
+    ]);
+    const byStatus = Object.fromEntries(groups.map(group => [group.status, group._count.id]));
+    const sourceTotals = new Map();
+    for (const source of sources) {
+        const name = normalizeApplicantSource(source.sumber_lamaran);
+        sourceTotals.set(name, (sourceTotals.get(name) || 0) + source._count.id);
+    }
+    res.json({ success: true, data: {
+        total_pelamar: groups.reduce((total, group) => total + group._count.id, 0),
+        baru_masuk: byStatus["Baru Masuk"] || 0,
+        screening: byStatus.Screening || 0,
+        tes_teknis: byStatus["Tes Logika & Teknis"] || 0,
+        trial_wawancara: byStatus["Wawancara / Trial"] || 0,
+        diterima: byStatus.Diterima || 0, ditolak: byStatus.Ditolak || 0,
+        onboarded, lowongan_aktif: activeJobs,
+        sumber_stats: [...sourceTotals].map(([sumber, total]) => ({ sumber, total })),
+        interviews, overdue_interviews: overdueInterviews
+    } });
+}, "Gagal memuat statistik rekrutmen.");
+
+const getJobPostings = action(async (req, res) => {
+    const data = await prisma.jobPosting.findMany({
+        include: { _count: { select: { pelamar: true } } }, orderBy: [{ created_at: "desc" }, { id: "desc" }]
+    });
+    res.json({ success: true, data });
+}, "Gagal memuat daftar lowongan.");
+
+const getJobById = action(async (req, res) => {
+    const data = await prisma.jobPosting.findUnique({
+        where: { id: idOf(req.params.id) }, include: { _count: { select: { pelamar: true } } }
+    });
+    if (!data) reject(404, "Lowongan tidak ditemukan.");
+    res.json({ success: true, data });
+}, "Gagal memuat detail lowongan.");
+
+const createJobPosting = action(async (req, res) => {
+    const data = await prisma.jobPosting.create({ data: getJobChanges(req.body || {}) });
+    res.status(201).json({ success: true, message: "Lowongan berhasil dibuat.", data });
+}, "Gagal membuat lowongan.");
+
+const updateJobPosting = action(async (req, res) => {
+    const id = idOf(req.params.id);
+    const current = await prisma.jobPosting.findUnique({ where: { id } });
+    if (!current) reject(404, "Lowongan tidak ditemukan.");
+    const data = await prisma.jobPosting.update({ where: { id }, data: getJobChanges(req.body || {}, current) });
+    res.json({ success: true, message: "Lowongan berhasil diperbarui.", data });
+}, "Gagal memperbarui lowongan.");
+
+const deleteJobPosting = action(async (req, res) => {
+    const id = idOf(req.params.id);
+    const result = await prisma.jobPosting.deleteMany({ where: { id, pelamar: { none: {} } } });
+    if (!result.count) {
+        if (!await prisma.jobPosting.findUnique({ where: { id }, select: { id: true } })) reject(404, "Lowongan tidak ditemukan.");
+        reject(409, "Tutup lowongan agar riwayat lamaran tetap tersimpan.");
+    }
+    res.json({ success: true, message: "Lowongan berhasil dihapus." });
+}, "Gagal menghapus lowongan.");
+
+const getApplicants = action(async (req, res) => {
+    const { job_id, status, search, sumber } = req.query;
+    const where = {};
+    if (job_id && job_id !== "all") where.job_posting_id = idOf(job_id);
+    if (status && status !== "all") where.status = choice(status, APPLICANT_STATES, "Status pelamar");
+    if (sumber && sumber !== "all") where.sumber_lamaran = text(sumber, "Sumber lamaran", 100, true);
+    const query = text(search, "Pencarian", 150);
+    if (query) {
+        where.OR = ["nama_lengkap", "nomor_telepon", "email", "pendidikan", "sumber_lamaran"].map(field => ({
+            [field]: { contains: query }
+        }));
+        if (/^[+\d()\s.-]+$/.test(query)) {
+            const phone = normalizePhone(query);
+            if (phone && phone !== query) where.OR.push({ nomor_telepon: { contains: phone } });
+        }
+    }
+    const { page, limit, skip } = parsePagination(req.query, 25);
+    const [rows, total] = await Promise.all([
+        prisma.applicant.findMany({ where, include: APPLICANT_RELATIONS, take: limit, skip, orderBy: [{ created_at: "desc" }, { id: "desc" }] }),
+        prisma.applicant.count({ where })
+    ]);
+    res.json({ success: true, total, ...buildPaginationResponse(rows, total, page, limit) });
+}, "Gagal memuat daftar pelamar.");
+
+const getApplicantById = action(async (req, res) => {
+    const data = await prisma.applicant.findUnique({ where: { id: idOf(req.params.id) }, include: APPLICANT_RELATIONS });
+    if (!data) reject(404, "Pelamar tidak ditemukan.");
+    res.json({ success: true, data });
+}, "Gagal memuat detail pelamar.");
+
+async function recordApplicant(jobId, body, publicApplication) {
+    const contact = getContactChanges(body, true);
+    return prisma.$transaction(async tx => {
+        const where = { id: jobId, status: "Aktif", ...(publicApplication && { is_public: true }) };
+        const job = await tx.jobPosting.findFirst({ where, select: { id: true } });
+        if (!job) reject(404, "Lowongan ini sedang tidak menerima lamaran.");
+        const duplicate = await tx.applicant.findFirst({
+            where: { job_posting_id: jobId, OR: [
+                { nomor_telepon: contact.nomor_telepon },
+                ...(contact.email ? [{ email: contact.email }] : [])
+            ] },
+            select: { id: true }
+        });
+        if (duplicate) reject(409, "Lamaran dengan kontak ini sudah tercatat untuk lowongan tersebut.");
+        return tx.applicant.create({ data: {
+            ...contact, job_posting_id: jobId, status: "Baru Masuk",
+            sumber_lamaran: publicApplication ? "Website" : normalizeApplicantSource(body.sumber_lamaran)
+        }, include: APPLICANT_RELATIONS });
+    }, { isolationLevel: "Serializable" });
+}
+
+const createApplicant = action(async (req, res) => {
+    const data = await recordApplicant(idOf(req.body?.job_posting_id), req.body, false);
+    res.status(201).json({ success: true, message: "Lamaran berhasil dicatat.", data });
+}, "Gagal mendaftarkan pelamar.");
+
+const getPublicJob = action(async (req, res) => {
+    const data = await prisma.jobPosting.findFirst({
+        where: { id: idOf(req.params.id), status: "Aktif", is_public: true }, select: PUBLIC_JOB_FIELDS
+    });
+    if (!data) reject(404, "Lowongan ini sedang tidak menerima lamaran.");
+    res.set("Cache-Control", "no-store").json({ success: true, data });
+}, "Gagal membuka lowongan.");
+
+const applyToPublicJob = action(async (req, res) => {
+    const body = req.body || {};
+    if (!body.website) await recordApplicant(idOf(req.params.id), body, true);
+    res.status(201).json({ success: true, message: "Lamaran Anda sudah diterima." });
+}, "Gagal mengirim lamaran. Coba lagi.");
+
+async function saveApplicant(id, body, changes) {
+    if (body.sumber_lamaran !== undefined) changes.sumber_lamaran = normalizeApplicantSource(body.sumber_lamaran);
+    if (body.status !== undefined) changes.status = choice(body.status, APPLICANT_STATES, "Status pelamar");
+    const guard = changes.status && changes.status !== "Diterima" ? { user_id_hired: null } : {};
+    if (Object.keys(guard).length) {
+        const updated = await prisma.applicant.updateMany({ where: { id, ...guard }, data: changes });
+        if (!updated.count) {
+            if (!await prisma.applicant.findUnique({ where: { id }, select: { id: true } })) reject(404, "Pelamar tidak ditemukan.");
+            reject(409, "Status pelamar yang sudah memiliki akun staf tidak dapat dipindahkan.");
+        }
+        return prisma.applicant.findUnique({ where: { id }, include: APPLICANT_RELATIONS });
+    }
+    return prisma.applicant.update({ where: { id }, data: changes, include: APPLICANT_RELATIONS });
+}
+
+const updateApplicant = action(async (req, res) => {
+    const body = req.body || {};
+    const data = await saveApplicant(idOf(req.params.id), body, getContactChanges(body, false));
+    res.json({ success: true, message: "Data pelamar berhasil diperbarui.", data });
+}, "Gagal memperbarui pelamar.");
+
+const evaluateApplicant = action(async (req, res) => {
+    const body = req.body || {};
+    const changes = {};
+    for (const field of SCORE_FIELDS) if (body[field] !== undefined) changes[field] = number(body[field], "Skor evaluasi", 100);
+    if (body.catatan_evaluasi !== undefined) changes.catatan_evaluasi = text(body.catatan_evaluasi, "Catatan evaluasi", 15000);
+    if (body.interview_location !== undefined) changes.interview_location = text(body.interview_location, "Lokasi wawancara", 191);
+    if (body.interview_at !== undefined) {
+        const input = body.interview_at;
+        const date = input && typeof input === "string" ? new Date(input) : null;
+        if (input && (!date || !Number.isFinite(date.getTime()))) reject(400, "Jadwal wawancara tidak valid.");
+        changes.interview_at = date;
+    }
+    const data = await saveApplicant(idOf(req.params.id), body, changes);
+    res.json({ success: true, message: "Penilaian kandidat berhasil disimpan.", data });
+}, "Gagal menyimpan penilaian kandidat.");
+
+const hireApplicant = action(async (req, res) => {
+    const id = idOf(req.params.id);
+    const { role_id, username, email, password } = req.body || {};
+    const roleId = idOf(role_id);
+    const cleanUsername = text(username, "Username staf", 50, true).toLowerCase();
+    const cleanEmail = normalizeEmail(text(email, "Email staf", 150, true));
+    if (!/^[a-z0-9._-]{3,50}$/.test(cleanUsername) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        reject(400, "Username atau email staf tidak valid.");
+    }
+    if (typeof password !== "string" || password.trim().length < 12 || Buffer.byteLength(password, "utf8") > 72
+        || ["ServioStaff2026!", "password123"].includes(password)) {
+        reject(400, "Gunakan kata sandi unik minimal 12 karakter dan maksimal 72 byte.");
+    }
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const data = await prisma.$transaction(async tx => {
+        const applicant = await tx.applicant.findUnique({ where: { id } });
+        if (!applicant) reject(404, "Pelamar tidak ditemukan.");
+        if (applicant.status !== "Diterima" || applicant.user_id_hired) reject(409, "Pelamar harus diterima dan belum memiliki akun staf.");
+        const role = await tx.role.findUnique({ where: { id: roleId }, select: { id: true, slug: true } });
+        if (!role) reject(400, "Pilih peran staf yang valid.");
+        const staff_user = await tx.user.create({
+            data: {
+                nama: applicant.nama_lengkap, username: cleanUsername, email: cleanEmail, password: hashedPassword,
+                role: role.slug, user_roles: { create: { role_id: role.id } }
+            }, select: ACCOUNT_FIELDS
+        });
+        const linked = await tx.applicant.updateMany({
+            where: { id, status: "Diterima", user_id_hired: null }, data: { user_id_hired: staff_user.id }
+        });
+        if (!linked.count) reject(409, "Status pelamar berubah atau akun staf sudah dibuat.");
+        return { staff_user, applicant: await tx.applicant.findUnique({ where: { id }, include: APPLICANT_RELATIONS }) };
+    });
+    res.status(201).json({ success: true, message: "Akun staf dan perannya berhasil dibuat.", data });
+}, "Gagal membuat akun staf.");
+
+const deleteApplicant = action(async (req, res) => {
+    const id = idOf(req.params.id);
+    const deleted = await prisma.applicant.deleteMany({ where: { id, user_id_hired: null } });
+    if (!deleted.count) {
+        if (!await prisma.applicant.findUnique({ where: { id }, select: { id: true } })) reject(404, "Pelamar tidak ditemukan.");
+        reject(409, "Riwayat pelamar yang sudah memiliki akun staf harus disimpan.");
+    }
+    res.json({ success: true, message: "Data pelamar berhasil dihapus." });
+}, "Gagal menghapus pelamar.");
+
+module.exports = {
+    getOverviewStats, getJobPostings, getJobById, createJobPosting, updateJobPosting, deleteJobPosting,
+    getApplicants, getApplicantById, createApplicant, updateApplicant, evaluateApplicant, hireApplicant, deleteApplicant,
+    getPublicJob, applyToPublicJob
+};

@@ -14,6 +14,7 @@ const NON_CACHEABLE_ROUTES = [
     "/auth/",
     "/attendance/",
     "/database/",
+    "/recruitment/public/",
     "/chat/",
     "/marketing/promotions/active",
     "/marketing/promotions/validate",

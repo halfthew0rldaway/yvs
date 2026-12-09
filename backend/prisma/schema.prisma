@@ -677,6 +677,7 @@ model JobPosting {
   lokasi         String   @default("Workshop Utama")
   nomor_kontak   String?  @db.VarChar(50) // WhatsApp HR / Narahubung Rekrutmen
   status         String   @default("Aktif") // Aktif, Ditutup, Draft
+  is_public      Boolean  @default(false)
   deskripsi      String?  @db.Text
   kualifikasi    String?  @db.Text
   gaji_min       Int?     @default(0)
@@ -712,6 +713,8 @@ model Applicant {
   skor_attitude    Int?    @default(0) // Integritas, komunikasi, tata krama
   skor_sop         Int?    @default(0) // Disiplin sistem, kerapihan pengerjaan
   catatan_evaluasi String? @db.Text
+  interview_at DateTime?
+  interview_location String? @db.VarChar(191)
 
   // Onboarding ke User Staff
   user_id_hired Int?
@@ -719,7 +722,7 @@ model Applicant {
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
 
-  job_posting JobPosting @relation(fields: [job_posting_id], references: [id], onDelete: Cascade)
+  job_posting JobPosting @relation(fields: [job_posting_id], references: [id], onDelete: Restrict)
   user_hired  User?      @relation("ApplicantHired", fields: [user_id_hired], references: [id], onDelete: SetNull)
 
   @@index([job_posting_id])

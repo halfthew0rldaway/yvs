@@ -39,6 +39,7 @@ const RoleManagement = lazyWithRetry(() => import("./pages/user/RoleManagement")
 const RepairWikiList = lazyWithRetry(() => import("./pages/wiki/RepairWikiList"));
 const RecruitmentDashboard = lazyWithRetry(() => import("./pages/recruitment/RecruitmentDashboard"));
 const JobPostingForm = lazyWithRetry(() => import("./pages/recruitment/JobPostingForm"));
+const PublicJobApplication = lazyWithRetry(() => import("./pages/recruitment/PublicJobApplication"));
 const RetensiCrm = lazyWithRetry(() => import("./pages/retensi/RetensiCrm"));
 const MarketingPage = lazyWithRetry(() => import("./pages/marketing/MarketingPage"));
 const LoanerList = lazyWithRetry(() => import("./pages/loaner/LoanerList"));
@@ -164,6 +165,7 @@ export default function App() {
                     <Route path="/login" element={<Login />} />
                     <Route path="/download" element={<DownloadApp />} />
                     <Route path="/tracking" element={<Tracking />} />
+                    <Route path="/karir/:id" element={<PublicJobApplication />} />
                     <Route path="/tracking/register" element={<CustomerRegistration />} />
                     <Route path="/tracking/panduan" element={<PublicGuides />} />
                     <Route path="/tracking/panduan/:slug" element={<PublicGuides />} />

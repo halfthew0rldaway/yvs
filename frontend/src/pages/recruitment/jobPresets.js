@@ -100,58 +100,47 @@ export const JOB_PRESETS = [
 ];
 
 // Generate copy-ready text formatted for WhatsApp, Glints, Jobstreet, or Social Media
-export function generateBroadcastText(job, companyName = "KomputerAwet / Yangversa Computer", customContact = "") {
-    if (!job) return "";
+export function formatJobSalary(min, max) {
+    const formatCurrency = (value) => new Intl.NumberFormat("id-ID", {
+        style: "currency", currency: "IDR", maximumFractionDigits: 0
+    }).format(value);
 
-    const formatCurrency = (val) => {
-        if (!val) return "Negotiable";
-        return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(val);
-    };
+    if (min > 0 && max > min) return `${formatCurrency(min)} – ${formatCurrency(max)}`;
+    if (min > 0 && max === min) return formatCurrency(min);
+    if (min > 0) return `Mulai ${formatCurrency(min)}`;
+    if (max > 0) return `Hingga ${formatCurrency(max)}`;
+    return "";
+}
 
-    const gajiText = job.gaji_min > 0 
-        ? `${formatCurrency(job.gaji_min)} - ${formatCurrency(job.gaji_max)} / bulan`
-        : "Kompetitif / Sesuai Pengalaman";
+export function recruitmentContact(value) {
+    const digits = String(value || "").replace(/\D/g, "");
+    // This placeholder was previously saved by the job editor as if it were a real contact.
+    if (!digits || ["081234567890", "6281234567890", "81234567890"].includes(digits)) return "";
+    const international = digits.startsWith("0") ? `62${digits.slice(1)}` : digits.startsWith("8") ? `62${digits}` : digits;
+    return /^\d{8,15}$/.test(international) ? international : "";
+}
 
-    // Clean phone number for WhatsApp link
-    const rawPhone = customContact || job.nomor_kontak || "";
-    let cleanDigits = rawPhone.replace(/\D/g, "");
-    if (cleanDigits.startsWith("0")) {
-        cleanDigits = "62" + cleanDigits.slice(1);
-    } else if (cleanDigits.startsWith("8")) {
-        cleanDigits = "62" + cleanDigits;
-    }
-    const waLink = cleanDigits ? `wa.me/${cleanDigits}` : "wa.me/628123456789";
-    const phoneLabel = rawPhone ? rawPhone : "0812-3456-7890 (WhatsApp HR)";
-
-    return `*INFORMASI LOWONGAN KERJA: ${job.judul_posisi.toUpperCase()}*
-• Perusahaan: ${companyName}
+export function generateBroadcastText(job, applicationUrl = "") {
+    const salary = formatJobSalary(job.gaji_min, job.gaji_max);
+    const contact = recruitmentContact(job.nomor_kontak);
+    const whatsappMessage = encodeURIComponent(`Halo, saya ingin melamar posisi ${job.judul_posisi}.`);
+    const sections = [
+        `*LOWONGAN KERJA: ${job.judul_posisi.toUpperCase()}*
+• Perusahaan: KomputerAwet / Yangversa Computer
 • Lokasi: ${job.lokasi || "Workshop Utama"} (${job.tipe_kerja || "Full Time"})
-• Departemen: ${job.departemen || "Teknisi"}
-• Estimasi Gaji: ${gajiText}
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━
-*DESKRIPSI & TANGGUNG JAWAB:*
-${job.deskripsi || "- Bertanggung jawab sesuai posisi pekerjaan."}
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━
-*KUALIFIKASI & SYARAT:*
-${job.kualifikasi || "- Disiplin, jujur, dan memiliki motivasi kerja tinggi."}
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━
-*BENEFIT & FASILITAS:*
-• Gaji pokok + Insentif performa unit servis
-• Lingkungan kerja modern & workshop ber-AC
-• Sistem kerja terstruktur (SOP & sistem YVS Computer)
-• Akses modul training & pengembangan karir tim
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━
-*CARA MELAMAR:*
-Kirimkan CV / Biodata singkat Anda langsung ke WhatsApp kami:
-• Narahubung / HR: ${phoneLabel}
-• Link Pendaftaran Cepat: ${waLink}?text=Halo%20Admin,%20saya%20ingin%20melamar%20posisi%20${encodeURIComponent(job.judul_posisi)}
-Atau datang langsung membawa berkas CV ke Workshop ${companyName}.
-
-*Lowongan ini tidak dipungut biaya apapun (GRATIS). Silakan bagikan ke rekan atau kerabat yang membutuhkan!*`;
+• Departemen: ${job.departemen || "Teknisi"}${salary ? `
+• Gaji: ${salary} / bulan` : ""}`,
+        job.deskripsi && `*TANGGUNG JAWAB*
+${job.deskripsi}`,
+        job.kualifikasi && `*KUALIFIKASI*
+${job.kualifikasi}`,
+        (applicationUrl || contact) && [
+            "*CARA MELAMAR*",
+            applicationUrl && `Formulir lamaran: ${applicationUrl}`,
+            contact && `WhatsApp rekrutmen: https://wa.me/${contact}?text=${whatsappMessage}`
+        ].filter(Boolean).join("\n")
+    ];
+    return sections.filter(Boolean).join("\n\n");
 }
 
 // Master Sumber / Saluran Rekrutmen Pelamar

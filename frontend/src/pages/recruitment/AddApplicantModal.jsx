@@ -35,13 +35,17 @@ export default function AddApplicantModal({ isOpen, onClose, jobs = [], onSucces
     const [pendidikan, setPendidikan] = useState(PENDIDIKAN_OPTIONS[0]);
     const [pengalamanThn, setPengalamanThn] = useState("0");
     const [resumeUrl, setResumeUrl] = useState("");
+    const [portofolioUrl, setPortofolioUrl] = useState("");
     const [submitting, setSubmitting] = useState(false);
 
     useEffect(() => {
-        if (jobs.length > 0 && !jobId) {
-            setJobId(jobs[0].id);
+        if (!isOpen) return;
+        if (jobs.length > 0 && !jobs.some((j) => String(j.id) === String(jobId))) {
+            setJobId(String(jobs[0].id));
+        } else if (jobs.length === 0) {
+            setJobId("");
         }
-    }, [jobs, isOpen]);
+    }, [jobs, isOpen, jobId]);
 
     if (!isOpen) return null;
 
@@ -64,6 +68,7 @@ export default function AddApplicantModal({ isOpen, onClose, jobs = [], onSucces
                 pendidikan,
                 pengalaman_thn: parseInt(pengalamanThn) || 0,
                 resume_url: resumeUrl.trim() || null,
+                portofolio_url: portofolioUrl.trim() || null,
                 status: "Baru Masuk"
             };
 
@@ -77,6 +82,7 @@ export default function AddApplicantModal({ isOpen, onClose, jobs = [], onSucces
             setAlamat("");
             setPengalamanThn("0");
             setResumeUrl("");
+            setPortofolioUrl("");
             setSumberLamaran("Walk-in");
             setPendidikan(PENDIDIKAN_OPTIONS[0]);
 

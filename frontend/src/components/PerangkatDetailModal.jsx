@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useId, useRef } from "react";
 import { Link } from "react-router-dom";
 import api from "../services/api";
 import { 
     MonitorSmartphone, User, Phone, MapPin, X, ExternalLink, 
     Calendar, Wrench, ShieldCheck, History, ChevronDown, ChevronUp, 
-    MessageCircle, Plus, Edit2, Laptop, Tv, Printer, Smartphone, FileText, AlertCircle 
+    MessageCircle, Plus, Edit2, Laptop, Monitor, Printer, Smartphone, FileText, AlertCircle, ChevronRight
 } from "lucide-react";
 import { PERSONALITY_TYPES } from "../constants/personalityTypes";
 import { useAuth } from "../hooks/useAuth";
@@ -37,10 +37,23 @@ function formatDate(dateStr) {
 function getDeviceIcon(jenis) {
     const j = (jenis || "").toLowerCase();
     if (j.includes("laptop") || j.includes("notebook")) return Laptop;
-    if (j.includes("pc") || j.includes("desktop") || j.includes("tower")) return Tv;
+    if (j.includes("pc") || j.includes("desktop") || j.includes("tower")) return Monitor;
     if (j.includes("printer")) return Printer;
     if (j.includes("phone") || j.includes("hp") || j.includes("tablet")) return Smartphone;
     return MonitorSmartphone;
+}
+
+const OTHER_DEVICES_PREVIEW = 4;
+
+function getDeviceName({ merek, model }) {
+    const brand = merek?.trim() || "";
+    const name = model?.trim() || "";
+    const lowerBrand = brand.toLowerCase();
+    const includesBrand = brand && ` ${name.toLowerCase()} `.includes(` ${lowerBrand} `);
+    if (name && (lowerBrand === "umum" || includesBrand)) {
+        return name;
+    }
+    return [brand, name].filter(Boolean).join(" ") || "Perangkat tanpa nama";
 }
 
 export default function PerangkatDetailModal({ perangkatId, isOpen, onClose, onSelectCustomer, onSelectPerangkat }) {
@@ -48,33 +61,55 @@ export default function PerangkatDetailModal({ perangkatId, isOpen, onClose, onS
     const [perangkat, setPerangkat] = useState(null);
     const [loading, setLoading] = useState(false);
     const [expandedTiketIds, setExpandedTiketIds] = useState({});
+    const [showAllDevices, setShowAllDevices] = useState(false);
+    const [localSelection, setLocalSelection] = useState(null);
+    const devicesListId = useId();
+    const modalBodyRef = useRef(null);
+    const titleRef = useRef(null);
+    const focusTitleOnLoad = useRef(false);
+    const requestedId = typeof perangkatId === "object" ? perangkatId?.id : perangkatId;
+    const activeDeviceId = localSelection && localSelection.from === requestedId ? localSelection.id : requestedId;
 
     useEffect(() => {
-        if (!isOpen || !perangkatId) {
+        if (!isOpen || !activeDeviceId) {
             setPerangkat(null);
+            setLocalSelection(null);
+            setShowAllDevices(false);
+            focusTitleOnLoad.current = false;
             return;
         }
 
+        let active = true;
         async function fetchPerangkatDetail() {
             setLoading(true);
+            setPerangkat(null);
+            setShowAllDevices(false);
             setExpandedTiketIds({});
+            if (modalBodyRef.current) modalBodyRef.current.scrollTop = 0;
             try {
-                const pId = typeof perangkatId === "object" ? perangkatId.id : perangkatId;
-                const res = await api.get(`/perangkat/${pId}`);
+                const res = await api.get(`/perangkat/${activeDeviceId}`);
+                if (!active) return;
                 setPerangkat(res.data);
-                // Expand latest ticket by default
-                if (res.data?.tiket_servis && res.data.tiket_servis.length > 0) {
+                if (res.data?.tiket_servis?.length) {
                     setExpandedTiketIds({ [res.data.tiket_servis[0].id]: true });
                 }
             } catch (err) {
-                console.error("Gagal memuat detail perangkat:", err);
+                if (active) console.error("Gagal memuat detail perangkat:", err);
             } finally {
-                setLoading(false);
+                if (active) setLoading(false);
             }
         }
 
         fetchPerangkatDetail();
-    }, [isOpen, perangkatId]);
+        return () => { active = false; };
+    }, [isOpen, activeDeviceId]);
+
+    useEffect(() => {
+        if (!loading && focusTitleOnLoad.current) {
+            titleRef.current?.focus({ preventScroll: true });
+            focusTitleOnLoad.current = false;
+        }
+    }, [loading, perangkat]);
 
     if (!isOpen) return null;
 
@@ -94,6 +129,14 @@ export default function PerangkatDetailModal({ perangkatId, isOpen, onClose, onS
     }
 
     const customer = perangkat?.customer;
+    const otherDevices = customer?.perangkat || [];
+    const visibleDevices = showAllDevices ? otherDevices : otherDevices.slice(0, OTHER_DEVICES_PREVIEW);
+
+    function openOtherDevice(other) {
+        focusTitleOnLoad.current = true;
+        if (onSelectPerangkat) onSelectPerangkat(other);
+        else setLocalSelection({ from: requestedId, id: other.id });
+    }
     const personality = customer ? (PERSONALITY_TYPES[customer.tipe_kepribadian] || PERSONALITY_TYPES["Netral"]) : PERSONALITY_TYPES["Netral"];
     const DeviceIcon = getDeviceIcon(perangkat?.jenis_perangkat);
 
@@ -125,7 +168,7 @@ export default function PerangkatDetailModal({ perangkatId, isOpen, onClose, onS
                         </div>
                         <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-                                <h3 className="font-bold text-sm sm:text-base text-slate-900 leading-tight truncate">
+                                <h3 ref={titleRef} tabIndex={-1} className="font-bold text-sm sm:text-base text-slate-900 leading-tight truncate">
                                     {loading ? "Memuat..." : `${perangkat?.merek || ""} ${perangkat?.model || "Detail Perangkat"}`}
                                 </h3>
                                 {perangkat?.jenis_perangkat && (
@@ -163,7 +206,7 @@ export default function PerangkatDetailModal({ perangkatId, isOpen, onClose, onS
                 </div>
 
                 {/* Content Body */}
-                <div className="modal-body space-y-4 sm:space-y-5 bg-slate-50/50">
+                <div ref={modalBodyRef} className="modal-body space-y-4 sm:space-y-5 bg-slate-50/50">
                     {loading ? (
                         <div className="flex flex-col items-center justify-center py-20 text-slate-400">
                             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-3"></div>
@@ -266,34 +309,58 @@ export default function PerangkatDetailModal({ perangkatId, isOpen, onClose, onS
                                     )}
                                 </div>
 
-                                {/* Customer's other devices */}
-                                {customer?.perangkat && customer.perangkat.length > 0 && (
-                                    <div className="pt-2 border-t border-slate-100">
-                                        <span className="text-2xs font-semibold text-slate-500 block mb-2">
-                                            Perangkat Lain Milik Pelanggan Ini ({customer.perangkat.length} Unit):
-                                        </span>
-                                        <div className="flex flex-wrap gap-2">
-                                            {customer.perangkat.map((other) => {
+                                {otherDevices.length > 0 && (
+                                    <section className="border-t border-slate-200 pt-4" aria-labelledby={`${devicesListId}-heading`}>
+                                        <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3">
+                                            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                                                <h4 id={`${devicesListId}-heading`} className="text-sm font-semibold text-slate-900">
+                                                    Perangkat lain milik pelanggan
+                                                </h4>
+                                                <span className="text-xs tabular-nums text-slate-600">{otherDevices.length} unit</span>
+                                            </div>
+                                            {otherDevices.length > OTHER_DEVICES_PREVIEW && (
+                                                <button
+                                                    type="button"
+                                                    aria-expanded={showAllDevices}
+                                                    aria-controls={devicesListId}
+                                                    onClick={() => setShowAllDevices(!showAllDevices)}
+                                                    className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
+                                                >
+                                                    {showAllDevices ? "Ringkas daftar" : "Lihat semua"}
+                                                    {showAllDevices
+                                                        ? <ChevronUp aria-hidden="true" className="h-4 w-4" />
+                                                        : <ChevronDown aria-hidden="true" className="h-4 w-4" />}
+                                                </button>
+                                            )}
+                                        </div>
+                                        <ul id={devicesListId} className="grid grid-cols-1 border-y border-slate-200 sm:grid-cols-2 sm:gap-x-5">
+                                            {visibleDevices.map((other) => {
                                                 const OtherIcon = getDeviceIcon(other.jenis_perangkat);
                                                 return (
-                                                    <button
-                                                        key={other.id}
-                                                        type="button"
-                                                        onClick={() => {
-                                                            if (onSelectPerangkat) {
-                                                                onSelectPerangkat(other);
-                                                            }
-                                                        }}
-                                                        className="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-50 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 text-slate-700 rounded-lg text-xs font-medium border border-slate-200 transition-all"
-                                                        title={`Lihat rekam medis ${other.merek} ${other.model}`}
-                                                    >
-                                                        <OtherIcon className="w-3.5 h-3.5 text-slate-400" />
-                                                        <span>{other.merek} {other.model}</span>
-                                                    </button>
+                                                    <li key={other.id} className="min-w-0 border-b border-slate-100 last:border-b-0 sm:[&:nth-last-child(2):nth-child(odd)]:border-b-0">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => openOtherDevice(other)}
+                                                            className="group flex min-h-12 w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-blue-600"
+                                                        >
+                                                            <OtherIcon aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500 group-hover:text-blue-600" />
+                                                            <span className="min-w-0 flex-1">
+                                                                <span className="block text-[0.8125rem] font-semibold leading-5 text-slate-900 [overflow-wrap:anywhere] group-hover:text-blue-700">
+                                                                    {getDeviceName(other)}
+                                                                </span>
+                                                                {(other.jenis_perangkat || other.serial_number) && (
+                                                                    <span className="block text-2xs leading-4 text-slate-600 [overflow-wrap:anywhere]">
+                                                                        {[other.jenis_perangkat, other.serial_number && `SN ${other.serial_number}`].filter(Boolean).join(" · ")}
+                                                                    </span>
+                                                                )}
+                                                            </span>
+                                                            <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500 group-hover:text-blue-600" />
+                                                        </button>
+                                                    </li>
                                                 );
                                             })}
-                                        </div>
-                                    </div>
+                                        </ul>
+                                    </section>
                                 )}
                             </div>
 

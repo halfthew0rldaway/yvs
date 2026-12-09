@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { 
     Users, 
@@ -37,6 +37,7 @@ import ApplicantDetailModal from "./ApplicantDetailModal";
 import HireApplicantModal from "./HireApplicantModal";
 import ShareJobModal from "./ShareJobModal";
 import { RECRUITMENT_SOURCES } from "./jobPresets";
+import { formatInterview, safeRecruitmentUrl } from "./recruitmentUtils";
 
 const STATUS_TABS = [
     { id: "all", label: "Semua Status" },
@@ -59,7 +60,7 @@ const STATUS_BADGES = {
 
 export default function RecruitmentDashboard() {
     const { user, hasPermission } = useAuth();
-        const isAdmin = hasPermission("recruitment.manage");
+    const isAdmin = hasPermission("recruitment.manage");
     const navigate = useNavigate();
 
     // Main Tab: "pipeline" or "jobs"
@@ -75,11 +76,17 @@ export default function RecruitmentDashboard() {
         diterima: 0,
         ditolak: 0,
         lowongan_aktif: 0,
-        sumber_stats: []
+        sumber_stats: [],
+        onboarded: 0, interviews: [], overdue_interviews: 0
     });
 
     // Jobs state
     const [jobs, setJobs] = useState([]);
+    const [statsError, setStatsError] = useState(false);
+    const [jobsError, setJobsError] = useState(false);
+    const [applicantsError, setApplicantsError] = useState(false);
+    const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
+    const applicantRequest = useRef(0);
     const [loadingJobs, setLoadingJobs] = useState(true);
 
     // Applicants state
@@ -99,7 +106,6 @@ export default function RecruitmentDashboard() {
     useEffect(() => {
         fetchStats();
         fetchJobs();
-        fetchApplicants();
     }, []);
 
     useEffect(() => {
@@ -109,10 +115,12 @@ export default function RecruitmentDashboard() {
     async function fetchStats() {
         try {
             const res = await api.get("/recruitment/stats");
+            setStatsError(false);
             if (res.data?.data) {
                 setStats(res.data.data);
             }
         } catch (err) {
+            setStatsError(true);
             console.error("Gagal memuat statistik rekrutmen", err);
         }
     }
@@ -120,9 +128,11 @@ export default function RecruitmentDashboard() {
     async function fetchJobs() {
         try {
             setLoadingJobs(true);
+            setJobsError(false);
             const res = await api.get("/recruitment/jobs");
             setJobs(res.data?.data || []);
         } catch (err) {
+            setJobsError(true);
             console.error("Gagal memuat lowongan", err);
         } finally {
             setLoadingJobs(false);
@@ -133,22 +143,34 @@ export default function RecruitmentDashboard() {
         searchQuery = search,
         targetJob = selectedJobFilter,
         targetStatus = selectedStatusFilter,
-        targetSource = selectedSourceFilter
+        targetSource = selectedSourceFilter,
+        page = 1
     ) {
+        const request = ++applicantRequest.current;
         try {
             setLoadingApplicants(true);
-            const params = {};
+            setApplicantsError(false);
+            const params = { page, limit: 25 };
             if (searchQuery && searchQuery.trim() !== "") params.search = searchQuery.trim();
             if (targetJob !== "all") params.job_id = targetJob;
             if (targetStatus !== "all") params.status = targetStatus;
             if (targetSource !== "all") params.sumber = targetSource;
 
             const res = await api.get("/recruitment/applicants", { params });
+            if (request !== applicantRequest.current) return;
+            const next = res.data.pagination;
+            if (next && next.page > next.totalPages) {
+                return fetchApplicants(searchQuery, targetJob, targetStatus, targetSource, next.totalPages);
+            }
             setApplicants(res.data?.data || []);
+            setPagination(next || { page: 1, totalPages: 1, total: res.data?.total || 0 });
         } catch (err) {
-            console.error("Gagal memuat daftar pelamar", err);
+            if (request === applicantRequest.current) {
+                setApplicantsError(true);
+                console.error("Gagal memuat daftar pelamar", err);
+            }
         } finally {
-            setLoadingApplicants(false);
+            if (request === applicantRequest.current) setLoadingApplicants(false);
         }
     }
 
@@ -172,7 +194,7 @@ export default function RecruitmentDashboard() {
 
     // Calculate source counts map from stats
     const sourceCounts = (stats.sumber_stats || []).reduce((acc, item) => {
-        acc[item.sumber] = item.count;
+        acc[item.sumber] = item.total;
         return acc;
     }, {});
 
@@ -207,11 +229,14 @@ export default function RecruitmentDashboard() {
                     </div>
                 </div>
 
+                {isAdmin && (
                 <div className="flex items-center gap-2 flex-wrap">
                     <button
                         type="button"
                         onClick={() => setIsAddApplicantOpen(true)}
-                        className="px-3.5 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl text-xs font-semibold shadow-2xs flex items-center gap-2 transition-colors cursor-pointer w-full sm:w-auto justify-center"
+                        disabled={!jobs.some(job => job.status === "Aktif")}
+                        title={jobs.some(job => job.status === "Aktif") ? undefined : "Aktifkan lowongan terlebih dahulu"}
+                        className="disabled:opacity-50 disabled:cursor-not-allowed px-3.5 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl text-xs font-semibold shadow-2xs flex items-center gap-2 transition-colors cursor-pointer w-full sm:w-auto justify-center"
                     >
                         <UserPlus className="w-4 h-4 text-slate-600" />
                         <span>Catat Pelamar Baru</span>
@@ -225,10 +250,16 @@ export default function RecruitmentDashboard() {
                         <span>Buka Lowongan Baru</span>
                     </button>
                 </div>
+                )}
             </div>
 
             {/* Quick Metrics Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            {statsError ? (
+                <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                    Statistik rekrutmen gagal dimuat.
+                    <button type="button" onClick={fetchStats} className="font-semibold underline underline-offset-2">Coba lagi</button>
+                </div>
+            ) : <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                 <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs">
                     <div className="text-2xs font-semibold text-slate-400">Total Pelamar</div>
                     <div className="text-xl font-bold text-slate-900 mt-1">{stats.total_pelamar}</div>
@@ -256,9 +287,43 @@ export default function RecruitmentDashboard() {
                 <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs col-span-2 sm:col-span-1">
                     <div className="text-2xs font-semibold text-emerald-600">Diterima (Hired)</div>
                     <div className="text-xl font-bold text-emerald-700 mt-1">{stats.diterima}</div>
-                    <div className="text-3xs text-slate-500 mt-0.5">Staf resmi aktif</div>
+                    <div className="text-3xs text-slate-500 mt-0.5">{stats.onboarded} akun staf dibuat</div>
                 </div>
-            </div>
+            </div>}
+
+            {!statsError && (stats.interviews?.length > 0 || stats.overdue_interviews > 0) && (
+                <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+                    <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                        <Calendar aria-hidden="true" className="h-4 w-4 text-blue-600" /> Agenda wawancara dan trial
+                    </h2>
+                    {stats.overdue_interviews > 0 && (
+                        <button type="button" onClick={() => { setActiveTab("pipeline"); setSelectedStatusFilter("Wawancara / Trial"); }}
+                            className="mt-2 text-xs font-semibold text-amber-800 underline underline-offset-2">
+                            {stats.overdue_interviews} jadwal lewat, tinjau tahap kandidat
+                        </button>
+                    )}
+                    <ul className="mt-2 divide-y divide-slate-100">
+                        {stats.interviews?.map(interview => (
+                            <li key={interview.id}>
+                                <button type="button" onClick={async () => {
+                                    try {
+                                        const res = await api.get(`/recruitment/applicants/${interview.id}`);
+                                        setActiveApplicantDetail(res.data.data);
+                                    } catch (error) {
+                                        toast.error(error.response?.data?.message || "Gagal membuka detail pelamar.");
+                                    }
+                                }} className="grid w-full gap-1 rounded-lg py-2.5 text-left text-xs hover:bg-blue-50 sm:grid-cols-[1fr_auto]">
+                                    <span>
+                                        <span className="block font-semibold text-blue-700">{interview.nama_lengkap}</span>
+                                        <span className="text-slate-600">{interview.job_posting?.judul_posisi}{interview.interview_location && ` · ${interview.interview_location}`}</span>
+                                    </span>
+                                    <span className="font-medium tabular-nums text-slate-700">{formatInterview(interview.interview_at)}</span>
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
 
             {/* Segmented Tab Navigation */}
             <div className="flex items-center p-1.5 bg-slate-200/70 rounded-2xl w-full sm:max-w-md">
@@ -276,7 +341,7 @@ export default function RecruitmentDashboard() {
                     <span className={`px-1.5 py-0.5 rounded-full text-3xs font-semibold shrink-0 ${
                         activeTab === "pipeline" ? "bg-blue-100 text-blue-700" : "bg-slate-300 text-slate-700"
                     }`}>
-                        {applicants.length}
+                        {pagination.total}
                     </span>
                 </button>
 
@@ -460,6 +525,10 @@ export default function RecruitmentDashboard() {
                             <div className="inline-block animate-spin rounded-full h-8 w-8 border-3 border-blue-600 border-t-transparent mb-2"></div>
                             <p className="text-xs">Memuat data kandidat pelamar...</p>
                         </div>
+                    ) : applicantsError ? (
+                        <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                            Daftar pelamar gagal dimuat. <button type="button" onClick={() => fetchApplicants()} className="font-semibold underline underline-offset-2">Coba lagi</button>
+                        </div>
                     ) : applicants.length === 0 ? (
                         <div className="bg-white p-12 text-center rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
                             <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 mx-auto flex items-center justify-center">
@@ -568,6 +637,17 @@ export default function RecruitmentDashboard() {
                             })}
                         </div>
                     )}
+                    {!loadingApplicants && !applicantsError && pagination.totalPages > 1 && (
+                        <nav aria-label="Halaman pelamar" className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 text-xs">
+                            <span className="tabular-nums text-slate-600">Halaman {pagination.page} dari {pagination.totalPages}</span>
+                            <div className="flex gap-2">
+                                <button type="button" disabled={!pagination.hasPrevPage} onClick={() => fetchApplicants(search, selectedJobFilter, selectedStatusFilter, selectedSourceFilter, pagination.page - 1)}
+                                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 disabled:opacity-45">Sebelumnya</button>
+                                <button type="button" disabled={!pagination.hasNextPage} onClick={() => fetchApplicants(search, selectedJobFilter, selectedStatusFilter, selectedSourceFilter, pagination.page + 1)}
+                                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 disabled:opacity-45">Berikutnya</button>
+                            </div>
+                        </nav>
+                    )}
                 </div>
             )}
 
@@ -580,6 +660,10 @@ export default function RecruitmentDashboard() {
                         <div className="py-16 text-center text-slate-400">
                             <div className="inline-block animate-spin rounded-full h-8 w-8 border-3 border-blue-600 border-t-transparent mb-2"></div>
                             <p className="text-xs">Memuat data lowongan...</p>
+                        </div>
+                    ) : jobsError ? (
+                        <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                            Daftar lowongan gagal dimuat. <button type="button" onClick={fetchJobs} className="font-semibold underline underline-offset-2">Coba lagi</button>
                         </div>
                     ) : jobs.length === 0 ? (
                         <div className="bg-white p-12 text-center rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
@@ -630,7 +714,7 @@ export default function RecruitmentDashboard() {
                                                 {job.external_links.map((link, i) => (
                                                     <a
                                                         key={i}
-                                                        href={link.url}
+                                                        href={safeRecruitmentUrl(link.url) || undefined}
                                                         target="_blank"
                                                         rel="noreferrer"
                                                         onClick={(e) => e.stopPropagation()}
@@ -661,6 +745,7 @@ export default function RecruitmentDashboard() {
                                                 <Share2 className="w-3.5 h-3.5" />
                                                 <span>Iklan Copas</span>
                                             </button>
+                                            {isAdmin && (
                                             <button
                                                 type="button"
                                                 onClick={() => navigate(`/recruitment/jobs/edit/${job.id}`)}
@@ -669,6 +754,7 @@ export default function RecruitmentDashboard() {
                                                 <Edit3 className="w-3.5 h-3.5" />
                                                 <span>Edit</span>
                                             </button>
+                                            )}
                                         </div>
                                     </div>
                                 </div>
@@ -682,10 +768,11 @@ export default function RecruitmentDashboard() {
             <AddApplicantModal
                 isOpen={isAddApplicantOpen}
                 onClose={() => setIsAddApplicantOpen(false)}
-                jobs={jobs}
+                jobs={jobs.filter(job => job.status === "Aktif")}
                 onSuccess={() => {
                     fetchApplicants();
                     fetchStats();
+                    fetchJobs();
                 }}
             />
 
@@ -693,7 +780,10 @@ export default function RecruitmentDashboard() {
                 isOpen={Boolean(activeApplicantDetail)}
                 onClose={() => setActiveApplicantDetail(null)}
                 applicant={activeApplicantDetail}
-                onUpdate={() => {
+                canManage={isAdmin}
+                canHire={Boolean(user?.is_super_admin)}
+                onUpdate={(updated) => {
+                    setActiveApplicantDetail(updated);
                     fetchApplicants();
                     fetchStats();
                 }}
