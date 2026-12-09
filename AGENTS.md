@@ -2,7 +2,7 @@
 
 > **Yangversa Computer (YVS) Management & ERP System**  
 > **Repository Root:** `/run/media/bleu/DATA/dev/yvs`  
-> **Last Updated:** 2026-11-25
+> **Last Updated:** 2026-12-09
 > **Purpose:** Authoritative reference for autonomous and AI-assisted development (Antigravity, Cline, Roo-Cline, Cursor, etc.). All information in this document is derived strictly from the actual codebase.
 
 ---
@@ -162,7 +162,10 @@ The system is organized as a high-cohesion, multi-tier application:
      - **PWA Custom Dropdown (`CustomSelect`)**: Replaces native Android OS-level `<select>` radio dialogs with a modern Bottom Sheet Picker on mobile (< 640px) and animated popover on desktop, featuring live search and active indicators.
    - **Small-screen layout audit**: Keep the notification bell visible when the sidebar is closed and show actionable module counts on the sidebar toggle. The mobile header keeps secondary Bluetooth controls in the drawer to preserve title and notification space. Dense list modules use cards below 1024px and tables at larger widths. Modal panels are constrained by dynamic viewport height and shell padding; their headers and footers remain usable in short landscape viewports. The notification memo dialog portals to the document modal layer.
    - **Desktop Split-Pane Scoped Scroll & Balance Invariant**: Whenever a desktop view (`>= lg`) splits into asymmetric left/right columns where one side is taller than the other, never let the whole page scroll while leaving a giant empty whitespace void under the shorter column. Lock the split container to the viewport (`lg:h-[calc(100dvh-7.25rem)] lg:min-h-[580px] flex flex-col lg:overflow-hidden`) with a pinned header (`shrink-0`) or synchronized height (`items-stretch lg:h-[560px]`/`lg:h-[600px]`/`lg:h-[360px]`), and give the taller pane its own internal scroll (`lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain custom-scrollbar`). Applied across `RmaForm`, `SparepartForm`, `JobPostingForm`, `MarketingPage` (Outreach), `RetensiCrm`, `AttendancePage` (Policy), and `Dashboard` (Row 3). Below `1024px`, multi-section forms stack naturally in 1 column while long selectable customer queues (Outreach, Retensi) remain inside bounded scrollable boxes with pagination.
-   - **Tailwind Token Guardrails**: `frontend/tailwind.config.js` extends `xs: 375px`, `spacing['8.5']`, and `fontSize` `4xs`/`3xs`/`2xs`. Avoid non-existent utility tokens like `w-4.5`/`h-4.5`, avoid `text-3xs` for readable labels/badges in new UI (use `text-2xs`/`text-xs`), and keep KPI card metrics uniform (`text-base xs:text-lg sm:text-xl font-bold tabular-nums truncate`) with `min-w-0` on flex/grid children.
+   - **Tailwind Token Guardrails**: `frontend/tailwind.config.js` extends `xs: 375px`, `spacing['8.5']`, and `fontSize` `4xs`/`3xs`/`2xs`. Avoid non-existent utility tokens like `w-4.5`/`h-4.5`/`w-88`/`py-0.2`/`rounded-br-xs`, avoid `text-3xs` for readable labels/badges in new UI (use `text-2xs`/`text-xs`), and keep KPI card metrics uniform (`text-base xs:text-lg sm:text-xl font-bold tabular-nums truncate`) with `min-w-0` on flex/grid children.
+   - **Floating Filter Invariant (`FilterPopover`)**: List pages (`TiketServisList`, `SparepartList`, `RecruitmentDashboard`, `CustomerList`, `InvoiceList`) hide multi-row filters by default behind `frontend/src/components/FilterPopover.jsx` (floating popover on desktop `>= sm`, bottom sheet on mobile `< sm`) so tables/cards stay visible above the fold without content shifting, paired with a compact 1-line removable active-filter chip strip when filters are applied.
+   - **Zero-Emoji UI & Normalized External Links**: Never use raw emoji characters in frontend UI components — always use Lucide icons. Normalize user-entered external URLs (supplier online stores, applicant CV/Drive/portfolio links, meeting URLs) with `frontend/src/utils/urlUtils.js` (`normalizeExternalUrl`, `formatExternalHost`) and render them as clickable blue links (`text-blue-600`).
+   - **Device-Category-Aware Service Protocol**: `TiketServisDetail.jsx` (`Protokol Layanan & Izin Unit`) uses `getPrivacyProtocolForCategory(jenis_perangkat)` from `frontend/src/utils/checklistItems.js` so non-OS devices (Printer, Monitor, UPS, peripherals) display appropriate labels (`Uji Cetak`, `Uji Fungsi`, `Tinta & Part`) instead of `Akses OS` / `Data Aman`.
 
 6. **Continuous Form & Dot Matrix Printing Standards**:
    - Official invoice layouts are packed horizontally (`80mm` / half A4 continuous form format) for fast dot matrix continuous feeding without excessive white space.
@@ -258,9 +261,25 @@ The technician picker is available only with `tickets.assign`; an intake-only ro
 - The QR review list loads 50 registrations at a time with an explicit load-more control. Mobile-first cards wrap long text, allow search through loaded entries, and remain in a bounded scroll area for large queues. Public submissions and review actions emit `registration:updated` only to intake-authorized realtime clients.
 
 ### Direct Staff Chat
-- `/chat` provides one-to-one staff conversations across roles. `Chat` holds a canonical user pair, `ChatMember` holds per-user read state, and `ChatMessage` stores server-side history and sender-name snapshots. Accounts with chat history cannot be deleted, preserving the other participant's transcript.
-- Authenticated `/api/chat` endpoints enforce conversation membership on reads, sends, and exports. Messages are paginated by ID and `chat:updated` SSE events target only participants.
-- Participants may export a full conversation as readable TXT (dates and times in Asia/Jakarta, sender, text) or structured JSON. Message references use `[[ticket:ID]]`, `[[device:ID]]`, `[[part:ID]]`, and `[[user:ID]]`; record navigation remains gated by the viewer's permissions.
+- `/chat` provides one-to-one staff conversations across roles. `Chat` holds a canonical user pair, `ChatMember` holds per-user read state, and `ChatMessage` stores server-side history, sender-name snapshots, `edited_at`, `is_forwarded`, and `forwarded_from_id`. Accounts with chat history cannot be deleted, preserving the other participant's transcript.
+- Authenticated `/api/chat` endpoints enforce conversation membership on reads, sends, edits (`PATCH /:id/messages/:messageId`, sender-only with no-op guard), forwards (`POST /:id/messages/:messageId/forward`, 1–5 active staff recipients, IDOR-protected), and exports. Messages are paginated by ID and `chat:updated` SSE events target only participants (`action: "created" | "edited"`).
+- Participants may export a full conversation as readable TXT (dates and times in Asia/Jakarta, sender, `[Diteruskan]`/`(diedit)` flags, text) or structured JSON. Message references use `[[ticket:ID]]`, `[[device:ID]]`, `[[part:ID]]`, and `[[user:ID]]`; record navigation remains gated by the viewer's permissions.
+- `frontend/src/pages/chat/chatMessageUtils.js` safely renders raw HTML/XML tags and fenced/inline code blocks in distinct monospace (`font-mono`) styling without `dangerouslySetInnerHTML`, preserves entity chips and auto-linked URLs, and supports native share (`DeviceService.shareContent`) with desktop Copy/WhatsApp fallbacks.
+
+### User Deactivation, Multi-Role Backup & Customer Badge Integrity
+- **User Account Deactivation (`User.is_active`, `deactivated_at`)**: Ex-employees (e.g. `zidan`, `heri`) are deactivated via `PATCH /api/users/:id/status` (Super Admin only) rather than deleted, preserving 100% of historical tickets, KPIs, and audit logs. Deactivated accounts are rejected at login (`403 ACCOUNT_DEACTIVATED`) and on existing JWTs (`auth.js`), excluded from active pickers (`dashboard/teknisi-list`, `/chat/users`), and guarded against self/last-Super-Admin lockout.
+- **Cross-Role Backup Pattern (`Teknisi Backup`)**: Non-technician staff who occasionally cover repairs (e.g. Admin/Frontman) retain their primary role and receive an additive `teknisi-backup` role (`tickets.view`, `tickets.claim`, `tickets.diagnosis`, `tickets.repair`, `tickets.qc`, `devices.view`, `inventory.view`, `wiki.view`, `sop.view`) via `UserRole`.
+- **Customer Badge Eligibility Enforcement**: `backend/src/utils/customerBadges.js` (`evaluateBadgeEligibility`) and `customer.controller.js` (`updateBadges`, `update`) strictly validate that requested badges meet the customer's real history criteria (`400` on ineligible badges), mirrored in `ManageCustomerBadgesModal.jsx` with locked states and progress reasons.
+
+### Recruitment End-to-End Pipeline (`/recruitment`, `/karir/:id`)
+- Vacancies marked `is_public: true` expose a public application form at `/karir/:id` (`GET /public/jobs/:id`, rate-limited `POST /public/jobs/:id/applications`).
+- HR tracks normalized source metrics, schedules interviews (`interview_at`, `interview_location`) with 1-click WhatsApp invitations in `ApplicantDetailModal.jsx`, and Super Admin onboards accepted applicants (`status === "Diterima"`) via `HireApplicantModal.jsx` using real RBAC `role_id` selection and cryptographically generated >=12-char passwords.
+
+### 2026 Historical BPBS Migration & Enrichment Scripts
+- `backend/scripts/migrate-bpbs.js`: Initial idempotent import of 2026 customers, devices, and tickets.
+- `backend/scripts/enrich-bpbs-2026.js`: Extracts cell comments (`Diagnosis` + `LogPerbaikan` + parsed `estimasi_biaya`) and exact RGB status legend colors from `SERVICE 2026.xlsx`, with `--export-json` / `--json` zero-dependency mode for Docker containers.
+- `backend/scripts/backfill-qc-2026.js`: Category-aware QC backfill for `selesai`/`diambil` tickets that leaves unrepaired / non-ACC'd subsystems unchecked (`false`) with documented `catatan_qc`.
+- `backend/scripts/assign-handlers-2026.js`: Syncs `teknisi_id` and `checklist_qc.qc_by` from Excel technician columns.
 
 ### 5. Marketing & Promosi Module (`/marketing`)
 - **Modular RBAC & Routing**: Capabilities `marketing.view`, `marketing.manage`, and `marketing.report` are registered in `backend/src/config/permissions.js` (defaulted to `admin`, with `view`/`report` to `pimpinan`, excluded from `teknisi`), enforced server-side on `/api/marketing/*`, gated on `marketing:*` SSE events (`backend/src/utils/sse.js`), and wired into `frontend/src/App.jsx`, `Layout.jsx`, and `landingRoute.js`.
@@ -291,7 +310,10 @@ To maximize speed, maintain context, and avoid breaking production code:
 3. **Preserve Architecture & UI/UX**:
    - Never replace or simplify existing UI components with generic placeholders.
    - Respect established mobile Capacitor patterns and web styling conventions.
-4. **Synchronize Documentation & Release Versioning (`CHANGELOG.md`)**:
+4. **Local Operations & Staging Credentials (`.local-ops.md`)**:
+   - Before running SSH/SCP or staging DB maintenance commands, read the gitignored `.local-ops.md` in the repository root for exact VPS SSH credentials, Docker container names, MySQL 8 caveats, and staging test accounts. **Never** guess/loop SSH usernames (fail2ban protects port 22) and **never** commit `.local-ops.md` or raw customer exports (`migrationfromoldmethod/`).
+   - For local frontend PWA builds on low-RAM laptops, always run `NODE_OPTIONS=--max-old-space-size=1024 nice -n 15 npm --prefix frontend run build:pwa` (never concurrent builds or local Gradle APK builds).
+5. **Synchronize Documentation & Release Versioning (`CHANGELOG.md`)**:
    - When introducing or altering business models, routes, or workflows, update `AGENTS.md`, `memory-bank/activeContext.md`, and `memory-bank/progress.md`.
    - **Version Control & Release Tracking**: Always read [`CHANGELOG.md`](./CHANGELOG.md) before preparing a staging/production release. Bump semantic `version` (`MAJOR.MINOR.PATCH`) synchronously in both `frontend/package.json` and `backend/package.json`, and log all user-facing changes/fixes in `CHANGELOG.md`. `frontend/vite.config.js` (`__APP_VERSION__`), `frontend/src/pages/DownloadApp.jsx`, `frontend/android/app/build.gradle` (`versionName`), and `.github/workflows/deploy-staging.yml` (`servio-staging.json`) automatically inherit the version from `frontend/package.json`.
 
@@ -311,7 +333,7 @@ npm --prefix backend test
 npm --prefix backend run test:flow
 ```
 
-Covered Domain Test Suites (**90/90 passing across 10 suites** via `npm --prefix backend test`):
+Covered Domain Test Suites (**131/131 passing across 13 suites** via `npm --prefix backend test`):
 0. **`E2E-A2Z`**: Full stateful workshop flow verification across real Express controllers (Intake -> Diagnosis -> Public WA ACC -> Atomic Sparepart Deduction -> QC/Loaner/Invoice Interlocks -> HPP-Safe Promo Invoice -> Sign-to-Unlock -> Handover + `completed_at` KPI preservation -> Admin/Technician KPI Sync -> Warranty H-3 & 6-Month Recall -> Cancellation Stock/Promo Rollback in `backend/tests/e2e/business_flow_a2z.test.js`).
 1. **`WB-AUT`**: JWT authentication validation, expiry codes, tampered signatures, and permission-based authorization independent of role names.
 2. **`WB-CHT`**: 1-on-1 staff direct chat pair canonicalization, self-chat blocking, reference token parsing, permission gating, deletion retention guard, and WIB export formatting (`direct_chat.test.js`).

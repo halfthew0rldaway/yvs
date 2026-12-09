@@ -1,6 +1,8 @@
 # Kredensial dan Rahasia
 .env
 .env.local
+.local-ops.md
+migrationfromoldmethod/
 
 # Dependensi Node.js
 node_modules/
