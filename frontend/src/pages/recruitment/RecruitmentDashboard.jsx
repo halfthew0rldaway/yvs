@@ -605,6 +605,38 @@ export default function RecruitmentDashboard() {
                                                 </div>
                                             </div>
 
+                                            {/* Quick External Document Links (CV / Drive / Portofolio) */}
+                                            {(safeRecruitmentUrl(app.resume_url) || safeRecruitmentUrl(app.portofolio_url)) && (
+                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                    {safeRecruitmentUrl(app.resume_url) && (
+                                                        <a
+                                                            href={safeRecruitmentUrl(app.resume_url)}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            onClick={(e) => e.stopPropagation()}
+                                                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 hover:text-blue-700 border border-blue-200/80 text-2xs font-semibold hover:underline transition-colors"
+                                                            title={safeRecruitmentUrl(app.resume_url)}
+                                                        >
+                                                            <span>Link CV / Drive</span>
+                                                            <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                                                        </a>
+                                                    )}
+                                                    {safeRecruitmentUrl(app.portofolio_url) && (
+                                                        <a
+                                                            href={safeRecruitmentUrl(app.portofolio_url)}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            onClick={(e) => e.stopPropagation()}
+                                                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 hover:text-blue-700 border border-blue-200/80 text-2xs font-semibold hover:underline transition-colors"
+                                                            title={safeRecruitmentUrl(app.portofolio_url)}
+                                                        >
+                                                            <span>Portofolio</span>
+                                                            <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                                                        </a>
+                                                    )}
+                                                </div>
+                                            )}
+
                                             {/* Score Preview */}
                                             {hasEvaluation ? (
                                                 <div className="flex items-center justify-between px-3 py-2 bg-blue-50/70 rounded-xl border border-blue-100">

@@ -22,7 +22,8 @@ import {
     Headphones,
     Building2,
     Calendar,
-    Users
+    Users,
+    MessageCircle
 } from "lucide-react";
 import api from "../../services/api";
 import toast from "react-hot-toast";

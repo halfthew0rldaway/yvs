@@ -25,6 +25,7 @@ import { useAuth } from "../../hooks/useAuth";
 import toast from "react-hot-toast";
 import SupplierModal from "./SupplierModal";
 import ConfirmModal from "../../components/ConfirmModal";
+import { normalizeExternalUrl, formatExternalHost } from "../../utils/urlUtils";
 
 export default function SupplierList() {
     const { hasPermission } = useAuth();
@@ -330,17 +331,22 @@ export default function SupplierList() {
                                         </span>
                                     </div>
 
-                                    {sup.link_toko && (
-                                        <a
-                                            href={sup.link_toko}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="text-blue-600 hover:text-blue-800 font-bold flex items-center gap-1 hover:underline text-xs"
-                                        >
-                                            <span>Buka Toko/Web</span>
-                                            <ExternalLink className="w-3 h-3" />
-                                        </a>
-                                    )}
+                                    {(() => {
+                                        const safeStoreUrl = normalizeExternalUrl(sup.link_toko);
+                                        if (!safeStoreUrl) return null;
+                                        return (
+                                            <a
+                                                href={safeStoreUrl}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 hover:text-blue-700 border border-blue-200/80 font-semibold hover:underline text-xs transition-colors max-w-[180px]"
+                                                title={safeStoreUrl}
+                                            >
+                                                <span className="truncate">{formatExternalHost(safeStoreUrl)}</span>
+                                                <ExternalLink className="w-3 h-3 shrink-0" />
+                                            </a>
+                                        );
+                                    })()}
                                 </div>
                             </div>
                         );

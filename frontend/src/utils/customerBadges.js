@@ -85,28 +85,10 @@ export const BADGE_DEFINITIONS = {
     }
 };
 
-/**
- * Helper fallback untuk kalkulasi di frontend jika data stats/badges belum disediakan dari backend
- */
-export function computeCustomerBadges(customer) {
-    if (!customer) return [];
-    
-    // Jika admin telah mengatur badge secara manual (array, bisa kosong [] atau berisi list ID badge)
-    if (customer.custom_badges !== undefined && customer.custom_badges !== null) {
-        const badgeKeys = Array.isArray(customer.custom_badges) 
-            ? customer.custom_badges 
-            : (typeof customer.custom_badges === "string" ? JSON.parse(customer.custom_badges) : []);
-        
-        return badgeKeys.map(k => BADGE_DEFINITIONS[k]).filter(Boolean);
-    }
+export function evaluateCustomerBadgeEligibility(customer) {
+    const perangkatList = customer?.perangkat || [];
+    const totalPerangkat = customer?.stats?.total_perangkat ?? perangkatList.length;
 
-    if (customer.badges && Array.isArray(customer.badges)) {
-        return customer.badges;
-    }
-
-    const perangkatList = customer.perangkat || [];
-    const totalPerangkat = customer.stats?.total_perangkat ?? perangkatList.length;
-    
     let allTikets = [];
     perangkatList.forEach(p => {
         if (p.tiket_servis && Array.isArray(p.tiket_servis)) {
@@ -114,41 +96,127 @@ export function computeCustomerBadges(customer) {
         }
     });
 
-    const totalTiket = customer.stats?.total_tiket ?? allTikets.filter(t => t.status !== "dibatalkan").length;
-    const tiketSelesai = customer.stats?.tiket_selesai ?? allTikets.filter(t => t.status === "selesai" || t.status === "diambil").length;
-    const totalRevisiAcc = customer.stats?.total_revisi_acc ?? allTikets.filter(t => t.is_revisi_acc || (t.jml_revisi_acc && t.jml_revisi_acc > 0)).length;
-    const totalBelanja = customer.stats?.total_belanja ?? 0;
-    const revisiRate = totalTiket > 0 ? Math.round((totalRevisiAcc / totalTiket) * 100) : 0;
+    const totalTiket = customer?.stats?.total_tiket ?? allTikets.filter(t => t.status !== "dibatalkan").length;
+    const tiketSelesai = customer?.stats?.tiket_selesai ?? allTikets.filter(t => t.status === "selesai" || t.status === "diambil").length;
+    const totalRevisiAcc = customer?.stats?.total_revisi_acc ?? allTikets.filter(t => t.is_revisi_acc || (t.jml_revisi_acc && t.jml_revisi_acc > 0)).length;
+    const totalBelanja = customer?.stats?.total_belanja ?? 0;
+    const revisiRate = customer?.stats?.revisi_rate ?? (totalTiket > 0 ? Math.round((totalRevisiAcc / totalTiket) * 100) : 0);
 
+    const formattedBelanja = new Intl.NumberFormat("id-ID", {
+        style: "currency",
+        currency: "IDR",
+        minimumFractionDigits: 0
+    }).format(totalBelanja || 0);
+
+    const revisiEligible = totalRevisiAcc >= 2 || (totalRevisiAcc >= 1 && (totalTiket <= 3 || revisiRate >= 30));
+    const vipEligible = tiketSelesai >= 5 || totalBelanja >= 5000000;
+    const repeatEligible = tiketSelesai >= 2 && tiketSelesai < 5;
+    const reliableEligible = tiketSelesai >= 2 && totalRevisiAcc === 0;
+    const multiDeviceEligible = totalPerangkat >= 3;
+    const newCustomerEligible = totalTiket <= 1 && totalRevisiAcc === 0;
+
+    return {
+        stats: { totalPerangkat, totalTiket, tiketSelesai, totalRevisiAcc, totalBelanja, revisiRate },
+        eligibility: {
+            revisi_acc_risk: {
+                eligible: revisiEligible,
+                reason: revisiEligible
+                    ? `Memenuhi (${totalRevisiAcc}x revisi ACC, ${revisiRate}%)`
+                    : `Saat ini ${totalRevisiAcc}x revisi ACC (${revisiRate}%). Wajib >= 2x revisi ACC, atau >= 1x dengan total tiket <= 3 / rasio >= 30%.`
+            },
+            vip_loyal: {
+                eligible: vipEligible,
+                reason: vipEligible
+                    ? `Memenuhi (${tiketSelesai} tiket selesai, transaksi ${formattedBelanja})`
+                    : `Baru ${tiketSelesai}/5 tiket selesai & transaksi ${formattedBelanja} (minimal 5 tiket selesai atau Rp 5.000.000).`
+            },
+            repeat_customer: {
+                eligible: repeatEligible,
+                reason: repeatEligible
+                    ? `Memenuhi (${tiketSelesai} tiket servis selesai)`
+                    : tiketSelesai >= 5
+                        ? `Sudah melampaui kategori Repeat (${tiketSelesai} tiket selesai — masuk VIP).`
+                        : `Baru ${tiketSelesai} tiket selesai (wajib 2–4 tiket selesai).`
+            },
+            reliable_customer: {
+                eligible: reliableEligible,
+                reason: reliableEligible
+                    ? `Memenuhi (${tiketSelesai} tiket selesai, 0x revisi ACC)`
+                    : totalRevisiAcc > 0
+                        ? `Memiliki ${totalRevisiAcc}x riwayat revisi ACC (wajib 0x revisi ACC).`
+                        : `Baru ${tiketSelesai}/2 tiket selesai (minimal 2 tiket selesai dengan 0x revisi ACC).`
+            },
+            multi_device: {
+                eligible: multiDeviceEligible,
+                reason: multiDeviceEligible
+                    ? `Memenuhi (${totalPerangkat} unit terdaftar)`
+                    : `Baru ${totalPerangkat}/3 perangkat terdaftar (minimal 3 perangkat).`
+            },
+            new_customer: {
+                eligible: newCustomerEligible,
+                reason: newCustomerEligible
+                    ? `Memenuhi (${totalTiket} tiket, 0x revisi ACC)`
+                    : totalRevisiAcc > 0
+                        ? `Memiliki ${totalRevisiAcc}x riwayat revisi ACC.`
+                        : `Sudah memiliki ${totalTiket} tiket servis (maksimal 1 tiket untuk Pelanggan Baru).`
+            }
+        }
+    };
+}
+
+/**
+ * Helper fallback untuk kalkulasi di frontend jika data stats/badges belum disediakan dari backend
+ */
+export function computeCustomerBadges(customer) {
+    if (!customer) return [];
+
+    const { stats, eligibility } = evaluateCustomerBadgeEligibility(customer);
+
+    // Jika admin telah mengatur badge secara manual (array, bisa kosong [] atau subset badge yang MEMENUHI SYARAT)
+    if (customer.custom_badges !== undefined && customer.custom_badges !== null) {
+        const badgeKeys = Array.isArray(customer.custom_badges) 
+            ? customer.custom_badges 
+            : (typeof customer.custom_badges === "string" ? JSON.parse(customer.custom_badges) : []);
+        
+        return badgeKeys
+            .filter(k => BADGE_DEFINITIONS[k] && eligibility[k]?.eligible)
+            .map(k => BADGE_DEFINITIONS[k]);
+    }
+
+    if (customer.badges && Array.isArray(customer.badges)) {
+        return customer.badges;
+    }
+
+    const { totalPerangkat, totalRevisiAcc, revisiRate } = stats;
     const badges = [];
 
-    if (totalRevisiAcc >= 2 || (totalRevisiAcc >= 1 && (totalTiket <= 3 || revisiRate >= 30))) {
+    if (eligibility.revisi_acc_risk.eligible) {
         badges.push({
             ...BADGE_DEFINITIONS.revisi_acc_risk,
             description: `Pelanggan memiliki akumulasi ${totalRevisiAcc}x revisi ACC setelah pengerjaan selesai (${revisiRate}% dari total tiket).`
         });
     }
 
-    if (tiketSelesai >= 5 || totalBelanja >= 5000000) {
+    if (eligibility.vip_loyal.eligible) {
         badges.push(BADGE_DEFINITIONS.vip_loyal);
     }
 
-    if (tiketSelesai >= 2 && tiketSelesai < 5) {
+    if (eligibility.repeat_customer.eligible) {
         badges.push(BADGE_DEFINITIONS.repeat_customer);
     }
 
-    if (tiketSelesai >= 2 && totalRevisiAcc === 0) {
+    if (eligibility.reliable_customer.eligible) {
         badges.push(BADGE_DEFINITIONS.reliable_customer);
     }
 
-    if (totalPerangkat >= 3) {
+    if (eligibility.multi_device.eligible) {
         badges.push({
             ...BADGE_DEFINITIONS.multi_device,
             shortLabel: `${totalPerangkat} Unit`
         });
     }
 
-    if (totalTiket <= 1 && totalRevisiAcc === 0) {
+    if (eligibility.new_customer.eligible) {
         badges.push(BADGE_DEFINITIONS.new_customer);
     }
 

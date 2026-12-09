@@ -295,7 +295,7 @@ function MessageBody({ body, hasPermission, startChat, isOwnMessage }) {
     };
 
     return (
-        <div className="space-y-1 text-xs sm:text-sm leading-relaxed min-w-0">
+        <div className="space-y-1 text-[13.5px] sm:text-sm leading-[1.45] min-w-0">
             {blocks.map((block, bIdx) => {
                 if (block.type === "codeblock") {
                     return (
@@ -808,7 +808,7 @@ export default function Chat() {
         const isOpen = activeMessageId === m.id || shareMenuMessageId === m.id;
         return (
             <div
-                className={`relative flex items-center gap-0.5 shrink-0 transition-opacity duration-150 ${
+                className={`relative flex items-center gap-0.5 shrink-0 px-1 py-0.5 rounded-full bg-white/95 border border-slate-200/80 shadow-xs transition-opacity duration-150 ${
                     isOpen ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
                 }`}
                 onClick={(e) => e.stopPropagation()}
@@ -817,7 +817,7 @@ export default function Chat() {
                     <button
                         type="button"
                         onClick={() => startEditMessage(m)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
+                        className="p-1 rounded-full text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
                         title="Edit pesan"
                         aria-label="Edit pesan"
                     >
@@ -831,7 +831,7 @@ export default function Chat() {
                         setShareMenuMessageId(null);
                         setActiveMessageId(null);
                     }}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
+                    className="p-1 rounded-full text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
                     title="Teruskan ke rekan lain"
                     aria-label="Teruskan pesan"
                 >
@@ -840,7 +840,7 @@ export default function Chat() {
                 <button
                     type="button"
                     onClick={() => handleShareMessage(m)}
-                    className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                    className={`p-1 rounded-full transition-colors cursor-pointer ${
                         shareMenuMessageId === m.id
                             ? "text-blue-600 bg-blue-50"
                             : "text-slate-400 hover:text-blue-600 hover:bg-blue-50"
@@ -853,7 +853,7 @@ export default function Chat() {
                 <button
                     type="button"
                     onClick={() => handleCopyMessage(m)}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                    className="p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
                     title="Salin teks"
                     aria-label="Salin pesan"
                 >
@@ -1104,7 +1104,7 @@ export default function Chat() {
                         <div
                             ref={messagesContainerRef}
                             onScroll={handleScroll}
-                            className="flex-1 min-h-0 overflow-y-auto px-3.5 py-4 sm:px-6 sm:py-5 space-y-2.5 custom-scrollbar relative"
+                            className="flex-1 min-h-0 overflow-y-auto px-3.5 py-4 sm:px-6 sm:py-5 space-y-1 custom-scrollbar relative"
                         >
                             {older && (
                                 <div className="text-center pb-2">
@@ -1131,17 +1131,46 @@ export default function Chat() {
                                 messages.map((m, index) => {
                                     const isOwn = m.sender_id === user?.id;
                                     const prevMessage = messages[index - 1];
+                                    const nextMessage = messages[index + 1];
                                     const dateDivider = formatDateDivider(m.created_at);
                                     const prevDateDivider = prevMessage ? formatDateDivider(prevMessage.created_at) : null;
+                                    const nextDateDivider = nextMessage ? formatDateDivider(nextMessage.created_at) : null;
                                     const showDivider = dateDivider && dateDivider !== prevDateDivider;
+                                    const nextShowsDivider = nextDateDivider && nextDateDivider !== dateDivider;
+
                                     const isFirstInBurst = showDivider || !prevMessage || prevMessage.sender_id !== m.sender_id;
+                                    const isLastInBurst = nextShowsDivider || !nextMessage || nextMessage.sender_id !== m.sender_id;
                                     const isBeingEdited = editingMessage?.id === m.id;
                                     const isHighlighted = highlightedMessageId === m.id;
 
+                                    // Compact inline timestamp for short single-line messages without codeblocks
+                                    const isCompactInline =
+                                        typeof m.body === "string" &&
+                                        !m.body.includes("\n") &&
+                                        !m.body.includes("```") &&
+                                        m.body.length <= 44;
+
+                                    // Symmetrical professional bubble corner radius per burst position
+                                    const ownRadius = isFirstInBurst && isLastInBurst
+                                        ? "rounded-[18px] rounded-br-[5px]"
+                                        : isFirstInBurst
+                                            ? "rounded-[18px] rounded-br-[6px]"
+                                            : isLastInBurst
+                                                ? "rounded-[18px] rounded-tr-[6px] rounded-br-[5px]"
+                                                : "rounded-[18px] rounded-r-[6px]";
+
+                                    const otherRadius = isFirstInBurst && isLastInBurst
+                                        ? "rounded-[18px] rounded-bl-[5px]"
+                                        : isFirstInBurst
+                                            ? "rounded-[18px] rounded-bl-[6px]"
+                                            : isLastInBurst
+                                                ? "rounded-[18px] rounded-tl-[6px] rounded-bl-[5px]"
+                                                : "rounded-[18px] rounded-l-[6px]";
+
                                     return (
-                                        <div key={m.id} className={isFirstInBurst && index > 0 ? "pt-1.5" : ""}>
+                                        <div key={m.id} className={isFirstInBurst && index > 0 && !showDivider ? "pt-2.5" : ""}>
                                             {showDivider && (
-                                                <div className="flex items-center justify-center my-3">
+                                                <div className="flex items-center justify-center my-3.5">
                                                     <span className="px-3 py-1 bg-white/95 text-slate-500 text-2xs font-bold rounded-full border border-slate-200 shadow-2xs select-none">
                                                         {dateDivider}
                                                     </span>
@@ -1149,7 +1178,7 @@ export default function Chat() {
                                             )}
 
                                             {isOwn ? (
-                                                <div className="flex w-full justify-end items-end gap-1.5 group">
+                                                <div className="flex w-full justify-end items-center gap-2 group">
                                                     {renderMessageActions(m, true)}
 
                                                     <div
@@ -1160,7 +1189,7 @@ export default function Chat() {
                                                                 setShareMenuMessageId(null);
                                                             }
                                                         }}
-                                                        className={`w-fit max-w-[82%] sm:max-w-[72%] lg:max-w-[60%] min-w-[84px] bg-gradient-to-br from-blue-600 to-indigo-600 text-white px-3.5 py-2.5 rounded-2xl rounded-br-xs shadow-xs shadow-blue-600/15 transition-all cursor-pointer sm:cursor-default ${
+                                                        className={`w-fit max-w-[78%] sm:max-w-[68%] lg:max-w-[56%] min-w-0 bg-gradient-to-br from-blue-600 to-indigo-600 text-white px-3.5 py-2 ${ownRadius} shadow-xs shadow-blue-600/15 transition-all cursor-pointer sm:cursor-default ${
                                                             isBeingEdited
                                                                 ? "ring-2 ring-amber-400 ring-offset-2"
                                                                 : isHighlighted
@@ -1169,39 +1198,65 @@ export default function Chat() {
                                                         }`}
                                                     >
                                                         {m.is_forwarded && (
-                                                            <div className="flex items-center gap-1 text-4xs italic text-blue-100/90 mb-1 select-none">
+                                                            <div className="flex items-center gap-1 text-[10.5px] italic text-blue-100/90 mb-0.5 select-none">
                                                                 <CornerUpRight className="w-3 h-3 shrink-0" />
                                                                 <span>Diteruskan</span>
                                                             </div>
                                                         )}
 
-                                                        <MessageBody
-                                                            body={m.body}
-                                                            hasPermission={hasPermission}
-                                                            startChat={startChat}
-                                                            isOwnMessage={true}
-                                                        />
-
-                                                        <div className="flex items-center justify-end gap-1.5 mt-1 select-none">
-                                                            {m.edited_at && (
-                                                                <span
-                                                                    className="text-4xs italic text-blue-100/85"
-                                                                    title={`Diedit pada ${formatFullWibTimestamp(m.edited_at)}`}
-                                                                >
-                                                                    Diedit
-                                                                </span>
-                                                            )}
-                                                            <span className="text-4xs font-mono text-blue-100/90">
-                                                                {formatTimestamp(m.created_at)}
-                                                            </span>
-                                                            <CheckCheck className="w-3.5 h-3.5 text-blue-200 shrink-0" />
-                                                        </div>
+                                                        {isCompactInline ? (
+                                                            <div className="flex items-end gap-2.5">
+                                                                <MessageBody
+                                                                    body={m.body}
+                                                                    hasPermission={hasPermission}
+                                                                    startChat={startChat}
+                                                                    isOwnMessage={true}
+                                                                />
+                                                                <div className="flex items-center gap-1 shrink-0 pb-[1px] select-none">
+                                                                    {m.edited_at && (
+                                                                        <span
+                                                                            className="text-[10px] italic text-blue-100/85 leading-none"
+                                                                            title={`Diedit pada ${formatFullWibTimestamp(m.edited_at)}`}
+                                                                        >
+                                                                            Diedit
+                                                                        </span>
+                                                                    )}
+                                                                    <span className="text-[10.5px] font-mono tabular-nums text-blue-100/90 leading-none">
+                                                                        {formatTimestamp(m.created_at)}
+                                                                    </span>
+                                                                    <CheckCheck className="w-3.5 h-3.5 text-blue-200 shrink-0" />
+                                                                </div>
+                                                            </div>
+                                                        ) : (
+                                                            <>
+                                                                <MessageBody
+                                                                    body={m.body}
+                                                                    hasPermission={hasPermission}
+                                                                    startChat={startChat}
+                                                                    isOwnMessage={true}
+                                                                />
+                                                                <div className="flex items-center justify-end gap-1.5 mt-1 select-none">
+                                                                    {m.edited_at && (
+                                                                        <span
+                                                                            className="text-[10px] italic text-blue-100/85 leading-none"
+                                                                            title={`Diedit pada ${formatFullWibTimestamp(m.edited_at)}`}
+                                                                        >
+                                                                            Diedit
+                                                                        </span>
+                                                                    )}
+                                                                    <span className="text-[10.5px] font-mono tabular-nums text-blue-100/90 leading-none">
+                                                                        {formatTimestamp(m.created_at)}
+                                                                    </span>
+                                                                    <CheckCheck className="w-3.5 h-3.5 text-blue-200 shrink-0" />
+                                                                </div>
+                                                            </>
+                                                        )}
                                                     </div>
                                                 </div>
                                             ) : (
-                                                <div className="flex w-full justify-start items-end gap-2 group">
-                                                    {isFirstInBurst ? (
-                                                        <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-slate-100 to-slate-200 text-slate-700 font-extrabold text-2xs flex items-center justify-center shrink-0 border border-slate-200 shadow-2xs mb-0.5">
+                                                <div className="flex w-full justify-start items-center gap-2 group">
+                                                    {isLastInBurst ? (
+                                                        <div className="self-end w-7 h-7 rounded-full bg-gradient-to-tr from-slate-100 to-slate-200 text-slate-700 font-extrabold text-2xs flex items-center justify-center shrink-0 border border-slate-200 shadow-2xs mb-0.5">
                                                             {m.sender_name ? m.sender_name.charAt(0).toUpperCase() : "U"}
                                                         </div>
                                                     ) : (
@@ -1216,41 +1271,66 @@ export default function Chat() {
                                                                 setShareMenuMessageId(null);
                                                             }
                                                         }}
-                                                        className="w-fit max-w-[80%] sm:max-w-[70%] lg:max-w-[58%] min-w-[84px] bg-white text-slate-800 border border-slate-200/90 px-3.5 py-2.5 rounded-2xl rounded-bl-xs shadow-2xs transition-all cursor-pointer sm:cursor-default"
+                                                        className={`w-fit max-w-[78%] sm:max-w-[68%] lg:max-w-[56%] min-w-0 bg-white text-slate-800 border border-slate-200/90 px-3.5 py-2 ${otherRadius} shadow-2xs transition-all cursor-pointer sm:cursor-default`}
                                                     >
                                                         {isFirstInBurst && (
-                                                            <span className="text-2xs font-extrabold text-blue-700 block mb-0.5 leading-snug">
+                                                            <span className="text-[11px] font-bold text-blue-700 block mb-0.5 leading-snug">
                                                                 {m.sender_name}
                                                             </span>
                                                         )}
 
                                                         {m.is_forwarded && (
-                                                            <div className="flex items-center gap-1 text-4xs italic text-slate-400 mb-1 select-none">
+                                                            <div className="flex items-center gap-1 text-[10.5px] italic text-slate-400 mb-0.5 select-none">
                                                                 <CornerUpRight className="w-3 h-3 shrink-0" />
                                                                 <span>Diteruskan</span>
                                                             </div>
                                                         )}
 
-                                                        <MessageBody
-                                                            body={m.body}
-                                                            hasPermission={hasPermission}
-                                                            startChat={startChat}
-                                                            isOwnMessage={false}
-                                                        />
-
-                                                        <div className="flex items-center justify-end gap-1.5 mt-1 select-none">
-                                                            {m.edited_at && (
-                                                                <span
-                                                                    className="text-4xs italic text-slate-400"
-                                                                    title={`Diedit pada ${formatFullWibTimestamp(m.edited_at)}`}
-                                                                >
-                                                                    Diedit
-                                                                </span>
-                                                            )}
-                                                            <span className="text-4xs font-mono text-slate-400">
-                                                                {formatTimestamp(m.created_at)}
-                                                            </span>
-                                                        </div>
+                                                        {isCompactInline ? (
+                                                            <div className="flex items-end gap-2.5">
+                                                                <MessageBody
+                                                                    body={m.body}
+                                                                    hasPermission={hasPermission}
+                                                                    startChat={startChat}
+                                                                    isOwnMessage={false}
+                                                                />
+                                                                <div className="flex items-center gap-1 shrink-0 pb-[1px] select-none">
+                                                                    {m.edited_at && (
+                                                                        <span
+                                                                            className="text-[10px] italic text-slate-400 leading-none"
+                                                                            title={`Diedit pada ${formatFullWibTimestamp(m.edited_at)}`}
+                                                                        >
+                                                                            Diedit
+                                                                        </span>
+                                                                    )}
+                                                                    <span className="text-[10.5px] font-mono tabular-nums text-slate-400 leading-none">
+                                                                        {formatTimestamp(m.created_at)}
+                                                                    </span>
+                                                                </div>
+                                                            </div>
+                                                        ) : (
+                                                            <>
+                                                                <MessageBody
+                                                                    body={m.body}
+                                                                    hasPermission={hasPermission}
+                                                                    startChat={startChat}
+                                                                    isOwnMessage={false}
+                                                                />
+                                                                <div className="flex items-center justify-end gap-1.5 mt-1 select-none">
+                                                                    {m.edited_at && (
+                                                                        <span
+                                                                            className="text-[10px] italic text-slate-400 leading-none"
+                                                                            title={`Diedit pada ${formatFullWibTimestamp(m.edited_at)}`}
+                                                                        >
+                                                                            Diedit
+                                                                        </span>
+                                                                    )}
+                                                                    <span className="text-[10.5px] font-mono tabular-nums text-slate-400 leading-none">
+                                                                        {formatTimestamp(m.created_at)}
+                                                                    </span>
+                                                                </div>
+                                                            </>
+                                                        )}
                                                     </div>
 
                                                     {renderMessageActions(m, false)}

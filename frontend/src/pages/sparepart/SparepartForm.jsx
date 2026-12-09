@@ -2,6 +2,7 @@ import toast from 'react-hot-toast';
 import { useState, useEffect } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import api from "../../services/api";
+import { normalizeExternalUrl } from "../../utils/urlUtils";
 import { 
     ArrowLeft, 
     Save, 
@@ -718,18 +719,23 @@ export default function SparepartForm() {
                                                         <span className="text-slate-400 italic">No phone</span>
                                                     )}
 
-                                                    {sup.link_toko && (
-                                                        <a 
-                                                            href={sup.link_toko} 
-                                                            target="_blank" 
-                                                            rel="noreferrer"
-                                                            onClick={(e) => e.stopPropagation()}
-                                                            className="text-blue-600 hover:underline flex items-center gap-0.5 font-semibold text-3xs"
-                                                        >
-                                                            <span>Portal/Web</span>
-                                                            <ExternalLink className="w-2.5 h-2.5" />
-                                                        </a>
-                                                    )}
+                                                    {(() => {
+                                                        const safeUrl = normalizeExternalUrl(sup.link_toko);
+                                                        if (!safeUrl) return null;
+                                                        return (
+                                                            <a 
+                                                                href={safeUrl} 
+                                                                target="_blank" 
+                                                                rel="noopener noreferrer"
+                                                                onClick={(e) => e.stopPropagation()}
+                                                                className="text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-0.5 font-semibold text-2xs"
+                                                                title={safeUrl}
+                                                            >
+                                                                <span>Toko Online</span>
+                                                                <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                                                            </a>
+                                                        );
+                                                    })()}
                                                 </div>
                                             </div>
                                         );

@@ -2,7 +2,7 @@ const prisma = require("../config/database");
 const { Prisma } = require("@prisma/client");
 const { parsePagination, buildPaginationResponse } = require("../utils/pagination");
 const { normalizePhone, normalizeName, normalizeText } = require("../utils/normalize");
-const { computeCustomerStatsAndBadges } = require("../utils/customerBadges");
+const { ALL_BADGES, evaluateBadgeEligibility, computeCustomerStatsAndBadges } = require("../utils/customerBadges");
 const { hasPermission } = require("../services/authorization.service");
 
 function visibleTicketScope(req) {
@@ -10,6 +10,57 @@ function visibleTicketScope(req) {
         { teknisi_id: req.user.id },
         { teknisi_id: null, status: { notIn: ["selesai", "diambil", "dibatalkan"] } }
     ] };
+}
+
+function validateRequestedCustomerBadges(customerWithHistory, requestedBadges) {
+    if (!Array.isArray(requestedBadges)) {
+        return { valid: false, message: "Format daftar badge tidak valid" };
+    }
+    const allTikets = [];
+    let totalBelanja = 0;
+    (customerWithHistory?.perangkat || []).forEach(p => {
+        (p.tiket_servis || []).forEach(t => {
+            if (t) {
+                allTikets.push(t);
+                if (t.invoice?.total_biaya) {
+                    totalBelanja += Number(t.invoice.total_biaya) || 0;
+                }
+            }
+        });
+    });
+
+    const { eligibility } = evaluateBadgeEligibility({
+        totalPerangkat: (customerWithHistory?.perangkat || []).length,
+        tikets: allTikets,
+        totalBelanja
+    });
+
+    const uniqueIds = [...new Set(requestedBadges.map(id => String(id || "").trim()).filter(Boolean))];
+    const invalidIds = [];
+    const ineligibleReasons = [];
+
+    for (const badgeId of uniqueIds) {
+        if (!ALL_BADGES[badgeId]) {
+            invalidIds.push(badgeId);
+            continue;
+        }
+        if (!eligibility[badgeId]?.eligible) {
+            ineligibleReasons.push(`${ALL_BADGES[badgeId].label}: ${eligibility[badgeId]?.reason || "syarat belum terpenuhi"}`);
+        }
+    }
+
+    if (invalidIds.length > 0) {
+        return { valid: false, message: `Badge tidak dikenal: ${invalidIds.join(", ")}` };
+    }
+    if (ineligibleReasons.length > 0) {
+        return {
+            valid: false,
+            message: `Pelanggan belum memenuhi syarat untuk badge yang dipilih — ${ineligibleReasons.join(" | ")}`,
+            ineligible: ineligibleReasons
+        };
+    }
+
+    return { valid: true, cleanedBadges: uniqueIds };
 }
 
 function enrichCustomerWithBadges(c) {
@@ -331,9 +382,30 @@ async function update(req, res) {
         };
 
         if (req.body.custom_badges !== undefined) {
-            updateData.custom_badges = req.body.custom_badges === null 
-                ? Prisma.DbNull 
-                : (Array.isArray(req.body.custom_badges) ? req.body.custom_badges : []);
+            if (req.body.custom_badges === null) {
+                updateData.custom_badges = Prisma.DbNull;
+            } else {
+                const fullCustomer = await prisma.customer.findUnique({
+                    where: { id },
+                    include: {
+                        perangkat: {
+                            include: {
+                                tiket_servis: {
+                                    include: { invoice: { select: { total_biaya: true } } }
+                                }
+                            }
+                        }
+                    }
+                });
+                const check = validateRequestedCustomerBadges(
+                    fullCustomer,
+                    Array.isArray(req.body.custom_badges) ? req.body.custom_badges : []
+                );
+                if (!check.valid) {
+                    return res.status(400).json({ message: check.message, ineligible: check.ineligible });
+                }
+                updateData.custom_badges = check.cleanedBadges;
+            }
         }
 
         const customer = await prisma.customer.update({
@@ -356,7 +428,18 @@ async function updateBadges(req, res) {
         }
 
         const existing = await prisma.customer.findUnique({
-            where: { id }
+            where: { id },
+            include: {
+                perangkat: {
+                    include: {
+                        tiket_servis: {
+                            include: {
+                                invoice: { select: { total_biaya: true } }
+                            }
+                        }
+                    }
+                }
+            }
         });
 
         if (!existing) {
@@ -368,17 +451,22 @@ async function updateBadges(req, res) {
         if (req.body.reset) {
             validBadgeList = null;
         } else if (badges !== undefined && badges !== null) {
+            let parsed = [];
             if (Array.isArray(badges)) {
-                validBadgeList = badges;
+                parsed = badges;
             } else if (typeof badges === "string") {
                 try {
-                    validBadgeList = JSON.parse(badges);
+                    const j = JSON.parse(badges);
+                    parsed = Array.isArray(j) ? j : [badges];
                 } catch {
-                    validBadgeList = [badges];
+                    parsed = [badges];
                 }
-            } else {
-                validBadgeList = [];
             }
+            const check = validateRequestedCustomerBadges(existing, parsed);
+            if (!check.valid) {
+                return res.status(400).json({ message: check.message, ineligible: check.ineligible });
+            }
+            validBadgeList = check.cleanedBadges;
         } else {
             validBadgeList = [];
         }

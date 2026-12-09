@@ -1,3 +1,5 @@
+import { normalizeExternalUrl } from "../../utils/urlUtils";
+
 const WIB_OFFSET = 7 * 60 * 60 * 1000;
 
 export function toInterviewInput(value) {
@@ -13,10 +15,5 @@ export function formatInterview(value) {
 }
 
 export function safeRecruitmentUrl(value) {
-    try {
-        const url = new URL(value);
-        return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password ? url.href : null;
-    } catch {
-        return null;
-    }
+    return normalizeExternalUrl(value);
 }

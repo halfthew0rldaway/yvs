@@ -2,8 +2,8 @@ import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import api from "../services/api";
 import { 
-    User, Phone, MapPin, MonitorSmartphone, Plus, ExternalLink, X, 
-    FileText, Calendar, MessageCircle, Edit2, Wrench, Laptop, Tv, Printer, 
+    User, Phone, MapPin, MonitorSmartphone, Plus, ExternalLink, X, Search,
+    FileText, Calendar, MessageCircle, Edit2, Wrench, Laptop, Monitor, Printer, 
     Smartphone, AlertCircle, HeartHandshake, Sparkles, CheckCircle2, RotateCcw, Archive 
 } from "lucide-react";
 import { PERSONALITY_TYPES } from "../constants/personalityTypes";
@@ -39,10 +39,31 @@ function formatDate(dateStr) {
 function getDeviceIcon(jenis) {
     const j = (jenis || "").toLowerCase();
     if (j.includes("laptop") || j.includes("notebook")) return Laptop;
-    if (j.includes("pc") || j.includes("desktop") || j.includes("tower")) return Tv;
+    if (j.includes("pc") || j.includes("desktop") || j.includes("tower")) return Monitor;
     if (j.includes("printer")) return Printer;
     if (j.includes("phone") || j.includes("hp") || j.includes("tablet")) return Smartphone;
     return MonitorSmartphone;
+}
+
+function getDeviceName(merek, model) {
+    const cleanBrand = (merek || "").trim();
+    const cleanModel = (model || "").trim();
+    const normalizedBrand = cleanBrand.toLowerCase();
+    const normalizedModel = cleanModel.toLowerCase();
+
+    if (!cleanBrand || normalizedBrand === "umum" || normalizedBrand === "lainnya" || normalizedBrand === "-") {
+        return cleanModel || cleanBrand || "Perangkat";
+    }
+    if (!cleanModel) return cleanBrand;
+    if (
+        normalizedModel === normalizedBrand ||
+        normalizedModel.startsWith(`${normalizedBrand} `) ||
+        normalizedModel.includes(` ${normalizedBrand} `) ||
+        normalizedModel.endsWith(` ${normalizedBrand}`)
+    ) {
+        return cleanModel;
+    }
+    return `${cleanBrand} ${cleanModel}`;
 }
 
 export default function CustomerDetailModal({ customerId, isOpen, onClose, onSelectPerangkat, onCustomerUpdated }) {
@@ -51,6 +72,7 @@ export default function CustomerDetailModal({ customerId, isOpen, onClose, onSel
     const [customer, setCustomer] = useState(null);
     const [loading, setLoading] = useState(false);
     const [activeTab, setActiveTab] = useState("perangkat"); // "perangkat" | "riwayat" | "profil"
+    const [deviceSearch, setDeviceSearch] = useState("");
     const [isMaintenanceModalOpen, setIsMaintenanceModalOpen] = useState(false);
     const [selectedRecallTiketId, setSelectedRecallTiketId] = useState(null);
 
@@ -59,6 +81,8 @@ export default function CustomerDetailModal({ customerId, isOpen, onClose, onSel
             setCustomer(null);
             return;
         }
+        setActiveTab("perangkat");
+        setDeviceSearch("");
 
         async function fetchCustomerDetail() {
             setLoading(true);
@@ -75,7 +99,27 @@ export default function CustomerDetailModal({ customerId, isOpen, onClose, onSel
         fetchCustomerDetail();
     }, [isOpen, customerId]);
 
+    useEffect(() => {
+        if (!isOpen) return;
+        const handleEsc = (e) => {
+            if (e.key === "Escape" && !isMaintenanceModalOpen) onClose?.();
+        };
+        window.addEventListener("keydown", handleEsc);
+        return () => window.removeEventListener("keydown", handleEsc);
+    }, [isOpen, isMaintenanceModalOpen, onClose]);
+
     if (!isOpen) return null;
+
+    const allDevices = customer?.perangkat || [];
+    const normalizedQuery = deviceSearch.trim().toLowerCase();
+    const filteredDevices = normalizedQuery
+        ? allDevices.filter((p) => {
+            const name = getDeviceName(p.merek, p.model).toLowerCase();
+            const type = (p.jenis_perangkat || "").toLowerCase();
+            const sn = (p.serial_number || "").toLowerCase();
+            return name.includes(normalizedQuery) || type.includes(normalizedQuery) || sn.includes(normalizedQuery);
+        })
+        : allDevices;
 
     const personality = customer ? (PERSONALITY_TYPES[customer.tipe_kepribadian] || PERSONALITY_TYPES["Netral"]) : PERSONALITY_TYPES["Netral"];
 
@@ -97,10 +141,10 @@ export default function CustomerDetailModal({ customerId, isOpen, onClose, onSel
             ></div>
 
             {/* Modal Dialog (60fps Spring Modal Surface) */}
-            <div className="modal-panel modal-surface modal-sheet-enter max-w-4xl z-10">
-                <div className="modal-grabber" />
+            <div className="modal-panel modal-surface modal-sheet-enter max-w-4xl z-10 flex flex-col max-h-[90dvh] overflow-hidden">
+                <div className="modal-grabber shrink-0" />
                 {/* Header */}
-                <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200 bg-white flex items-center justify-between gap-2">
+                <div className="shrink-0 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200 bg-white flex items-center justify-between gap-2">
                     <div className="flex items-center gap-3 min-w-0">
                         <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center font-bold text-base shrink-0">
                             {customer?.nama ? customer.nama.charAt(0).toUpperCase() : <User className="w-5 h-5" />}
@@ -185,7 +229,7 @@ export default function CustomerDetailModal({ customerId, isOpen, onClose, onSel
 
                 {/* Summary Bar */}
                 {customer && (
-                    <div className="px-5 sm:px-6 py-3 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+                    <div className="shrink-0 px-4 sm:px-6 py-2.5 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5 text-xs text-slate-600">
                         <div className="flex flex-wrap items-center gap-3 sm:gap-4">
                             <div>
                                 <span className="text-slate-500">Total Unit: </span>
@@ -232,52 +276,55 @@ export default function CustomerDetailModal({ customerId, isOpen, onClose, onSel
                 )}
 
                 {/* Tabs Navigation */}
-                <div className="px-5 sm:px-6 pt-2 border-b border-slate-200 flex items-center justify-between gap-4 bg-white overflow-x-auto">
-                    <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+                <div className="shrink-0 px-4 sm:px-6 border-b border-slate-200 flex items-center justify-between gap-3 bg-white">
+                    <div className="flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar min-w-0">
                         <button
+                            type="button"
                             onClick={() => setActiveTab("perangkat")}
-                            className={`pb-3 px-3 text-xs sm:text-sm font-semibold border-b-2 transition-all flex items-center gap-2 whitespace-nowrap ${
+                            className={`py-3 px-2.5 sm:px-3 text-xs sm:text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                                 activeTab === "perangkat"
                                     ? "border-blue-600 text-blue-600 font-bold"
                                     : "border-transparent text-slate-500 hover:text-slate-800"
                             }`}
                         >
-                            <MonitorSmartphone className="w-4 h-4" />
-                            <span>Perangkat Milik Pelanggan ({customer?.perangkat?.length || 0})</span>
+                            <MonitorSmartphone className="w-4 h-4 shrink-0" />
+                            <span>Perangkat ({customer?.perangkat?.length || 0})</span>
                         </button>
 
                         <button
+                            type="button"
                             onClick={() => setActiveTab("riwayat")}
-                            className={`pb-3 px-3 text-xs sm:text-sm font-semibold border-b-2 transition-all flex items-center gap-2 whitespace-nowrap ${
+                            className={`py-3 px-2.5 sm:px-3 text-xs sm:text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                                 activeTab === "riwayat"
                                     ? "border-blue-600 text-blue-600 font-bold"
                                     : "border-transparent text-slate-500 hover:text-slate-800"
                             }`}
                         >
-                            <FileText className="w-4 h-4" />
+                            <FileText className="w-4 h-4 shrink-0" />
                             <span>Riwayat Servis ({customer?.riwayat_servis?.length || 0})</span>
                         </button>
 
                         <button
+                            type="button"
                             onClick={() => setActiveTab("profil")}
-                            className={`pb-3 px-3 text-xs sm:text-sm font-semibold border-b-2 transition-all flex items-center gap-2 whitespace-nowrap ${
+                            className={`py-3 px-2.5 sm:px-3 text-xs sm:text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                                 activeTab === "profil"
                                     ? "border-blue-600 text-blue-600 font-bold"
                                     : "border-transparent text-slate-500 hover:text-slate-800"
                             }`}
                         >
-                            <HeartHandshake className="w-4 h-4" />
-                            <span>Profil Karakteristik & Kontak</span>
+                            <HeartHandshake className="w-4 h-4 shrink-0" />
+                            <span>Profil & Kontak</span>
                         </button>
                     </div>
 
                     {customer && hasPermission("devices.manage") && (
-                        <div className="hidden sm:flex items-center gap-2 pb-2 shrink-0">
+                        <div className="hidden sm:flex items-center shrink-0 py-2">
                             <Link
                                 to={`/perangkat/tambah?customer_id=${customer.id}`}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-xl text-xs font-semibold transition-all border border-blue-200"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-xl text-xs font-semibold transition-all border border-blue-200 whitespace-nowrap"
                             >
-                                <Plus className="w-3.5 h-3.5" />
+                                <Plus className="w-3.5 h-3.5 shrink-0" />
                                 <span>Tambah Perangkat</span>
                             </Link>
                         </div>
@@ -285,7 +332,7 @@ export default function CustomerDetailModal({ customerId, isOpen, onClose, onSel
                 </div>
 
                 {/* Content Body */}
-                <div className="modal-body space-y-4 bg-slate-50/50">
+                <div className="modal-body flex-1 min-h-0 overflow-y-auto custom-scrollbar space-y-4 bg-slate-50/50">
                     {loading ? (
                         <div className="flex flex-col items-center justify-center py-20 text-slate-400">
                             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-3"></div>
@@ -301,22 +348,47 @@ export default function CustomerDetailModal({ customerId, isOpen, onClose, onSel
                             {/* TAB 1: PERANGKAT MILIK PELANGGAN */}
                             {activeTab === "perangkat" && (
                                 <div className="space-y-4">
-                                    <div className="flex items-center justify-between">
+                                    <div className="flex flex-wrap items-center justify-between gap-2.5">
                                         <p className="text-xs text-slate-500">
-                                            Daftar seluruh unit komputer/perangkat milik <strong>{customer.nama}</strong>:
+                                            Daftar seluruh unit perangkat milik <strong className="text-slate-800">{customer.nama}</strong>
+                                            {normalizedQuery && ` (${filteredDevices.length} dari ${allDevices.length})`}
                                         </p>
-                                        {hasPermission("devices.manage") && (
-                                            <Link
-                                                to={`/perangkat/tambah?customer_id=${customer.id}`}
-                                                className="sm:hidden inline-flex items-center gap-1 text-xs font-semibold text-blue-600"
-                                            >
-                                                <Plus className="w-3.5 h-3.5" />
-                                                <span>Tambah Unit</span>
-                                            </Link>
-                                        )}
+                                        <div className="flex items-center gap-2 w-full sm:w-auto">
+                                            {allDevices.length > 6 && (
+                                                <div className="relative flex-1 sm:w-56">
+                                                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                                    <input
+                                                        type="text"
+                                                        value={deviceSearch}
+                                                        onChange={(e) => setDeviceSearch(e.target.value)}
+                                                        placeholder="Cari unit / SN..."
+                                                        className="w-full pl-8 pr-7 py-1.5 bg-white border border-slate-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                                    />
+                                                    {deviceSearch && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setDeviceSearch("")}
+                                                            className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                                                            aria-label="Hapus filter"
+                                                        >
+                                                            <X className="w-3.5 h-3.5" />
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            )}
+                                            {hasPermission("devices.manage") && (
+                                                <Link
+                                                    to={`/perangkat/tambah?customer_id=${customer.id}`}
+                                                    className="sm:hidden inline-flex items-center gap-1 px-2.5 py-1.5 bg-blue-50 text-blue-600 border border-blue-200 rounded-xl text-xs font-semibold shrink-0"
+                                                >
+                                                    <Plus className="w-3.5 h-3.5" />
+                                                    <span>Tambah</span>
+                                                </Link>
+                                            )}
+                                        </div>
                                     </div>
 
-                                    {!customer.perangkat || customer.perangkat.length === 0 ? (
+                                    {allDevices.length === 0 ? (
                                         <div className="bg-white rounded-2xl p-10 text-center border border-dashed border-slate-200">
                                             <MonitorSmartphone className="w-12 h-12 text-slate-300 mx-auto mb-3" />
                                             <h4 className="text-sm font-semibold text-slate-900">Belum Ada Perangkat</h4>
@@ -333,33 +405,40 @@ export default function CustomerDetailModal({ customerId, isOpen, onClose, onSel
                                                 </Link>
                                             )}
                                         </div>
+                                    ) : filteredDevices.length === 0 ? (
+                                        <div className="bg-white rounded-2xl p-8 text-center border border-dashed border-slate-200">
+                                            <Search className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                                            <p className="text-xs font-semibold text-slate-700">Perangkat tidak ditemukan</p>
+                                            <p className="text-2xs text-slate-400 mt-0.5">Tidak ada unit yang cocok dengan "{deviceSearch}".</p>
+                                        </div>
                                     ) : (
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                            {customer.perangkat.map((p) => {
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                                            {filteredDevices.map((p) => {
                                                 const IconComp = getDeviceIcon(p.jenis_perangkat);
                                                 const ticketCount = p._count?.tiket_servis || p.tiket_servis?.length || 0;
+                                                const deviceName = getDeviceName(p.merek, p.model);
 
                                                 return (
                                                     <div 
                                                         key={p.id}
-                                                        className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs hover:border-blue-300 hover:shadow-sm transition-all flex flex-col justify-between"
+                                                        className="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs hover:border-blue-300 hover:shadow-xs transition-all flex flex-col justify-between"
                                                     >
                                                         <div>
-                                                            <div className="flex items-start justify-between gap-3 mb-3">
-                                                                <div className="flex items-center gap-3">
-                                                                    <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
-                                                                        <IconComp className="w-5 h-5" />
+                                                            <div className="flex items-start justify-between gap-2.5 mb-3">
+                                                                <div className="flex items-center gap-3 min-w-0">
+                                                                    <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
+                                                                        <IconComp className="w-4 h-4" />
                                                                     </div>
-                                                                    <div>
-                                                                        <h4 className="font-bold text-slate-900 text-sm leading-tight">
-                                                                            {p.merek} {p.model}
+                                                                    <div className="min-w-0">
+                                                                        <h4 className="font-bold text-slate-900 text-sm leading-snug truncate" title={deviceName}>
+                                                                            {deviceName}
                                                                         </h4>
-                                                                        <span className="inline-block mt-1 px-2 py-0.5 rounded text-3xs font-semibold bg-slate-100 text-slate-600">
+                                                                        <span className="inline-block mt-0.5 px-2 py-0.5 rounded-md text-2xs font-semibold bg-slate-100 text-slate-600">
                                                                             {p.jenis_perangkat}
                                                                         </span>
                                                                     </div>
                                                                 </div>
-                                                                <span className={`px-2.5 py-1 rounded-full text-2xs font-semibold border whitespace-nowrap shrink-0 w-fit max-w-max ${
+                                                                <span className={`px-2.5 py-0.5 rounded-full text-2xs font-semibold border whitespace-nowrap shrink-0 w-fit max-w-max ${
                                                                     ticketCount > 0 
                                                                         ? "bg-blue-50 text-blue-700 border-blue-200" 
                                                                         : "bg-slate-50 text-slate-500 border-slate-200"
@@ -368,14 +447,14 @@ export default function CustomerDetailModal({ customerId, isOpen, onClose, onSel
                                                                 </span>
                                                             </div>
 
-                                                            <div className="space-y-1.5 text-xs text-slate-600 bg-slate-50/70 p-3 rounded-xl border border-slate-100 mb-4">
-                                                                <div className="flex items-center justify-between">
-                                                                    <span className="text-slate-500">Serial Number:</span>
-                                                                    <span className="font-mono font-medium text-slate-800">{p.serial_number || "-"}</span>
+                                                            <div className="space-y-1.5 text-xs text-slate-600 bg-slate-50/80 px-3 py-2.5 rounded-xl border border-slate-100 mb-3">
+                                                                <div className="flex items-center justify-between gap-2">
+                                                                    <span className="text-slate-500 shrink-0">Serial Number</span>
+                                                                    <span className="font-mono font-medium text-slate-800 truncate">{p.serial_number || "-"}</span>
                                                                 </div>
-                                                                <div className="flex items-center justify-between">
-                                                                    <span className="text-slate-500">Tanggal Daftar:</span>
-                                                                    <span>{formatDate(p.created_at)}</span>
+                                                                <div className="flex items-center justify-between gap-2">
+                                                                    <span className="text-slate-500 shrink-0">Tanggal Daftar</span>
+                                                                    <span className="text-slate-700">{formatDate(p.created_at)}</span>
                                                                 </div>
                                                             </div>
                                                         </div>
@@ -389,7 +468,7 @@ export default function CustomerDetailModal({ customerId, isOpen, onClose, onSel
                                                                         onSelectPerangkat(p);
                                                                     }
                                                                 }}
-                                                                className="flex-1 py-2 px-3 bg-white hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-semibold border border-slate-200 transition-all flex items-center justify-center gap-1.5 shadow-2xs"
+                                                                className="flex-1 py-2 px-3 bg-white hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-semibold border border-slate-200 transition-all flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer"
                                                             >
                                                                 <FileText className="w-3.5 h-3.5 text-blue-600" />
                                                                 <span>Rekam Medis</span>
@@ -398,7 +477,7 @@ export default function CustomerDetailModal({ customerId, isOpen, onClose, onSel
                                                             {hasPermission("tickets.intake") && (
                                                                 <Link
                                                                     to={`/tiket-servis/tambah?perangkat_id=${p.id}&customer_id=${customer.id}`}
-                                                                    className="py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 shadow-2xs"
+                                                                    className="py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 shadow-2xs shrink-0"
                                                                     title="Buat tiket servis baru untuk perangkat ini"
                                                                 >
                                                                     <Wrench className="w-3.5 h-3.5" />
@@ -470,8 +549,8 @@ export default function CustomerDetailModal({ customerId, isOpen, onClose, onSel
                                                                         </Link>
                                                                     </td>
                                                                     <td className="py-3 px-4 font-semibold text-slate-800">
-                                                                        {t.perangkat_merek} {t.perangkat_model}
-                                                                        {t.perangkat_sn && <span className="block text-3xs font-mono text-slate-400">SN: {t.perangkat_sn}</span>}
+                                                                        {getDeviceName(t.perangkat_merek, t.perangkat_model)}
+                                                                        {t.perangkat_sn && <span className="block text-2xs font-mono text-slate-400">SN: {t.perangkat_sn}</span>}
                                                                     </td>
                                                                     <td className="py-3 px-4 text-slate-600">
                                                                         {formatDate(t.created_at)}
@@ -635,13 +714,14 @@ export default function CustomerDetailModal({ customerId, isOpen, onClose, onSel
                 </div>
 
                 {/* Footer */}
-                <div className="px-4 sm:px-6 py-3 sm:py-4 bg-white border-t border-slate-200 flex items-center justify-between gap-2">
+                <div className="shrink-0 px-4 sm:px-6 py-3 sm:py-3.5 bg-white border-t border-slate-200 flex items-center justify-between gap-2">
                     <span className="text-xs text-slate-400 hidden sm:inline">
                         Yangversa Computer Service Management
                     </span>
                     <button
+                        type="button"
                         onClick={onClose}
-                        className="px-5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-all ml-auto sm:ml-0"
+                        className="px-5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-all ml-auto sm:ml-0 cursor-pointer"
                     >
                         Tutup
                     </button>

@@ -21,6 +21,7 @@ import toast from "react-hot-toast";
 import ConfirmModal from "../../components/ConfirmModal";
 import { RECRUITMENT_SOURCES } from "./jobPresets";
 import { toInterviewInput, formatInterview, safeRecruitmentUrl } from "./recruitmentUtils";
+import { formatExternalHost } from "../../utils/urlUtils";
 
 const STATUS_OPTIONS = [
     "Baru Masuk",
@@ -223,27 +224,29 @@ export default function ApplicantDetailModal({
 
                     {/* Safe External Document Links */}
                     {(safeResumeUrl || safePortfolioUrl) && (
-                        <div className="mt-3 pt-2.5 border-t border-slate-200/70 flex flex-wrap items-center gap-3 text-xs">
+                        <div className="mt-3 pt-2.5 border-t border-slate-200/70 flex flex-wrap items-center gap-2 text-xs">
                             {safeResumeUrl && (
                                 <a
                                     href={safeResumeUrl}
                                     target="_blank"
-                                    rel="noreferrer"
-                                    className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-700 font-semibold hover:underline"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 hover:text-blue-700 border border-blue-200 font-semibold hover:underline transition-colors"
+                                    title={safeResumeUrl}
                                 >
-                                    <span>Buka Dokumen CV</span>
-                                    <ExternalLink className="w-3.5 h-3.5" />
+                                    <span>Buka CV / Drive ({formatExternalHost(safeResumeUrl)})</span>
+                                    <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                                 </a>
                             )}
                             {safePortfolioUrl && (
                                 <a
                                     href={safePortfolioUrl}
                                     target="_blank"
-                                    rel="noreferrer"
-                                    className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-700 font-semibold hover:underline"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 hover:text-blue-700 border border-blue-200 font-semibold hover:underline transition-colors"
+                                    title={safePortfolioUrl}
                                 >
-                                    <span>Buka Portofolio</span>
-                                    <ExternalLink className="w-3.5 h-3.5" />
+                                    <span>Buka Portofolio ({formatExternalHost(safePortfolioUrl)})</span>
+                                    <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                                 </a>
                             )}
                         </div>
@@ -284,7 +287,20 @@ export default function ApplicantDetailModal({
                                 />
                             </div>
                             <div>
-                                <label className="block text-2xs font-semibold text-slate-600 mb-1">Lokasi / Link Meeting</label>
+                                <div className="flex items-center justify-between gap-2 mb-1">
+                                    <label className="block text-2xs font-semibold text-slate-600">Lokasi / Link Meeting</label>
+                                    {safeRecruitmentUrl(interviewLocation) && (
+                                        <a
+                                            href={safeRecruitmentUrl(interviewLocation)}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1 text-2xs font-semibold text-blue-600 hover:text-blue-700 hover:underline"
+                                        >
+                                            <span>Buka Link</span>
+                                            <ExternalLink className="w-3 h-3" />
+                                        </a>
+                                    )}
+                                </div>
                                 <div className="relative">
                                     <MapPin className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                                     <input
