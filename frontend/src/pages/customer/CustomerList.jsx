@@ -9,6 +9,7 @@ import CustomerDetailModal from "../../components/CustomerDetailModal";
 import PerangkatDetailModal from "../../components/PerangkatDetailModal";
 import CustomerBadges from "../../components/CustomerBadges";
 import CustomerBadgeGuideModal from "../../components/CustomerBadgeGuideModal";
+import FilterPopover from "../../components/FilterPopover";
 import TableContainer from "../../components/common/TableContainer";
 import Pagination from "../../components/common/Pagination";
 import TableEmptyState from "../../components/common/TableEmptyState";
@@ -263,6 +264,7 @@ export default function CustomerList() {
     const [counts, setCounts] = useState({ totalActive: 0, totalArchived: 0, totalAll: 0 });
     const [tipeKepribadianFilter, setTipeKepribadianFilter] = useState("all");
     const [hasPerangkatFilter, setHasPerangkatFilter] = useState("all");
+    const [isFilterOpen, setIsFilterOpen] = useState(false);
     const [sortBy, setSortBy] = useState("created_at_desc");
     const [loading, setLoading] = useState(true);
     const [deleteTarget, setDeleteTarget] = useState(null);
@@ -490,13 +492,13 @@ export default function CustomerList() {
                 </button>
             </div>
 
-            {/* Filter & Search Bar */}
-            <div className="p-4 sm:p-5 bg-white border border-slate-200 rounded-2xl shadow-sm space-y-3.5">
-                <div className="flex flex-col lg:flex-row lg:items-center gap-3">
+            {/* Compact Single-Row Toolbar + Floating Filter Popover */}
+            <div className="p-3 sm:p-3.5 bg-white border border-slate-200/90 rounded-2xl shadow-2xs space-y-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
                     {/* Search Form */}
                     <form onSubmit={handleSearch} className="flex gap-2 flex-1 min-w-0">
                         <div className="relative flex-1 min-w-0">
-                            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                             <input
                                 type="text"
                                 value={search}
@@ -507,7 +509,7 @@ export default function CustomerList() {
                                     }
                                 }}
                                 placeholder="Cari nama atau no telepon pelanggan..."
-                                className="w-full pl-10 pr-9 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white outline-none text-sm transition-all placeholder:text-slate-400"
+                                className="w-full h-10 pl-10 pr-9 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white outline-none text-xs sm:text-sm transition-all placeholder:text-slate-400"
                             />
                             {search && (
                                 <button
@@ -522,82 +524,100 @@ export default function CustomerList() {
                         </div>
                         <button
                             type="submit"
-                            className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition-colors shadow-sm shrink-0 cursor-pointer"
+                            className="h-10 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold transition-colors shadow-xs shrink-0 cursor-pointer"
                         >
                             Cari
                         </button>
                     </form>
 
-                    {/* Filter & Sort Dropdowns */}
-                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
-                        {/* Filter Tipologi Karakter */}
-                        <div className="relative min-w-[145px] flex-1 sm:flex-initial">
-                            <select
-                                value={tipeKepribadianFilter}
-                                onChange={(e) => {
-                                    const val = e.target.value;
-                                    setTipeKepribadianFilter(val);
-                                    setCurrentPage(1);
-                                }}
-                                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer"
-                            >
-                                <option value="all">Semua Karakter</option>
-                                <option value="Koleris">Koleris (Tegas & Cepat)</option>
-                                <option value="Sanguinis">Sanguinis (Ramah & Hangat)</option>
-                                <option value="Plegmatis">Plegmatis (Tenang & Santai)</option>
-                                <option value="Melankolis">Melankolis (Rinci & Perfeksionis)</option>
-                                <option value="Netral">Netral (Standar)</option>
-                            </select>
-                        </div>
+                    {/* Floating Filter & Sort Controls */}
+                    <div className="flex items-center gap-2 shrink-0 justify-end">
+                        <FilterPopover
+                            isOpen={isFilterOpen}
+                            onToggle={() => setIsFilterOpen((v) => !v)}
+                            onClose={() => setIsFilterOpen(false)}
+                            activeCount={
+                                (tipeKepribadianFilter !== "all" ? 1 : 0) +
+                                (hasPerangkatFilter !== "all" ? 1 : 0)
+                            }
+                            onReset={() => {
+                                setTipeKepribadianFilter("all");
+                                setHasPerangkatFilter("all");
+                                setCurrentPage(1);
+                            }}
+                            title="Filter Pelanggan"
+                            subtitle="Saring berdasarkan tipologi karakter dan kepemilikan perangkat"
+                            panelClassName="sm:w-[440px]"
+                        >
+                            <div className="space-y-2">
+                                <label className="text-2xs font-bold text-slate-500 uppercase tracking-wider block">
+                                    Tipologi Karakter
+                                </label>
+                                <select
+                                    value={tipeKepribadianFilter}
+                                    onChange={(e) => {
+                                        setTipeKepribadianFilter(e.target.value);
+                                        setCurrentPage(1);
+                                    }}
+                                    className="w-full h-9 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer"
+                                >
+                                    <option value="all">Semua Karakter</option>
+                                    <option value="Koleris">Koleris (Tegas & Cepat)</option>
+                                    <option value="Sanguinis">Sanguinis (Ramah & Hangat)</option>
+                                    <option value="Plegmatis">Plegmatis (Tenang & Santai)</option>
+                                    <option value="Melankolis">Melankolis (Rinci & Perfeksionis)</option>
+                                    <option value="Netral">Netral (Standar)</option>
+                                </select>
+                            </div>
 
-                        {/* Filter Status Kepemilikan Perangkat */}
-                        <div className="relative min-w-[135px] flex-1 sm:flex-initial">
-                            <select
-                                value={hasPerangkatFilter}
-                                onChange={(e) => {
-                                    const val = e.target.value;
-                                    setHasPerangkatFilter(val);
-                                    setCurrentPage(1);
-                                }}
-                                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer"
-                            >
-                                <option value="all">Semua Status Unit</option>
-                                <option value="yes">Memiliki Perangkat</option>
-                                <option value="no">Belum Ada Unit</option>
-                            </select>
-                        </div>
+                            <div className="pt-3 border-t border-slate-200/70 space-y-2">
+                                <label className="text-2xs font-bold text-slate-500 uppercase tracking-wider block">
+                                    Kepemilikan Perangkat
+                                </label>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    {[
+                                        { id: "all", label: "Semua Status Unit" },
+                                        { id: "yes", label: "Memiliki Perangkat" },
+                                        { id: "no", label: "Belum Ada Unit" }
+                                    ].map((opt) => (
+                                        <button
+                                            key={opt.id}
+                                            type="button"
+                                            onClick={() => {
+                                                setHasPerangkatFilter(opt.id);
+                                                setCurrentPage(1);
+                                            }}
+                                            className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer border ${
+                                                hasPerangkatFilter === opt.id
+                                                    ? "bg-blue-600 text-white border-blue-600 shadow-xs"
+                                                    : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                                            }`}
+                                        >
+                                            {opt.label}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        </FilterPopover>
 
                         {/* Sort By Dropdown */}
-                        <div className="relative min-w-[155px] flex-1 sm:flex-initial">
+                        <div className="relative shrink-0">
                             <select
                                 value={sortBy}
                                 onChange={(e) => {
-                                    const val = e.target.value;
-                                    setSortBy(val);
+                                    setSortBy(e.target.value);
                                     setCurrentPage(1);
                                 }}
-                                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer"
+                                className="h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer"
                             >
-                                <option value="created_at_desc">Terdaftar: Terbaru</option>
-                                <option value="created_at_asc">Terdaftar: Terlama</option>
-                                <option value="nama_asc">Nama: A ke Z</option>
-                                <option value="nama_desc">Nama: Z ke A</option>
-                                <option value="perangkat_desc">Unit: Terbanyak</option>
-                                <option value="perangkat_asc">Unit: Tersedikit</option>
+                                <option value="created_at_desc">Terbaru</option>
+                                <option value="created_at_asc">Terlama</option>
+                                <option value="nama_asc">Nama A–Z</option>
+                                <option value="nama_desc">Nama Z–A</option>
+                                <option value="perangkat_desc">Unit Terbanyak</option>
+                                <option value="perangkat_asc">Unit Tersedikit</option>
                             </select>
                         </div>
-
-                        {hasActiveFilters && (
-                            <button
-                                type="button"
-                                onClick={handleResetAllFilters}
-                                className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs sm:text-sm font-semibold transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer"
-                                title="Reset semua filter dan pencarian"
-                            >
-                                <RotateCcw className="w-3.5 h-3.5" />
-                                <span className="hidden sm:inline">Reset</span>
-                            </button>
-                        )}
                     </div>
                 </div>
 

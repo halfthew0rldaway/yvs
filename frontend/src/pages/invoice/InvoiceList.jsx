@@ -8,6 +8,7 @@ import TableEmptyState from "../../components/common/TableEmptyState";
 import TableLoadingState from "../../components/common/TableLoadingState";
 import { DocumentPrintService } from "../../services/documentPrintService";
 import { useAuth } from "../../hooks/useAuth";
+import FilterPopover from "../../components/FilterPopover";
 
 function formatRupiah(num) {
     return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0 }).format(num || 0);
@@ -23,6 +24,7 @@ export default function InvoiceList() {
     const [searchQuery, setSearchQuery] = useState("");
     const [startDate, setStartDate] = useState("");
     const [endDate, setEndDate] = useState("");
+    const [isFilterOpen, setIsFilterOpen] = useState(false);
     const [reportData, setReportData] = useState(null);
     const [isReportModalOpen, setIsReportModalOpen] = useState(false);
 
@@ -192,77 +194,111 @@ export default function InvoiceList() {
                 </div>
             )}
 
-            {/* Date Range & Search Filter Bar */}
-            <div className="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col lg:flex-row gap-3 items-center justify-between">
-                <form onSubmit={handleSearchSubmit} className="relative flex-1 w-full">
-                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                    <input
-                        type="text"
-                        placeholder="Cari berdasarkan No Tiket atau Nama Customer..."
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        onKeyDown={(e) => {
-                            if (e.key === "Escape") {
-                                setSearchQuery("");
-                                setCurrentPage(1);
-                                fetchInvoices("", startDate, endDate, 1);
-                            }
-                        }}
-                        className="w-full pl-10 pr-9 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white outline-none transition-all text-sm"
-                    />
-                    {searchQuery && (
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setSearchQuery("");
-                                setCurrentPage(1);
-                                fetchInvoices("", startDate, endDate, 1);
+            {/* Compact Single-Row Toolbar + Floating Date Filter Popover */}
+            <div className="bg-white p-3 sm:p-3.5 rounded-2xl shadow-2xs border border-slate-200/90 space-y-2.5">
+                <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
+                    <form onSubmit={handleSearchSubmit} className="relative flex-1 min-w-0">
+                        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                        <input
+                            type="text"
+                            placeholder="Cari berdasarkan No Tiket atau Nama Customer..."
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            onKeyDown={(e) => {
+                                if (e.key === "Escape") {
+                                    setSearchQuery("");
+                                    setCurrentPage(1);
+                                    fetchInvoices("", startDate, endDate, 1);
+                                }
                             }}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 rounded-md transition-colors cursor-pointer"
-                            title="Hapus pencarian (Esc)"
+                            className="w-full h-10 pl-10 pr-9 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white outline-none transition-all text-xs sm:text-sm"
+                        />
+                        {searchQuery && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setSearchQuery("");
+                                    setCurrentPage(1);
+                                    fetchInvoices("", startDate, endDate, 1);
+                                }}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 rounded-md transition-colors cursor-pointer"
+                                title="Hapus pencarian (Esc)"
+                            >
+                                <X className="w-3.5 h-3.5" />
+                            </button>
+                        )}
+                    </form>
+
+                    <div className="flex items-center gap-2 shrink-0 justify-end">
+                        <FilterPopover
+                            isOpen={isFilterOpen}
+                            onToggle={() => setIsFilterOpen((v) => !v)}
+                            onClose={() => setIsFilterOpen(false)}
+                            activeCount={(startDate ? 1 : 0) + (endDate ? 1 : 0)}
+                            onReset={handleResetFilter}
+                            title="Filter Tanggal Invoice"
+                            subtitle="Saring transaksi berdasarkan rentang tanggal"
+                            panelClassName="sm:w-[400px]"
+                            triggerLabel="Filter Tanggal"
                         >
-                            <X className="w-3.5 h-3.5" />
-                        </button>
-                    )}
-                </form>
-
-                {/* Date Filter Inputs */}
-                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 w-full lg:w-auto">
-                    <div className="flex items-center justify-between sm:justify-start gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200 text-xs flex-1 sm:flex-none">
-                        <span className="text-slate-500 font-medium shrink-0">Dari:</span>
-                        <input
-                            type="date"
-                            value={startDate}
-                            onChange={(e) => {
-                                setStartDate(e.target.value);
-                                setCurrentPage(1);
-                            }}
-                            className="bg-transparent border-0 outline-none text-slate-800 cursor-pointer font-medium w-full sm:w-auto"
-                        />
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div className="space-y-1.5">
+                                    <label className="text-2xs font-bold text-slate-500 uppercase tracking-wider block">Dari Tanggal</label>
+                                    <input
+                                        type="date"
+                                        value={startDate}
+                                        onChange={(e) => {
+                                            setStartDate(e.target.value);
+                                            setCurrentPage(1);
+                                        }}
+                                        className="w-full h-9 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer"
+                                    />
+                                </div>
+                                <div className="space-y-1.5">
+                                    <label className="text-2xs font-bold text-slate-500 uppercase tracking-wider block">Sampai Tanggal</label>
+                                    <input
+                                        type="date"
+                                        value={endDate}
+                                        onChange={(e) => {
+                                            setEndDate(e.target.value);
+                                            setCurrentPage(1);
+                                        }}
+                                        className="w-full h-9 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer"
+                                    />
+                                </div>
+                            </div>
+                        </FilterPopover>
                     </div>
-                    <div className="flex items-center justify-between sm:justify-start gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200 text-xs flex-1 sm:flex-none">
-                        <span className="text-slate-500 font-medium shrink-0">Sampai:</span>
-                        <input
-                            type="date"
-                            value={endDate}
-                            onChange={(e) => {
-                                setEndDate(e.target.value);
-                                setCurrentPage(1);
-                            }}
-                            className="bg-transparent border-0 outline-none text-slate-800 cursor-pointer font-medium w-full sm:w-auto"
-                        />
-                    </div>
+                </div>
 
-                    {(startDate || endDate || searchQuery) && (
+                {(startDate || endDate) && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 text-xs">
+                        <span className="text-2xs font-semibold text-slate-400 uppercase tracking-wider mr-1">Aktif:</span>
+                        {startDate && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 font-semibold text-2xs">
+                                <span>Dari: {startDate}</span>
+                                <button type="button" onClick={() => { setStartDate(""); setCurrentPage(1); }} className="hover:text-blue-900 cursor-pointer">
+                                    <X className="w-3 h-3" />
+                                </button>
+                            </span>
+                        )}
+                        {endDate && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 font-semibold text-2xs">
+                                <span>Sampai: {endDate}</span>
+                                <button type="button" onClick={() => { setEndDate(""); setCurrentPage(1); }} className="hover:text-blue-900 cursor-pointer">
+                                    <X className="w-3 h-3" />
+                                </button>
+                            </span>
+                        )}
                         <button
                             type="button"
                             onClick={handleResetFilter}
-                            className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs font-semibold transition-colors shrink-0"
+                            className="ml-auto px-2 py-1 rounded-lg text-2xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                         >
-                            Reset
+                            Reset semua
                         </button>
-                    )}
-                </div>
+                    </div>
+                )}
             </div>
 
             {/* Standardized Contained Table with Pagination */}

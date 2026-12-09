@@ -12,6 +12,7 @@ import TableLoadingState from "../../components/common/TableLoadingState";
 import RestockManifestModal from "../../components/RestockManifestModal";
 import SparepartQrModal from "../../components/SparepartQrModal";
 import CameraScannerModal from "../../components/CameraScannerModal";
+import FilterPopover from "../../components/FilterPopover";
 
 function formatRupiah(num) {
     return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0 }).format(num || 0);
@@ -417,32 +418,34 @@ export default function SparepartList() {
 
     return (
         <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
+            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5">
+                <div className="min-w-0">
                     <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Manajemen Sparepart & Logistik</h1>
                     <p className="text-xs sm:text-sm text-slate-500 mt-1">Kelola stok, harga modal (HPP), quick restock, dan audit pemakaian suku cadang</p>
                 </div>
                 {(isAdmin || canViewRma) && (
-                    <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="flex flex-wrap items-center xl:justify-end gap-2 shrink-0">
                         {isAdmin && (
                             <>
                                 <button
                                     type="button"
                                     onClick={handleOpenGlobalRestock}
-                                    className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-semibold transition-all shadow-2xs"
+                                    className="h-9 inline-flex items-center justify-center gap-1.5 px-3 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-semibold transition-all shadow-2xs whitespace-nowrap shrink-0 cursor-pointer"
+                                    title="Log Pengadaan & Restok"
                                 >
-                                    <History className="w-4 h-4 text-slate-500" />
-                                    <span>Log Pengadaan & Restok</span>
+                                    <History className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                                    <span>Log Restok</span>
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => setIsRestockManifestOpen(true)}
-                                    className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-semibold transition-all shadow-2xs"
+                                    className="h-9 inline-flex items-center justify-center gap-1.5 px-3 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-semibold transition-all shadow-2xs whitespace-nowrap shrink-0 cursor-pointer"
+                                    title="Daftar Belanja Supplier"
                                 >
-                                    <ShoppingCart className="w-4 h-4 text-slate-500" />
-                                    <span>Daftar Belanja Supplier</span>
+                                    <ShoppingCart className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                                    <span>Belanja Supplier</span>
                                     {(lowStockCount + outOfStockCount) > 0 && (
-                                        <span className="px-2 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 rounded-full text-xs font-bold whitespace-nowrap shrink-0">
+                                        <span className="px-1.5 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 rounded-full text-2xs font-bold tabular-nums leading-none whitespace-nowrap shrink-0">
                                             {lowStockCount + outOfStockCount}
                                         </span>
                                     )}
@@ -452,19 +455,20 @@ export default function SparepartList() {
                         {canViewRma && (
                             <Link
                                 to="/rma"
-                                className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-semibold transition-all shadow-2xs whitespace-nowrap shrink-0"
+                                className="h-9 inline-flex items-center justify-center gap-1.5 px-3 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-semibold transition-all shadow-2xs whitespace-nowrap shrink-0"
+                                title="Klaim RMA Supplier"
                             >
-                                <RotateCcw className="w-4 h-4 text-blue-600" />
-                                <span>Klaim RMA Supplier</span>
+                                <RotateCcw className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                                <span>Klaim RMA</span>
                             </Link>
                         )}
                         {isAdmin && (
                             <Link
                                 to="/sparepart/tambah"
-                                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition-colors shadow-sm whitespace-nowrap shrink-0"
+                                className="h-9 inline-flex items-center justify-center gap-1.5 px-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold transition-colors shadow-xs whitespace-nowrap shrink-0"
                             >
-                                <Plus className="w-4 h-4" />
-                                <span>Tambah Sparepart Baru</span>
+                                <Plus className="w-4 h-4 shrink-0" />
+                                <span>Tambah Sparepart</span>
                             </Link>
                         )}
                     </div>
@@ -472,318 +476,291 @@ export default function SparepartList() {
             </div>
 
             {/* Inventory Valuation & KPI Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-                    <div className="flex items-center justify-between text-slate-500 mb-2">
-                        <span className="text-xs font-semibold uppercase tracking-wider">Total Item & Stok</span>
-                        <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs min-w-0">
+                    <div className="flex items-center justify-between gap-2 text-slate-500 mb-2">
+                        <span className="text-2xs sm:text-xs font-semibold uppercase tracking-wider truncate">Total Item & Stok</span>
+                        <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
                             <Wrench className="w-4 h-4" />
                         </div>
                     </div>
-                    <h3 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">{spareparts.length} Jenis</h3>
-                    <p className="text-xs text-slate-500 mt-1">Total {totalUnitsInStock} unit fisik di gudang</p>
+                    <h3 className="text-base xs:text-lg sm:text-xl font-bold text-slate-900 tabular-nums tracking-tight truncate">{spareparts.length} Jenis</h3>
+                    <p className="text-xs text-slate-500 mt-1 truncate">Total {totalUnitsInStock} unit fisik di gudang</p>
                 </div>
 
                 {isAdmin ? (
                     <>
-                        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-                            <div className="flex items-center justify-between text-slate-500 mb-2">
-                                <span className="text-xs font-semibold uppercase tracking-wider">Nilai Modal Aset (HPP)</span>
-                                <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs min-w-0">
+                            <div className="flex items-center justify-between gap-2 text-slate-500 mb-2">
+                                <span className="text-2xs sm:text-xs font-semibold uppercase tracking-wider truncate">Nilai Modal Aset (HPP)</span>
+                                <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
                                     <DollarSign className="w-4 h-4" />
                                 </div>
                             </div>
-                            <h3 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">{formatRupiah(totalInventoryValue)}</h3>
-                            <p className="text-xs text-emerald-600 font-medium mt-1">Nilai modal aset tersimpan</p>
+                            <h3 className="text-base xs:text-lg sm:text-xl font-bold text-slate-900 tabular-nums tracking-tight truncate" title={formatRupiah(totalInventoryValue)}>{formatRupiah(totalInventoryValue)}</h3>
+                            <p className="text-xs text-emerald-600 font-medium mt-1 truncate">Nilai modal aset tersimpan</p>
                         </div>
 
-                        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-                            <div className="flex items-center justify-between text-slate-500 mb-2">
-                                <span className="text-xs font-semibold uppercase tracking-wider">Potensi Omset Jual</span>
-                                <div className="w-8 h-8 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center">
+                        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs min-w-0">
+                            <div className="flex items-center justify-between gap-2 text-slate-500 mb-2">
+                                <span className="text-2xs sm:text-xs font-semibold uppercase tracking-wider truncate">Potensi Omset Jual</span>
+                                <div className="w-8 h-8 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
                                     <TrendingUp className="w-4 h-4" />
                                 </div>
                             </div>
-                            <h3 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">{formatRupiah(totalPotentialRevenue)}</h3>
-                            <p className="text-xs text-slate-500 mt-1">Potensi margin: {formatRupiah(totalPotentialRevenue - totalInventoryValue)}</p>
+                            <h3 className="text-base xs:text-lg sm:text-xl font-bold text-slate-900 tabular-nums tracking-tight truncate" title={formatRupiah(totalPotentialRevenue)}>{formatRupiah(totalPotentialRevenue)}</h3>
+                            <p className="text-xs text-slate-500 mt-1 truncate">Potensi margin: {formatRupiah(totalPotentialRevenue - totalInventoryValue)}</p>
                         </div>
                     </>
                 ) : (
                     <>
-                        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-                            <div className="flex items-center justify-between text-slate-500 mb-2">
-                                <span className="text-xs font-semibold uppercase tracking-wider">Stok Aman (&gt; 5 Unit)</span>
-                                <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs min-w-0">
+                            <div className="flex items-center justify-between gap-2 text-slate-500 mb-2">
+                                <span className="text-2xs sm:text-xs font-semibold uppercase tracking-wider truncate">Stok Aman (&gt; 5 Unit)</span>
+                                <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
                                     <CheckCircle className="w-4 h-4" />
                                 </div>
                             </div>
-                            <h3 className="text-xl font-bold text-slate-900">{spareparts.filter(s => s.stok > 5).length} Jenis</h3>
-                            <p className="text-xs text-emerald-600 font-medium mt-1">Stok siap dipasang teknisi</p>
+                            <h3 className="text-base xs:text-lg sm:text-xl font-bold text-slate-900 tabular-nums truncate">{spareparts.filter(s => s.stok > 5).length} Jenis</h3>
+                            <p className="text-xs text-emerald-600 font-medium mt-1 truncate">Stok siap dipasang teknisi</p>
                         </div>
 
-                        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-                            <div className="flex items-center justify-between text-slate-500 mb-2">
-                                <span className="text-xs font-semibold uppercase tracking-wider">Stok Menipis (1-5)</span>
-                                <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+                        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs min-w-0">
+                            <div className="flex items-center justify-between gap-2 text-slate-500 mb-2">
+                                <span className="text-2xs sm:text-xs font-semibold uppercase tracking-wider truncate">Stok Menipis (1-5)</span>
+                                <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
                                     <AlertTriangle className="w-4 h-4" />
                                 </div>
                             </div>
-                            <h3 className="text-xl font-bold text-amber-600">{lowStockCount} Jenis</h3>
-                            <p className="text-xs text-amber-600 font-medium mt-1">Gunakan tombol "Ingatkan Admin"</p>
+                            <h3 className="text-base xs:text-lg sm:text-xl font-bold text-amber-600 tabular-nums truncate">{lowStockCount} Jenis</h3>
+                            <p className="text-xs text-amber-600 font-medium mt-1 truncate">Gunakan tombol "Ingatkan Admin"</p>
                         </div>
                     </>
                 )}
 
                 <div
                     onClick={() => isAdmin && setIsRestockManifestOpen(true)}
-                    className={`bg-white p-5 rounded-2xl border border-slate-200 shadow-sm ${isAdmin ? "cursor-pointer hover:border-amber-300 hover:shadow-md group" : ""} transition-all`}
+                    className={`bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs min-w-0 ${isAdmin ? "cursor-pointer hover:border-amber-300 hover:shadow-sm group" : ""} transition-all`}
                     title={isAdmin ? "Klik untuk membuka Generator Daftar Belanja Supplier" : undefined}
                 >
-                    <div className="flex items-center justify-between text-slate-500 mb-2">
-                        <span className="text-xs font-semibold uppercase tracking-wider group-hover:text-amber-700 transition-colors">
+                    <div className="flex items-center justify-between gap-2 text-slate-500 mb-2">
+                        <span className="text-2xs sm:text-xs font-semibold uppercase tracking-wider truncate group-hover:text-amber-700 transition-colors">
                             {isAdmin ? "Status Restock" : "Kebutuhan Restock"}
                         </span>
-                        <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center group-hover:bg-amber-100 transition-colors">
+                        <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 group-hover:bg-amber-100 transition-colors">
                             <AlertTriangle className="w-4 h-4" />
                         </div>
                     </div>
-                    <div className="flex items-center gap-2 flex-nowrap">
-                        <span className="text-xl font-bold text-amber-600 whitespace-nowrap shrink-0">{lowStockCount} Menipis</span>
-                        <span className="text-sm font-bold text-red-600 whitespace-nowrap shrink-0">/ {outOfStockCount} Habis</span>
+                    <div className="flex items-baseline gap-1.5 flex-wrap">
+                        <span className="text-base xs:text-lg sm:text-xl font-bold text-amber-600 tabular-nums whitespace-nowrap">{lowStockCount} Menipis</span>
+                        <span className="text-xs sm:text-sm font-bold text-red-600 tabular-nums whitespace-nowrap">/ {outOfStockCount} Habis</span>
                     </div>
-                    <p className="text-xs text-slate-500 mt-1">
+                    <p className="text-xs text-slate-500 mt-1 truncate">
                         {isAdmin ? "Buka Daftar Belanja WhatsApp →" : `${outOfStockCount} item habis tidak dapat dipasang`}
                     </p>
                 </div>
             </div>
 
-            {/* Quick Filter Tabs for Stock Status */}
-            <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
-                <button
-                    onClick={() => setStockStatusFilter("all")}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-all ${
-                        stockStatusFilter === "all"
-                            ? "bg-blue-600 text-white shadow-xs"
-                            : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
-                    }`}
-                >
-                    Semua Sparepart ({spareparts.length})
-                </button>
-                <button
-                    onClick={() => setStockStatusFilter("low")}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-all flex items-center gap-1.5 ${
-                        stockStatusFilter === "low"
-                            ? "bg-amber-600 text-white shadow-xs"
-                            : "bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100"
-                    }`}
-                >
-                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                    <span className="whitespace-nowrap">Stok Menipis (≤ 5)</span>
-                    <span className="ml-1 px-1.5 py-0.2 bg-white/20 rounded-full text-3xs whitespace-nowrap shrink-0">{lowStockCount}</span>
-                </button>
-                <button
-                    onClick={() => setStockStatusFilter("out")}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-all flex items-center gap-1.5 ${
-                        stockStatusFilter === "out"
-                            ? "bg-red-600 text-white shadow-xs"
-                            : "bg-red-50 border border-red-200 text-red-700 hover:bg-red-100"
-                    }`}
-                >
-                    <span className="whitespace-nowrap">Stok Habis (0)</span>
-                    <span className="ml-1 px-1.5 py-0.2 bg-white/20 rounded-full text-3xs whitespace-nowrap shrink-0">{outOfStockCount}</span>
-                </button>
-                <button
-                    onClick={() => setStockStatusFilter("available")}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-all ${
-                        stockStatusFilter === "available"
-                            ? "bg-emerald-600 text-white shadow-xs"
-                            : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
-                    }`}
-                >
-                    Stok Aman (&gt; 5)
-                </button>
-            </div>
-
-
-            {/* Filter & Sort Bar */}
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
-                <div className="flex flex-col lg:flex-row gap-3">
-                    {/* Search & Camera Barcode Scanner */}
-                    <div className="flex items-center gap-2 flex-1 min-w-0">
-                        <div className="flex-1 min-w-0 relative">
-                            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                <Search className="h-4 w-4 text-slate-400" />
-                            </div>
-                            <input
-                                type="text"
-                                placeholder="Cari nama, SKU, atau barcode suku cadang..."
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                onKeyDown={(e) => {
-                                    if (e.key === "Escape") {
-                                        setSearchQuery("");
-                                    }
-                                }}
-                                className="block w-full pl-9 pr-9 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-colors"
-                            />
-                            {searchQuery && (
-                                <button
-                                    type="button"
-                                    onClick={() => setSearchQuery("")}
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 rounded-md transition-colors cursor-pointer"
-                                    title="Hapus pencarian (Esc)"
-                                >
-                                    <X className="w-3.5 h-3.5" />
-                                </button>
-                            )}
+            {/* Compact Single-Row Toolbar + Floating Filter Popover */}
+            <div className="bg-white rounded-2xl shadow-2xs border border-slate-200/90 p-3 sm:p-3.5 space-y-2.5">
+                <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
+                    {/* Search Input */}
+                    <div className="flex-1 min-w-0 relative">
+                        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                            <Search className="h-4 w-4 text-slate-400" />
                         </div>
+                        <input
+                            type="text"
+                            placeholder="Cari nama, SKU, atau barcode suku cadang..."
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            onKeyDown={(e) => {
+                                if (e.key === "Escape") {
+                                    setSearchQuery("");
+                                }
+                            }}
+                            className="block w-full h-10 pl-10 pr-9 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-colors"
+                        />
+                        {searchQuery && (
+                            <button
+                                type="button"
+                                onClick={() => setSearchQuery("")}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 rounded-md transition-colors cursor-pointer"
+                                title="Hapus pencarian (Esc)"
+                            >
+                                <X className="w-3.5 h-3.5" />
+                            </button>
+                        )}
+                    </div>
+
+                    {/* Right Controls: Scan Barcode + Floating Filter Popover + Sort */}
+                    <div className="flex items-center gap-2 shrink-0 justify-end">
                         <button
                             type="button"
                             onClick={() => setIsScannerOpen(true)}
-                            className="inline-flex items-center gap-1.5 px-3 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-xl text-xs font-semibold transition-all shadow-2xs shrink-0 cursor-pointer"
+                            className="h-10 inline-flex items-center justify-center gap-1.5 px-3 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-xl text-xs font-semibold transition-all shadow-2xs shrink-0 cursor-pointer whitespace-nowrap"
                             title="Pindai Barcode / QR Label Fisik Sparepart dengan Kamera"
                         >
-                            <Camera className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline">Scan Barcode</span>
+                            <Camera className="w-4 h-4 shrink-0" />
+                            <span className="hidden xs:inline">Scan</span>
                         </button>
-                    </div>
 
-                    {/* Filter & Sort Controls Group */}
-                    <div className="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto">
-                        {/* Filter Category (Multi-select e-commerce style) */}
-                        <div className="w-full sm:flex-1 lg:w-48 lg:flex-none relative">
-                            <button
-                                onClick={() => setIsFilterOpen(!isFilterOpen)}
-                                className="w-full flex items-center justify-between px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white hover:bg-slate-50 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-                            >
-                                <div className="flex items-center gap-2 min-w-0">
-                                    <Filter className="h-4 w-4 text-slate-400 shrink-0" />
-                                    <span className="text-slate-700 truncate">
-                                        {selectedCategories.length === 0 
-                                            ? "Kategori" 
-                                            : `${selectedCategories.length} Kategori`}
-                                    </span>
+                        <FilterPopover
+                            isOpen={isFilterOpen}
+                            onToggle={() => setIsFilterOpen((v) => !v)}
+                            onClose={() => setIsFilterOpen(false)}
+                            activeCount={(stockStatusFilter !== "all" ? 1 : 0) + selectedCategories.length + selectedBrands.length}
+                            onReset={() => {
+                                setStockStatusFilter("all");
+                                setSelectedCategories([]);
+                                setSelectedBrands([]);
+                            }}
+                            title="Filter Sparepart"
+                            subtitle="Saring berdasarkan status stok, kategori, dan merek"
+                            panelClassName="sm:w-[580px]"
+                        >
+                            {/* Stock Status */}
+                            <div className="space-y-2">
+                                <span className="text-2xs font-bold text-slate-500 uppercase tracking-wider block">
+                                    Status Stok
+                                </span>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        onClick={() => setStockStatusFilter("all")}
+                                        className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                                            stockStatusFilter === "all"
+                                                ? "bg-blue-600 text-white shadow-xs"
+                                                : "bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100"
+                                        }`}
+                                    >
+                                        <span>Semua</span>
+                                        <span className={`px-1.5 py-0.5 rounded-md text-2xs font-bold tabular-nums leading-none ${
+                                            stockStatusFilter === "all" ? "bg-white/20 text-white" : "bg-slate-200/80 text-slate-700"
+                                        }`}>{spareparts.length}</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setStockStatusFilter("low")}
+                                        className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                                            stockStatusFilter === "low"
+                                                ? "bg-amber-600 text-white shadow-xs"
+                                                : "bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100"
+                                        }`}
+                                    >
+                                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                                        <span>Menipis (1–5)</span>
+                                        <span className={`px-1.5 py-0.5 rounded-md text-2xs font-bold tabular-nums leading-none ${
+                                            stockStatusFilter === "low" ? "bg-white/20 text-white" : "bg-amber-200/70 text-amber-900"
+                                        }`}>{lowStockCount}</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setStockStatusFilter("out")}
+                                        className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                                            stockStatusFilter === "out"
+                                                ? "bg-red-600 text-white shadow-xs"
+                                                : "bg-red-50 border border-red-200 text-red-700 hover:bg-red-100"
+                                        }`}
+                                    >
+                                        <span>Stok Habis</span>
+                                        <span className={`px-1.5 py-0.5 rounded-md text-2xs font-bold tabular-nums leading-none ${
+                                            stockStatusFilter === "out" ? "bg-white/20 text-white" : "bg-red-200/70 text-red-800"
+                                        }`}>{outOfStockCount}</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setStockStatusFilter("available")}
+                                        className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                                            stockStatusFilter === "available"
+                                                ? "bg-emerald-600 text-white shadow-xs"
+                                                : "bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100"
+                                        }`}
+                                    >
+                                        <span>Stok Aman (&gt; 5)</span>
+                                        <span className={`px-1.5 py-0.5 rounded-md text-2xs font-bold tabular-nums leading-none ${
+                                            stockStatusFilter === "available" ? "bg-white/20 text-white" : "bg-emerald-100 text-emerald-700"
+                                        }`}>{spareparts.filter(s => (s.stok || 0) > 5).length}</span>
+                                    </button>
                                 </div>
-                            </button>
+                            </div>
 
-                            {isFilterOpen && (
-                                <>
-                                    <div className="fixed inset-0 z-10" onClick={() => setIsFilterOpen(false)}></div>
-                                    <div className="absolute z-20 mt-2 w-full min-w-[200px] bg-white border border-slate-200 rounded-xl shadow-[0_10px_40px_rgba(0,0,0,0.08)] p-3">
-                                        <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2 px-2">Filter Kategori</h4>
-                                        <div className="space-y-1 max-h-60 overflow-y-auto custom-scrollbar">
-                                            {categories.map(c => (
-                                                <label key={c} className="flex items-center gap-3 px-2 py-2 hover:bg-slate-50 rounded-lg cursor-pointer transition-colors group">
-                                                    <div className="relative flex items-center">
-                                                        <input 
-                                                            type="checkbox"
-                                                            className="peer sr-only"
-                                                            checked={selectedCategories.includes(c)}
-                                                            onChange={() => {
-                                                                if (selectedCategories.includes(c)) {
-                                                                    setSelectedCategories(selectedCategories.filter(cat => cat !== c));
-                                                                } else {
-                                                                    setSelectedCategories([...selectedCategories, c]);
-                                                                }
-                                                            }}
-                                                        />
-                                                        <div className="w-4 h-4 border border-slate-300 rounded bg-white peer-checked:bg-blue-600 peer-checked:border-blue-600 transition-colors"></div>
-                                                        <svg className="w-3 h-3 text-white absolute left-0.5 top-0.5 opacity-0 peer-checked:opacity-100 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="3">
-                                                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                                                        </svg>
-                                                    </div>
-                                                    <span className="text-sm font-medium text-slate-600 group-hover:text-slate-900 transition-colors">{c}</span>
-                                                </label>
-                                            ))}
-                                        </div>
+                            {/* Category & Brand Grid */}
+                            <div className="pt-3 border-t border-slate-200/70 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <div className="flex items-center justify-between">
+                                        <span className="text-2xs font-bold text-slate-500 uppercase tracking-wider">
+                                            Kategori {selectedCategories.length > 0 && `(${selectedCategories.length})`}
+                                        </span>
                                         {selectedCategories.length > 0 && (
-                                            <div className="mt-3 pt-3 border-t border-slate-100 px-2">
-                                                <button 
-                                                    onClick={() => setSelectedCategories([])}
-                                                    className="text-xs font-semibold text-red-600 hover:text-red-700 w-full text-left"
-                                                >
-                                                    Reset Filter
-                                                </button>
-                                            </div>
+                                            <button type="button" onClick={() => setSelectedCategories([])} className="text-2xs font-semibold text-rose-600 hover:underline cursor-pointer">
+                                                Hapus
+                                            </button>
                                         )}
                                     </div>
-                                </>
-                            )}
-                        </div>
-
-                        {/* Filter Brand */}
-                        <div className="w-full sm:flex-1 lg:w-48 lg:flex-none relative">
-                            <button
-                                onClick={() => setIsBrandFilterOpen(!isBrandFilterOpen)}
-                                className="w-full flex items-center justify-between px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white hover:bg-slate-50 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-                            >
-                                <div className="flex items-center gap-2 min-w-0">
-                                    <Filter className="h-4 w-4 text-slate-400 shrink-0" />
-                                    <span className="text-slate-700 truncate">
-                                        {selectedBrands.length === 0 
-                                            ? "Merek" 
-                                            : `${selectedBrands.length} Merek`}
-                                    </span>
+                                    <div className="max-h-44 overflow-y-auto custom-scrollbar space-y-1 pr-1">
+                                        {categories.map(c => (
+                                            <label key={c} className="flex items-center gap-2.5 px-2 py-1.5 hover:bg-slate-50 rounded-lg cursor-pointer transition-colors">
+                                                <input
+                                                    type="checkbox"
+                                                    className="w-3.5 h-3.5 rounded accent-blue-600 cursor-pointer"
+                                                    checked={selectedCategories.includes(c)}
+                                                    onChange={() => {
+                                                        setSelectedCategories(prev =>
+                                                            prev.includes(c) ? prev.filter(cat => cat !== c) : [...prev, c]
+                                                        );
+                                                    }}
+                                                />
+                                                <span className="text-xs font-medium text-slate-700 truncate">{c}</span>
+                                            </label>
+                                        ))}
+                                    </div>
                                 </div>
-                            </button>
 
-                            {isBrandFilterOpen && (
-                                <>
-                                    <div className="fixed inset-0 z-10" onClick={() => setIsBrandFilterOpen(false)}></div>
-                                    <div className="absolute z-20 mt-2 w-full min-w-[200px] bg-white border border-slate-200 rounded-xl shadow-[0_10px_40px_rgba(0,0,0,0.08)] p-3">
-                                        <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2 px-2">Filter Merek</h4>
-                                        <div className="space-y-1 max-h-60 overflow-y-auto custom-scrollbar">
-                                            {brands.map(b => (
-                                                <label key={b} className="flex items-center gap-3 px-2 py-2 hover:bg-slate-50 rounded-lg cursor-pointer transition-colors group">
-                                                    <div className="relative flex items-center">
-                                                        <input 
-                                                            type="checkbox"
-                                                            className="peer sr-only"
-                                                            checked={selectedBrands.includes(b)}
-                                                            onChange={() => {
-                                                                if (selectedBrands.includes(b)) {
-                                                                    setSelectedBrands(selectedBrands.filter(brand => brand !== b));
-                                                                } else {
-                                                                    setSelectedBrands([...selectedBrands, b]);
-                                                                }
-                                                            }}
-                                                        />
-                                                        <div className="w-4 h-4 border border-slate-300 rounded bg-white peer-checked:bg-blue-600 peer-checked:border-blue-600 transition-colors"></div>
-                                                        <svg className="w-3 h-3 text-white absolute left-0.5 top-0.5 opacity-0 peer-checked:opacity-100 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="3">
-                                                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                                                        </svg>
-                                                    </div>
-                                                    <span className="text-sm font-medium text-slate-600 group-hover:text-slate-900 transition-colors">{b}</span>
-                                                </label>
-                                            ))}
-                                        </div>
+                                <div className="space-y-2">
+                                    <div className="flex items-center justify-between">
+                                        <span className="text-2xs font-bold text-slate-500 uppercase tracking-wider">
+                                            Merek {selectedBrands.length > 0 && `(${selectedBrands.length})`}
+                                        </span>
                                         {selectedBrands.length > 0 && (
-                                            <div className="mt-3 pt-3 border-t border-slate-100 px-2">
-                                                <button 
-                                                    onClick={() => setSelectedBrands([])}
-                                                    className="text-xs font-semibold text-red-600 hover:text-red-700 w-full text-left"
-                                                >
-                                                    Reset Filter
-                                                </button>
-                                            </div>
+                                            <button type="button" onClick={() => setSelectedBrands([])} className="text-2xs font-semibold text-rose-600 hover:underline cursor-pointer">
+                                                Hapus
+                                            </button>
                                         )}
                                     </div>
-                                </>
-                            )}
-                        </div>
+                                    <div className="max-h-44 overflow-y-auto custom-scrollbar space-y-1 pr-1">
+                                        {brands.map(b => (
+                                            <label key={b} className="flex items-center gap-2.5 px-2 py-1.5 hover:bg-slate-50 rounded-lg cursor-pointer transition-colors">
+                                                <input
+                                                    type="checkbox"
+                                                    className="w-3.5 h-3.5 rounded accent-blue-600 cursor-pointer"
+                                                    checked={selectedBrands.includes(b)}
+                                                    onChange={() => {
+                                                        setSelectedBrands(prev =>
+                                                            prev.includes(b) ? prev.filter(brand => brand !== b) : [...prev, b]
+                                                        );
+                                                    }}
+                                                />
+                                                <span className="text-xs font-medium text-slate-700 truncate">{b}</span>
+                                            </label>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        </FilterPopover>
 
                         {/* Sort */}
-                        <div className="w-full sm:flex-1 lg:w-48 lg:flex-none relative">
-                            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                <ArrowUpDown className="h-4 w-4 text-slate-400" />
+                        <div className="relative shrink-0">
+                            <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none">
+                                <ArrowUpDown className="h-3.5 w-3.5 text-slate-400" />
                             </div>
                             <select
                                 value={sortBy}
                                 onChange={(e) => setSortBy(e.target.value)}
-                                className="block w-full pl-9 pr-8 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none appearance-none bg-white transition-colors"
+                                className="h-10 pl-8 pr-7 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none appearance-none transition-colors cursor-pointer"
                             >
-                                <option value="nama_asc">Nama (A-Z)</option>
-                                <option value="nama_desc">Nama (Z-A)</option>
+                                <option value="nama_asc">Nama (A–Z)</option>
+                                <option value="nama_desc">Nama (Z–A)</option>
                                 <option value="stok_asc">Stok (Terkecil)</option>
                                 <option value="stok_desc">Stok (Terbanyak)</option>
                                 <option value="harga_asc">Harga (Termurah)</option>
@@ -792,6 +769,51 @@ export default function SparepartList() {
                         </div>
                     </div>
                 </div>
+
+                {/* Compact Active Filter Chips */}
+                {(stockStatusFilter !== "all" || selectedCategories.length > 0 || selectedBrands.length > 0) && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 text-xs">
+                        <span className="text-2xs font-semibold text-slate-400 uppercase tracking-wider mr-1">Aktif:</span>
+                        {stockStatusFilter !== "all" && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-semibold text-2xs">
+                                <span>
+                                    Stok: {stockStatusFilter === "low" ? "Menipis (1–5)" : stockStatusFilter === "out" ? "Habis" : "Aman (> 5)"}
+                                </span>
+                                <button type="button" onClick={() => setStockStatusFilter("all")} className="hover:text-amber-950 cursor-pointer">
+                                    <X className="w-3 h-3" />
+                                </button>
+                            </span>
+                        )}
+                        {selectedCategories.map(c => (
+                            <span key={c} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 font-semibold text-2xs">
+                                <span>Kategori: {c}</span>
+                                <button type="button" onClick={() => setSelectedCategories(prev => prev.filter(x => x !== c))} className="hover:text-blue-900 cursor-pointer">
+                                    <X className="w-3 h-3" />
+                                </button>
+                            </span>
+                        ))}
+                        {selectedBrands.map(b => (
+                            <span key={b} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-2xs">
+                                <span>Merek: {b}</span>
+                                <button type="button" onClick={() => setSelectedBrands(prev => prev.filter(x => x !== b))} className="hover:text-slate-900 cursor-pointer">
+                                    <X className="w-3 h-3" />
+                                </button>
+                            </span>
+                        ))}
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setStockStatusFilter("all");
+                                setSelectedCategories([]);
+                                setSelectedBrands([]);
+                            }}
+                            className="ml-auto inline-flex items-center gap-1 px-2 py-1 rounded-lg text-2xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                        >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>Reset semua</span>
+                        </button>
+                    </div>
+                )}
             </div>
 
             <TableContainer

@@ -32,6 +32,7 @@ import TableLoadingState from "../../components/common/TableLoadingState";
 import SlaBadge from "../../components/SlaBadge";
 import TicketQrModal from "../../components/TicketQrModal";
 import CameraScannerModal from "../../components/CameraScannerModal";
+import FilterPopover from "../../components/FilterPopover";
 import { getSpecialtyMeta, normalizeSpecialties } from "../../utils/technicianSpecialties";
 
 const STATUS_LABELS = {
@@ -304,6 +305,7 @@ export default function TiketServisList() {
     const [teknisiWorkload, setTeknisiWorkload] = useState([]);
     const [searchTerm, setSearchTerm] = useState(() => searchParams.get("search") || searchParams.get("q") || "");
     const [sortOrder, setSortOrder] = useState("desc"); // 'desc' | 'asc'
+    const [isFilterOpen, setIsFilterOpen] = useState(false);
     const [loading, setLoading] = useState(true);
     const [selectedQrTiket, setSelectedQrTiket] = useState(null);
     const [isScannerOpen, setIsScannerOpen] = useState(false);
@@ -501,7 +503,20 @@ export default function TiketServisList() {
         setCurrentPage(1);
     }
 
-    const hasActiveFilters = Boolean(filter || slaFilter || searchTerm || teknisiFilter || scopeFilter !== "all");
+    const activeFilterCount =
+        (filter ? 1 : 0) +
+        (slaFilter ? 1 : 0) +
+        (teknisiFilter ? 1 : 0) +
+        (scopeFilter !== "all" ? 1 : 0);
+    const hasActiveFilters = Boolean(activeFilterCount > 0 || searchTerm);
+    const selectedTeknisiObj = teknisiFilter
+        ? teknisiWorkload.find((t) => String(t.id) === String(teknisiFilter))
+        : null;
+    const activeFilterLabelMap = {
+        aktif: "Tiket Aktif",
+        garansi_expiring: "Garansi H-3 CRM",
+        klaim_garansi: "Klaim Garansi"
+    };
 
     return (
         <div className="space-y-6">
@@ -524,10 +539,9 @@ export default function TiketServisList() {
                 )}
             </div>
 
-            {/* Filter & Search Bar */}
-            <div className="bg-white rounded-2xl shadow-2xs border border-slate-200/90 overflow-hidden">
-                {/* Top Search & Action Toolbar */}
-                <div className="p-3.5 sm:p-4 border-b border-slate-100 flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
+            {/* Compact Single-Row Toolbar + Floating Filter Popover */}
+            <div className="bg-white rounded-2xl shadow-2xs border border-slate-200/90 p-3 sm:p-3.5 space-y-2.5">
+                <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
                     <form onSubmit={handleSearchSubmit} className="relative flex-1 min-w-0">
                         <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
                         <input
@@ -566,6 +580,258 @@ export default function TiketServisList() {
                             <span>Scan QR</span>
                         </button>
 
+                        <FilterPopover
+                            isOpen={isFilterOpen}
+                            onToggle={() => setIsFilterOpen((v) => !v)}
+                            onClose={() => setIsFilterOpen(false)}
+                            activeCount={activeFilterCount}
+                            onReset={handleResetAllFilters}
+                            title="Filter Tiket Servis"
+                            subtitle="Saring berdasarkan status, antrean prioritas, atau teknisi"
+                            panelClassName="sm:w-[680px]"
+                        >
+                            {/* Row 1: Workflow Status */}
+                            <div className="space-y-2">
+                                <div className="flex items-center gap-1.5 text-2xs font-bold text-slate-500 uppercase tracking-wider select-none">
+                                    <Ticket className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                    <span>Status Tiket</span>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setFilter("");
+                                            setCurrentPage(1);
+                                        }}
+                                        className={`h-8 inline-flex items-center px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                                            !filter
+                                                ? "bg-blue-600 text-white shadow-xs"
+                                                : "bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-slate-200"
+                                        }`}
+                                    >
+                                        Semua Status
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setFilter("aktif");
+                                            setCurrentPage(1);
+                                        }}
+                                        className={`h-8 inline-flex items-center px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                                            filter === "aktif"
+                                                ? "bg-amber-600 text-white shadow-xs"
+                                                : "bg-white text-amber-700 hover:bg-amber-50 border border-amber-200"
+                                        }`}
+                                    >
+                                        Tiket Aktif
+                                    </button>
+                                    {Object.entries(STATUS_LABELS).map(([key, val]) => {
+                                        const showBadge = key === "diterima" && unassignedCount > 0 && !canViewAllTickets;
+                                        const isActive = filter === key;
+                                        return (
+                                            <button
+                                                key={key}
+                                                type="button"
+                                                onClick={() => {
+                                                    setFilter(key);
+                                                    setCurrentPage(1);
+                                                }}
+                                                className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                                                    isActive
+                                                        ? "bg-blue-600 text-white shadow-xs"
+                                                        : "bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-slate-200"
+                                                }`}
+                                            >
+                                                <span>{val.label}</span>
+                                                {showBadge && (
+                                                    <span className={`text-2xs px-1.5 py-0.5 rounded-full font-bold tabular-nums leading-none ${
+                                                        isActive ? "bg-white/25 text-white" : "bg-red-100 text-red-600"
+                                                    }`}>
+                                                        {unassignedCount}
+                                                    </span>
+                                                )}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            {/* Row 2: Priority Queues & Technician Scope */}
+                            <div className="pt-3 border-t border-slate-200/70 space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-1.5 text-2xs font-bold text-slate-500 uppercase tracking-wider select-none">
+                                        <Zap className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                        <span>Antrean & Prioritas</span>
+                                    </div>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setSlaFilter(slaFilter === "express" ? "" : "express");
+                                            setCurrentPage(1);
+                                        }}
+                                        className={`h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                                            slaFilter === "express"
+                                                ? "bg-amber-500 text-white shadow-xs"
+                                                : "bg-white text-amber-800 hover:bg-amber-50 border border-amber-300"
+                                        }`}
+                                    >
+                                        <Zap className={`w-3.5 h-3.5 shrink-0 ${slaFilter === "express" ? "text-white fill-white" : "text-amber-500 fill-amber-500"}`} />
+                                        <span>Express Queue</span>
+                                        <span className={`text-2xs px-1.5 py-0.5 rounded-md font-bold tabular-nums leading-none ${
+                                            slaFilter === "express" ? "bg-amber-600 text-white" : "bg-amber-100 text-amber-800"
+                                        }`}>
+                                            {expressCount}
+                                        </span>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setSlaFilter(slaFilter === "overdue" ? "" : "overdue");
+                                            setCurrentPage(1);
+                                        }}
+                                        className={`h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                                            slaFilter === "overdue"
+                                                ? "bg-rose-600 text-white shadow-xs"
+                                                : "bg-white text-rose-700 hover:bg-rose-50 border border-rose-200"
+                                        }`}
+                                    >
+                                        <ShieldAlert className={`w-3.5 h-3.5 shrink-0 ${slaFilter === "overdue" ? "text-white" : "text-rose-500"}`} />
+                                        <span>Overdue SLA</span>
+                                        <span className={`text-2xs px-1.5 py-0.5 rounded-md font-bold tabular-nums leading-none ${
+                                            slaFilter === "overdue" ? "bg-rose-700 text-white" : "bg-rose-100 text-rose-700"
+                                        }`}>
+                                            {overdueCount}
+                                        </span>
+                                    </button>
+
+                                    {hasPermission("crm.view") && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setFilter(filter === "garansi_expiring" ? "" : "garansi_expiring");
+                                                setSlaFilter("");
+                                                setCurrentPage(1);
+                                            }}
+                                            className={`h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                                                filter === "garansi_expiring"
+                                                    ? "bg-amber-600 text-white shadow-xs"
+                                                    : "bg-white text-amber-800 hover:bg-amber-50 border border-amber-200"
+                                            }`}
+                                        >
+                                            <Clock className={`w-3.5 h-3.5 shrink-0 ${filter === "garansi_expiring" ? "text-white" : "text-amber-600"}`} />
+                                            <span>Garansi H-3 CRM</span>
+                                            <span className={`text-2xs px-1.5 py-0.5 rounded-md font-bold tabular-nums leading-none ${
+                                                filter === "garansi_expiring" ? "bg-amber-700 text-white" : "bg-amber-100 text-amber-800"
+                                            }`}>
+                                                {expiringWarrantyCount}
+                                            </span>
+                                        </button>
+                                    )}
+
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setFilter(filter === "klaim_garansi" ? "" : "klaim_garansi");
+                                            setSlaFilter("");
+                                            setCurrentPage(1);
+                                        }}
+                                        className={`h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                                            filter === "klaim_garansi"
+                                                ? "bg-indigo-600 text-white shadow-xs"
+                                                : "bg-white text-indigo-700 hover:bg-indigo-50 border border-indigo-200"
+                                        }`}
+                                    >
+                                        <ShieldCheck className={`w-3.5 h-3.5 shrink-0 ${filter === "klaim_garansi" ? "text-white" : "text-indigo-600"}`} />
+                                        <span>Klaim Garansi</span>
+                                    </button>
+                                </div>
+
+                                {!canViewAllTickets && (
+                                    <div className="pt-2 flex flex-wrap items-center gap-1.5">
+                                        {[
+                                            { id: "all", label: "Semua Tiket" },
+                                            { id: "my", label: "Tiket Saya" },
+                                            ...(userSpecialties.length > 0
+                                                ? [{ id: "specialty", label: `Sesuai Keahlian (${userSpecialties.join("/")})` }]
+                                                : [])
+                                        ].map((opt) => (
+                                            <button
+                                                key={opt.id}
+                                                type="button"
+                                                onClick={() => {
+                                                    setScopeFilter(opt.id);
+                                                    setCurrentPage(1);
+                                                }}
+                                                className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer border ${
+                                                    scopeFilter === opt.id
+                                                        ? "bg-blue-600 text-white border-blue-600 shadow-xs"
+                                                        : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                                                }`}
+                                            >
+                                                {opt.label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Row 3: Technician Workload Filter */}
+                            {canAssign && teknisiWorkload.length > 0 && (
+                                <div className="pt-3 border-t border-slate-200/70 space-y-2">
+                                    <div className="flex items-center gap-1.5 text-2xs font-bold text-slate-500 uppercase tracking-wider select-none">
+                                        <Wrench className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                                        <span>Teknisi & Beban Kerja</span>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                        {teknisiWorkload.map((t) => {
+                                            const active = String(teknisiFilter) === String(t.id);
+                                            const specs = normalizeSpecialties(t.spesialisasi);
+                                            const count = Number(t.active_tickets_count || 0);
+                                            return (
+                                                <button
+                                                    key={t.id}
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setTeknisiFilter(active ? "" : String(t.id));
+                                                        setCurrentPage(1);
+                                                    }}
+                                                    className={`h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg border text-xs transition-all shrink-0 cursor-pointer ${
+                                                        active
+                                                            ? "bg-blue-600 text-white border-blue-600 shadow-xs"
+                                                            : "bg-white text-slate-700 border-slate-200 hover:border-blue-300 hover:bg-blue-50/40"
+                                                    }`}
+                                                    title={`Filter tiket milik ${t.nama}`}
+                                                >
+                                                    <span className="font-semibold truncate max-w-[130px]">{t.nama.split("(")[0].trim()}</span>
+                                                    {specs.length > 0 && (
+                                                        <span className={`text-2xs px-1.5 py-0.5 rounded font-medium leading-none ${
+                                                            active ? "bg-blue-500 text-white" : "bg-slate-100 text-slate-600"
+                                                        }`}>
+                                                            {specs.join("/")}
+                                                        </span>
+                                                    )}
+                                                    <span className={`text-2xs px-1.5 py-0.5 rounded-md font-bold tabular-nums leading-none ${
+                                                        active
+                                                            ? "bg-white/20 text-white"
+                                                            : count >= 5
+                                                            ? "bg-rose-100 text-rose-700"
+                                                            : count === 0
+                                                            ? "bg-emerald-100 text-emerald-700"
+                                                            : "bg-blue-50 text-blue-700"
+                                                    }`}>
+                                                        {count} aktif
+                                                    </span>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            )}
+                        </FilterPopover>
+
                         <button
                             type="button"
                             onClick={() => {
@@ -576,293 +842,57 @@ export default function TiketServisList() {
                             title="Urutkan Waktu Pendaftaran"
                         >
                             <ArrowUpDown className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                            <span>{sortOrder === "desc" ? "Terbaru" : "Terlama"}</span>
+                            <span className="hidden xs:inline">{sortOrder === "desc" ? "Terbaru" : "Terlama"}</span>
                         </button>
-
-                        {hasActiveFilters && (
-                            <button
-                                type="button"
-                                onClick={handleResetAllFilters}
-                                className="h-10 inline-flex items-center justify-center gap-1.5 px-3 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                                title="Reset semua filter aktif"
-                            >
-                                <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-                                <span>Reset</span>
-                            </button>
-                        )}
                     </div>
                 </div>
 
-                {/* Unified Aligned Filter Rows */}
-                <div className="px-3.5 sm:px-4 bg-slate-50/50 divide-y divide-slate-200/70">
-                    {/* Row 1: Workflow Status */}
-                    <div className="py-2.5 flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-3 min-w-0">
-                        <div className="flex items-center gap-1.5 text-2xs font-bold text-slate-500 sm:w-24 sm:h-8 shrink-0 uppercase tracking-wider select-none">
-                            <Ticket className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            <span>Status</span>
-                        </div>
-                        <div className="flex items-center gap-1.5 overflow-x-auto sm:overflow-visible sm:flex-wrap no-scrollbar flex-1 min-w-0 pb-0.5 sm:pb-0">
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setFilter("");
-                                    setCurrentPage(1);
-                                }}
-                                className={`h-8 inline-flex items-center px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                                    !filter
-                                        ? "bg-blue-600 text-white shadow-xs"
-                                        : "bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-slate-200"
-                                }`}
-                            >
-                                Semua Status
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setFilter("aktif");
-                                    setCurrentPage(1);
-                                }}
-                                className={`h-8 inline-flex items-center px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                                    filter === "aktif"
-                                        ? "bg-amber-600 text-white shadow-xs"
-                                        : "bg-white text-amber-700 hover:bg-amber-50 border border-amber-200"
-                                }`}
-                            >
-                                Tiket Aktif
-                            </button>
-                            {Object.entries(STATUS_LABELS).map(([key, val]) => {
-                                const showBadge = key === "diterima" && unassignedCount > 0 && !canViewAllTickets;
-                                const isActive = filter === key;
-                                return (
-                                    <button
-                                        key={key}
-                                        type="button"
-                                        onClick={() => {
-                                            setFilter(key);
-                                            setCurrentPage(1);
-                                        }}
-                                        className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                                            isActive
-                                                ? "bg-blue-600 text-white shadow-xs"
-                                                : "bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-slate-200"
-                                        }`}
-                                    >
-                                        <span>{val.label}</span>
-                                        {showBadge && (
-                                            <span className={`text-2xs px-1.5 py-0.5 rounded-full font-bold tabular-nums leading-none ${
-                                                isActive ? "bg-white/25 text-white" : "bg-red-100 text-red-600"
-                                            }`}>
-                                                {unassignedCount}
-                                            </span>
-                                        )}
-                                    </button>
-                                );
-                            })}
-                        </div>
-                    </div>
-
-                    {/* Row 2: Priority Queues & Technician Scope */}
-                    <div className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 min-w-0">
-                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5 text-2xs font-bold text-slate-500 sm:w-24 sm:h-8 shrink-0 uppercase tracking-wider select-none">
-                                <Zap className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                                <span>Antrean</span>
-                            </div>
-                            <div className="flex items-center gap-1.5 overflow-x-auto sm:overflow-visible sm:flex-wrap no-scrollbar flex-1 min-w-0 pb-0.5 sm:pb-0">
-                                {/* Express Queue */}
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setSlaFilter(slaFilter === "express" ? "" : "express");
-                                        setCurrentPage(1);
-                                    }}
-                                    className={`h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                                        slaFilter === "express"
-                                            ? "bg-amber-500 text-white shadow-xs"
-                                            : "bg-white text-amber-800 hover:bg-amber-50 border border-amber-300"
-                                    }`}
-                                >
-                                    <Zap className={`w-3.5 h-3.5 shrink-0 ${slaFilter === "express" ? "text-white fill-white" : "text-amber-500 fill-amber-500"}`} />
-                                    <span>Express Queue</span>
-                                    <span className={`text-2xs px-1.5 py-0.5 rounded-md font-bold tabular-nums leading-none ${
-                                        slaFilter === "express" ? "bg-amber-600 text-white" : "bg-amber-100 text-amber-800"
-                                    }`}>
-                                        {expressCount}
-                                    </span>
+                {/* Compact Active Filter Chips (only shown when filters are applied) */}
+                {activeFilterCount > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 text-xs">
+                        <span className="text-2xs font-semibold text-slate-400 uppercase tracking-wider mr-1">Aktif:</span>
+                        {filter && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 font-semibold text-2xs">
+                                <span>Status: {STATUS_LABELS[filter]?.label || activeFilterLabelMap[filter] || filter}</span>
+                                <button type="button" onClick={() => { setFilter(""); setCurrentPage(1); }} className="hover:text-blue-900 cursor-pointer" aria-label="Hapus filter status">
+                                    <X className="w-3 h-3" />
                                 </button>
-
-                                {/* Overdue SLA */}
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setSlaFilter(slaFilter === "overdue" ? "" : "overdue");
-                                        setCurrentPage(1);
-                                    }}
-                                    className={`h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                                        slaFilter === "overdue"
-                                            ? "bg-rose-600 text-white shadow-xs"
-                                            : "bg-white text-rose-700 hover:bg-rose-50 border border-rose-200"
-                                    }`}
-                                >
-                                    <ShieldAlert className={`w-3.5 h-3.5 shrink-0 ${slaFilter === "overdue" ? "text-white" : "text-rose-500"}`} />
-                                    <span>Overdue SLA</span>
-                                    <span className={`text-2xs px-1.5 py-0.5 rounded-md font-bold tabular-nums leading-none ${
-                                        slaFilter === "overdue" ? "bg-rose-700 text-white" : "bg-rose-100 text-rose-700"
-                                    }`}>
-                                        {overdueCount}
-                                    </span>
-                                </button>
-
-                                {/* Garansi H-3 CRM (Khusus Admin / CS) */}
-                                {hasPermission("crm.view") && (
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setFilter(filter === "garansi_expiring" ? "" : "garansi_expiring");
-                                            setSlaFilter("");
-                                            setCurrentPage(1);
-                                        }}
-                                        className={`h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                                            filter === "garansi_expiring"
-                                                ? "bg-amber-600 text-white shadow-xs"
-                                                : "bg-white text-amber-800 hover:bg-amber-50 border border-amber-200"
-                                        }`}
-                                    >
-                                        <Clock className={`w-3.5 h-3.5 shrink-0 ${filter === "garansi_expiring" ? "text-white" : "text-amber-600"}`} />
-                                        <span>Garansi H-3 CRM</span>
-                                        <span className={`text-2xs px-1.5 py-0.5 rounded-md font-bold tabular-nums leading-none ${
-                                            filter === "garansi_expiring" ? "bg-amber-700 text-white" : "bg-amber-100 text-amber-800"
-                                        }`}>
-                                            {expiringWarrantyCount}
-                                        </span>
-                                    </button>
-                                )}
-
-                                {/* Klaim Garansi Filter */}
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setFilter(filter === "klaim_garansi" ? "" : "klaim_garansi");
-                                        setSlaFilter("");
-                                        setCurrentPage(1);
-                                    }}
-                                    className={`h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                                        filter === "klaim_garansi"
-                                            ? "bg-indigo-600 text-white shadow-xs"
-                                            : "bg-white text-indigo-700 hover:bg-indigo-50 border border-indigo-200"
-                                    }`}
-                                >
-                                    <ShieldCheck className={`w-3.5 h-3.5 shrink-0 ${filter === "klaim_garansi" ? "text-white" : "text-indigo-600"}`} />
-                                    <span>Klaim Garansi</span>
-                                </button>
-                            </div>
-                        </div>
-
-                        {/* Technician Scope Tabs (Technicians Only) */}
-                        {!canViewAllTickets && (
-                            <div className="flex items-center p-0.5 bg-slate-200/70 rounded-lg border border-slate-200/60 text-xs shrink-0 self-start sm:self-auto flex-wrap">
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setScopeFilter("all");
-                                        setCurrentPage(1);
-                                    }}
-                                    className={`px-2.5 py-1 rounded-md font-semibold transition-all cursor-pointer ${
-                                        scopeFilter === "all"
-                                            ? "bg-white text-slate-800 shadow-xs"
-                                            : "text-slate-500 hover:text-slate-800"
-                                    }`}
-                                >
-                                    Semua
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setScopeFilter("my");
-                                        setCurrentPage(1);
-                                    }}
-                                    className={`px-2.5 py-1 rounded-md font-semibold transition-all cursor-pointer ${
-                                        scopeFilter === "my"
-                                            ? "bg-white text-slate-800 shadow-xs"
-                                            : "text-slate-500 hover:text-slate-800"
-                                    }`}
-                                >
-                                    Tiket Saya
-                                </button>
-                                {userSpecialties.length > 0 && (
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setScopeFilter("specialty");
-                                            setCurrentPage(1);
-                                        }}
-                                        className={`px-2.5 py-1 rounded-md font-semibold transition-all cursor-pointer ${
-                                            scopeFilter === "specialty"
-                                                ? "bg-blue-600 text-white shadow-xs"
-                                                : "text-slate-600 hover:text-slate-900"
-                                        }`}
-                                        title={`Filter antrean sesuai spesialisasi: ${userSpecialties.join(", ")}`}
-                                    >
-                                        Sesuai Keahlian ({userSpecialties.join("/")})
-                                    </button>
-                                )}
-                            </div>
+                            </span>
                         )}
+                        {slaFilter && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-semibold text-2xs">
+                                <span>Antrean: {slaFilter === "express" ? "Express Queue" : "Overdue SLA"}</span>
+                                <button type="button" onClick={() => { setSlaFilter(""); setCurrentPage(1); }} className="hover:text-amber-950 cursor-pointer" aria-label="Hapus filter antrean">
+                                    <X className="w-3 h-3" />
+                                </button>
+                            </span>
+                        )}
+                        {selectedTeknisiObj && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-2xs">
+                                <span>Teknisi: {selectedTeknisiObj.nama.split("(")[0].trim()}</span>
+                                <button type="button" onClick={() => { setTeknisiFilter(""); setCurrentPage(1); }} className="hover:text-slate-900 cursor-pointer" aria-label="Hapus filter teknisi">
+                                    <X className="w-3 h-3" />
+                                </button>
+                            </span>
+                        )}
+                        {scopeFilter !== "all" && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold text-2xs">
+                                <span>Cakupan: {scopeFilter === "my" ? "Tiket Saya" : "Sesuai Keahlian"}</span>
+                                <button type="button" onClick={() => { setScopeFilter("all"); setCurrentPage(1); }} className="hover:text-indigo-900 cursor-pointer" aria-label="Hapus filter cakupan">
+                                    <X className="w-3 h-3" />
+                                </button>
+                            </span>
+                        )}
+                        <button
+                            type="button"
+                            onClick={handleResetAllFilters}
+                            className="ml-auto inline-flex items-center gap-1 px-2 py-1 rounded-lg text-2xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                        >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>Reset semua</span>
+                        </button>
                     </div>
-
-                    {/* Row 3: Technician Workload Filter (Aligned with Status & Antrean) */}
-                    {canAssign && teknisiWorkload.length > 0 && (
-                        <div className="py-2.5 flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-3 min-w-0">
-                            <div className="flex items-center gap-1.5 text-2xs font-bold text-slate-500 sm:w-24 sm:h-8 shrink-0 uppercase tracking-wider select-none">
-                                <Wrench className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                                <span>Teknisi</span>
-                            </div>
-                            <div className="flex items-center gap-1.5 overflow-x-auto sm:overflow-visible sm:flex-wrap no-scrollbar flex-1 min-w-0 pb-0.5 sm:pb-0">
-                                {teknisiWorkload.map((t) => {
-                                    const active = String(teknisiFilter) === String(t.id);
-                                    const specs = normalizeSpecialties(t.spesialisasi);
-                                    const count = Number(t.active_tickets_count || 0);
-                                    return (
-                                        <button
-                                            key={t.id}
-                                            type="button"
-                                            onClick={() => {
-                                                setTeknisiFilter(active ? "" : String(t.id));
-                                                setCurrentPage(1);
-                                            }}
-                                            className={`h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg border text-xs transition-all shrink-0 cursor-pointer ${
-                                                active
-                                                    ? "bg-blue-600 text-white border-blue-600 shadow-xs"
-                                                    : "bg-white text-slate-700 border-slate-200 hover:border-blue-300 hover:bg-blue-50/40"
-                                            }`}
-                                            title={`Filter tiket milik ${t.nama}`}
-                                        >
-                                            <span className="font-semibold truncate max-w-[120px]">{t.nama.split("(")[0].trim()}</span>
-                                            {specs.length > 0 && (
-                                                <span className={`text-2xs px-1.5 py-0.5 rounded font-medium leading-none ${
-                                                    active ? "bg-blue-500 text-white" : "bg-slate-100 text-slate-600"
-                                                }`}>
-                                                    {specs.join("/")}
-                                                </span>
-                                            )}
-                                            <span className={`text-2xs px-1.5 py-0.5 rounded-md font-bold tabular-nums leading-none ${
-                                                active
-                                                    ? "bg-white/20 text-white"
-                                                    : count >= 5
-                                                    ? "bg-rose-100 text-rose-700"
-                                                    : count === 0
-                                                    ? "bg-emerald-100 text-emerald-700"
-                                                    : "bg-blue-50 text-blue-700"
-                                            }`}>
-                                                {count} aktif
-                                            </span>
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                    )}
-                </div>
+                )}
             </div>
 
             {/* Standardized Contained Table with Pagination */}
