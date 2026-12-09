@@ -6,7 +6,8 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY . .
-RUN npm run build
+ARG VITE_STAGING_DEMO_LOGIN=false
+RUN VITE_STAGING_DEMO_LOGIN="$VITE_STAGING_DEMO_LOGIN" npm run build
 
 FROM nginx:alpine
 

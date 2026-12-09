@@ -40,6 +40,7 @@ services:
     environment:
       NODE_ENV: production
       APP_ENV: staging
+      STAGING_DEMO_LOGIN: ${STAGING_DEMO_LOGIN:-true}
       PORT: "5000"
       DATABASE_URL: "mysql://${MYSQL_USER:-yvs_staging}:${MYSQL_PASSWORD}@db:3306/${MYSQL_DATABASE:-yvs_staging}"
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
@@ -63,6 +64,8 @@ services:
   frontend:
     build:
       context: ./frontend
+      args:
+        VITE_STAGING_DEMO_LOGIN: ${STAGING_DEMO_LOGIN:-true}
     container_name: yvs-staging-frontend
     restart: unless-stopped
     depends_on:

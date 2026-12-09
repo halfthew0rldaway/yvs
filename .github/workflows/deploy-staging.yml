@@ -41,6 +41,7 @@ jobs:
       - name: Build current staging APK
         working-directory: frontend
         env:
+          VITE_STAGING_DEMO_LOGIN: ${{ vars.STAGING_DEMO_LOGIN || 'true' }}
           SERVIO_VERSION_CODE: ${{ github.run_number }}
         run: |
           npm ci

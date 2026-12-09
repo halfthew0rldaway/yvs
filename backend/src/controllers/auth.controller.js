@@ -7,7 +7,7 @@ const prisma = require("../config/database");
 const { recordActivity } = require("../services/activityLog.service");
 const { normalizeEmail, normalizeName } = require("../utils/normalize");
 const { getAuthorization } = require("../services/authorization.service");
-const { isStaging, isPublicDemoPassword, stagingSessionClaims } = require("../utils/stagingAccess");
+const { isStaging, isPublicDemoPassword, allowsStagingDemoLogin, stagingSessionClaims } = require("../utils/stagingAccess");
 const { normalizeSpecialties } = require("../utils/technicianSpecialties");
 
 async function serializeAuthUser(user) {
@@ -81,18 +81,18 @@ async function login(req, res) {
             return res.status(400).json({ message: "Username dan password wajib diisi" });
         }
 
-        if (isStaging() && isPublicDemoPassword(password)) {
+        const cleanId = identifier.toLowerCase();
+        const demoSession = isStaging() && isPublicDemoPassword(password);
+        if (demoSession && !allowsStagingDemoLogin(cleanId, password)) {
             return res.status(401).json({ message: "Username atau password salah" });
         }
 
-        const cleanId = identifier.toLowerCase();
         const user = await findLoginUser(identifier);
-
         if (!user) {
             return res.status(401).json({ message: "Username atau password salah" });
         }
 
-        const valid = await bcrypt.compare(password, user.password);
+        const valid = demoSession ? user.username === cleanId : await bcrypt.compare(password, user.password);
         if (!valid) {
             return res.status(401).json({ message: "Username atau password salah" });
         }
@@ -115,7 +115,7 @@ async function login(req, res) {
         const resolvedUsername = user.username || (user.email ? user.email.split("@")[0] : `user${user.id}`);
 
         const token = jwt.sign(
-            { id: user.id, nama: user.nama, username: resolvedUsername, email: user.email, role: user.role, ...stagingSessionClaims() },
+            { id: user.id, nama: user.nama, username: resolvedUsername, email: user.email, role: user.role, ...stagingSessionClaims(demoSession) },
             process.env.JWT_SECRET,
             { expiresIn }
         );
@@ -157,7 +157,7 @@ async function refreshSession(req, res) {
         const resolvedUsername = user.username || (user.email ? user.email.split("@")[0] : `user${user.id}`);
 
         const token = jwt.sign(
-            { id: user.id, nama: user.nama, username: resolvedUsername, email: user.email, role: user.role, ...stagingSessionClaims() },
+            { id: user.id, nama: user.nama, username: resolvedUsername, email: user.email, role: user.role, ...stagingSessionClaims(req.user.stagingDemoSession === true) },
             process.env.JWT_SECRET,
             { expiresIn }
         );

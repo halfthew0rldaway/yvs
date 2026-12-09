@@ -6,7 +6,7 @@ import { getRememberedUsername, setRememberedUsername } from "../utils/authStora
 import { landingRouteFor } from "../utils/landingRoute";
 import { motion } from "framer-motion";
 import Lottie from "lottie-react";
-import { Eye, EyeOff, Lock, User, Wrench, Shield, CheckCircle2, ArrowRight, Clock, AlertCircle, Download } from "lucide-react";
+import { Eye, EyeOff, Lock, User, Wrench, Shield, CheckCircle2, ArrowRight, ShieldCheck, Clock, AlertCircle, Download } from "lucide-react";
 import AppConfig from "../services/config";
 
 export default function Login() {
@@ -266,6 +266,35 @@ export default function Login() {
                         </motion.button>
                     </form>
 
+                    {import.meta.env.VITE_STAGING_DEMO_LOGIN === "true" && (
+                        <motion.div variants={itemVariants} className="mt-7 p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-600">
+                            <p className="font-semibold text-slate-700 flex items-center gap-2 mb-2">
+                                <ShieldCheck className="w-4 h-4 text-blue-600" /> Akun Demo Staging
+                            </p>
+                            <div className="grid grid-cols-2 gap-1.5">
+                                {[
+                                    ["arni", "ownerArni2026!", "Super Admin 1"],
+                                    ["vivero", "ownerVivero2026!", "Owner 2"],
+                                    ["admin", "password123", "Admin Operasional"],
+                                    ["siti.admin", "password123", "Service Advisor"],
+                                    ["teknisi1", "password123", "Teknisi"],
+                                ].map(([account, demoPassword, label]) => (
+                                    <button
+                                        key={account}
+                                        type="button"
+                                        onClick={() => {
+                                            setUsername(account);
+                                            setPassword(demoPassword);
+                                            setError("");
+                                        }}
+                                        className="text-left px-2 py-1.5 bg-white hover:bg-blue-50 rounded-lg border border-slate-200 font-semibold cursor-pointer"
+                                    >
+                                        {label}
+                                    </button>
+                                ))}
+                            </div>
+                        </motion.div>
+                    )}
                     {!AppConfig.isNative && (
                         <motion.div variants={itemVariants} className="mt-4 text-center">
                             <Link to="/download" className="inline-flex items-center gap-2 text-xs font-semibold text-blue-600 hover:text-blue-700">
