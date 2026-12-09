@@ -384,18 +384,18 @@ export default function RecruitmentDashboard() {
                             </span>
                         </div>
 
-                        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+                        <div className="flex items-center gap-2 overflow-x-auto sm:overflow-visible sm:flex-wrap pb-1 sm:pb-0 scrollbar-none">
                             <button
                                 type="button"
                                 onClick={() => setSelectedSourceFilter("all")}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 transition-all flex items-center gap-1.5 cursor-pointer border whitespace-nowrap ${
+                                className={`h-8 px-3 rounded-xl text-xs font-semibold shrink-0 transition-all flex items-center gap-1.5 cursor-pointer border whitespace-nowrap ${
                                     selectedSourceFilter === "all"
                                         ? "bg-slate-900 text-white border-slate-900 shadow-xs"
                                         : "bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200"
                                 }`}
                             >
                                 <span className="whitespace-nowrap">Semua Saluran</span>
-                                <span className={`px-1.5 py-0.2 rounded-full text-3xs font-bold whitespace-nowrap shrink-0 ${
+                                <span className={`px-1.5 py-0.5 rounded-full text-2xs font-bold tabular-nums leading-none whitespace-nowrap shrink-0 ${
                                     selectedSourceFilter === "all" ? "bg-slate-700 text-white" : "bg-slate-200 text-slate-700"
                                 }`}>
                                     {stats.total_pelamar}
@@ -411,7 +411,7 @@ export default function RecruitmentDashboard() {
                                         key={source.id}
                                         type="button"
                                         onClick={() => setSelectedSourceFilter(isSelected ? "all" : source.id)}
-                                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 transition-all flex items-center gap-1.5 cursor-pointer border whitespace-nowrap ${
+                                        className={`h-8 px-3 rounded-xl text-xs font-semibold shrink-0 transition-all flex items-center gap-1.5 cursor-pointer border whitespace-nowrap ${
                                             isSelected
                                                 ? "bg-blue-600 text-white border-blue-600 shadow-xs ring-2 ring-blue-500/20"
                                                 : count > 0
@@ -420,7 +420,7 @@ export default function RecruitmentDashboard() {
                                         }`}
                                     >
                                         <span className="whitespace-nowrap">{source.short}</span>
-                                        <span className={`px-1.5 py-0.2 rounded-full text-3xs font-bold whitespace-nowrap shrink-0 ${
+                                        <span className={`px-1.5 py-0.5 rounded-full text-2xs font-bold tabular-nums leading-none whitespace-nowrap shrink-0 ${
                                             isSelected
                                                 ? "bg-blue-700 text-white"
                                                 : count > 0

@@ -171,9 +171,9 @@ export const ServiBot3D = memo(function ServiBot3D({ size = 44, className = "", 
 function formatSnippet(text) {
     if (!text) return "Mulai percakapan baru...";
     return text
-        .replace(/\[\[ticket:[^|\]]+(?:\|([^\]]+))?\]\]/g, (_, label) => label ? `🎫 ${label}` : "🎫 Tiket")
-        .replace(/\[\[device:[^|\]]+(?:\|([^\]]+))?\]\]/g, (_, label) => label ? `💻 ${label}` : "💻 Perangkat")
-        .replace(/\[\[part:[^|\]]+(?:\|([^\]]+))?\]\]/g, (_, label) => label ? `🔧 ${label}` : "🔧 Part")
+        .replace(/\[\[ticket:[^|\]]+(?:\|([^\]]+))?\]\]/g, (_, label) => label ? `Tiket ${label}` : "Tiket")
+        .replace(/\[\[device:[^|\]]+(?:\|([^\]]+))?\]\]/g, (_, label) => label ? `Perangkat ${label}` : "Perangkat")
+        .replace(/\[\[part:[^|\]]+(?:\|([^\]]+))?\]\]/g, (_, label) => label ? `Part ${label}` : "Part")
         .replace(/\[\[user:[^|\]]+(?:\|([^\]]+))?\]\]/g, (_, label) => label ? `@${label}` : "@Staf");
 }
 

@@ -808,9 +808,11 @@ export default function Chat() {
         const isOpen = activeMessageId === m.id || shareMenuMessageId === m.id;
         return (
             <div
-                className={`relative flex items-center gap-0.5 shrink-0 px-1 py-0.5 rounded-full bg-white/95 border border-slate-200/80 shadow-xs transition-opacity duration-150 ${
-                    isOpen ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
-                }`}
+                className={`flex items-center gap-0.5 shrink-0 px-1 py-0.5 rounded-full bg-white/95 border border-slate-200/80 shadow-xs transition-opacity duration-150 ${
+                    isOpen
+                        ? "opacity-100 pointer-events-auto"
+                        : "opacity-0 pointer-events-none sm:pointer-events-auto sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                } absolute -top-9 z-20 ${isOwn ? "right-0" : "left-9"} sm:static`}
                 onClick={(e) => e.stopPropagation()}
             >
                 {isOwn && (
@@ -900,7 +902,7 @@ export default function Chat() {
     return (
         <div className="w-full h-[calc(100dvh-7.25rem)] sm:h-[calc(100dvh-7.75rem)] lg:h-[calc(100dvh-8rem)] min-h-[520px] flex flex-col md:flex-row overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
             {/* Sidebar List */}
-            <aside className={`w-full md:w-80 lg:w-88 xl:w-96 shrink-0 border-b md:border-b-0 md:border-r border-slate-200 flex-col bg-white ${selected ? "hidden md:flex" : "flex"}`}>
+            <aside className={`w-full md:w-80 lg:w-[340px] xl:w-96 shrink-0 border-b md:border-b-0 md:border-r border-slate-200 flex-col bg-white ${selected ? "hidden md:flex" : "flex"}`}>
                 <div className="p-3.5 sm:p-4 border-b border-slate-200 bg-slate-50/70 shrink-0">
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
@@ -1104,7 +1106,7 @@ export default function Chat() {
                         <div
                             ref={messagesContainerRef}
                             onScroll={handleScroll}
-                            className="flex-1 min-h-0 overflow-y-auto px-3.5 py-4 sm:px-6 sm:py-5 space-y-1 custom-scrollbar relative"
+                            className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-3.5 py-4 sm:px-6 sm:py-5 space-y-1 custom-scrollbar relative"
                         >
                             {older && (
                                 <div className="text-center pb-2">
@@ -1178,7 +1180,7 @@ export default function Chat() {
                                             )}
 
                                             {isOwn ? (
-                                                <div className="flex w-full justify-end items-center gap-2 group">
+                                                <div className="relative flex w-full justify-end items-center gap-2 group">
                                                     {renderMessageActions(m, true)}
 
                                                     <div
@@ -1254,7 +1256,7 @@ export default function Chat() {
                                                     </div>
                                                 </div>
                                             ) : (
-                                                <div className="flex w-full justify-start items-center gap-2 group">
+                                                <div className="relative flex w-full justify-start items-center gap-2 group">
                                                     {isLastInBurst ? (
                                                         <div className="self-end w-7 h-7 rounded-full bg-gradient-to-tr from-slate-100 to-slate-200 text-slate-700 font-extrabold text-2xs flex items-center justify-center shrink-0 border border-slate-200 shadow-2xs mb-0.5">
                                                             {m.sender_name ? m.sender_name.charAt(0).toUpperCase() : "U"}

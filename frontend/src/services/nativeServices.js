@@ -411,8 +411,7 @@ export const DeviceService = {
                     this.lastBackPressTime = now;
                     toast("Tekan sekali lagi untuk keluar dari aplikasi", {
                         id: "back-exit-toast",
-                        duration: 2000,
-                        icon: "📱"
+                        duration: 2000
                     });
                 }
             }).catch(() => {});

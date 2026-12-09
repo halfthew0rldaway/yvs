@@ -113,11 +113,11 @@ export default function ManageCustomerBadgesModal({
 
             {/* Modal Dialog: Wide to edge format (60fps Spring Modal Surface) */}
             <div 
-                className="modal-panel max-w-4xl lg:max-w-5xl xl:max-w-6xl z-10 whitespace-normal text-slate-800"
+                className="modal-panel max-w-4xl lg:max-w-5xl xl:max-w-6xl z-10 whitespace-normal text-slate-800 flex flex-col max-h-[90dvh] overflow-hidden"
                 onClick={(e) => e.stopPropagation()}
                 onMouseDown={(e) => e.stopPropagation()}
             >
-                <div className="modal-grabber" />
+                <div className="modal-grabber shrink-0" />
                 {/* Header */}
                 <div className="px-4 sm:px-8 py-3.5 sm:py-5 border-b border-slate-200 bg-white flex items-center justify-between shrink-0 gap-2">
                     <div className="flex items-center gap-3.5 min-w-0">

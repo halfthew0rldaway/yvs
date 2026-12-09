@@ -53,7 +53,10 @@ export default function BluetoothModal({ isOpen, onClose }) {
             const found = await BluetoothService.scanDevices(6000);
             setDevices(found);
             if (found.length === 0) {
-                toast("Tidak ada perangkat Bluetooth ditemukan dalam jangkauan.", { id: toastId, icon: "ℹ️" });
+                toast("Tidak ada perangkat Bluetooth ditemukan dalam jangkauan.", {
+                    id: toastId,
+                    icon: <AlertCircle className="w-4 h-4 text-blue-600 shrink-0" />
+                });
             } else {
                 toast.success(`Ditemukan ${found.length} perangkat Bluetooth`, { id: toastId });
             }
@@ -74,7 +77,9 @@ export default function BluetoothModal({ isOpen, onClose }) {
             } else {
                 const ok = await BluetoothService.connect(device.deviceId, () => {
                     setConnectedDeviceId(null);
-                    toast("Koneksi Bluetooth terputus", { icon: "🔌" });
+                    toast("Koneksi Bluetooth terputus", {
+                        icon: <Bluetooth className="w-4 h-4 text-slate-500 shrink-0" />
+                    });
                 });
                 if (ok) {
                     setConnectedDeviceId(device.deviceId);

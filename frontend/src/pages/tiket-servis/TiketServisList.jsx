@@ -525,81 +525,92 @@ export default function TiketServisList() {
             </div>
 
             {/* Filter & Search Bar */}
-            <div className="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 space-y-3.5">
-                <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
-                    {/* Search Input & QR Scan Button */}
-                    <div className="flex items-center gap-2 w-full sm:flex-1">
-                        <form onSubmit={handleSearchSubmit} className="relative flex-1">
-                            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                            <input
-                                type="text"
-                                placeholder="Cari nomor tiket, customer, perangkat, keluhan, teknisi..."
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                                onKeyDown={(e) => {
-                                    if (e.key === "Escape") {
-                                        handleClearSearch();
-                                    }
-                                }}
-                                className="w-full pl-10 pr-9 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white outline-none transition-all text-sm"
-                            />
-                            {searchTerm && (
-                                <button
-                                    type="button"
-                                    onClick={handleClearSearch}
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 rounded-md transition-colors"
-                                    title="Hapus pencarian"
-                                >
-                                    <X className="w-3.5 h-3.5" />
-                                </button>
-                            )}
-                        </form>
+            <div className="bg-white rounded-2xl shadow-2xs border border-slate-200/90 overflow-hidden">
+                {/* Top Search & Action Toolbar */}
+                <div className="p-3.5 sm:p-4 border-b border-slate-100 flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
+                    <form onSubmit={handleSearchSubmit} className="relative flex-1 min-w-0">
+                        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                        <input
+                            type="text"
+                            placeholder="Cari nomor tiket, customer, perangkat, keluhan, teknisi..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            onKeyDown={(e) => {
+                                if (e.key === "Escape") {
+                                    handleClearSearch();
+                                }
+                            }}
+                            className="w-full h-10 pl-10 pr-9 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white outline-none transition-all text-xs sm:text-sm"
+                        />
+                        {searchTerm && (
+                            <button
+                                type="button"
+                                onClick={handleClearSearch}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 rounded-md transition-colors cursor-pointer"
+                                title="Hapus pencarian"
+                                aria-label="Hapus pencarian"
+                            >
+                                <X className="w-3.5 h-3.5" />
+                            </button>
+                        )}
+                    </form>
+
+                    <div className="flex items-center gap-2 shrink-0 justify-end">
                         <button
                             type="button"
                             onClick={() => setIsScannerOpen(true)}
-                            className="inline-flex items-center gap-1.5 px-3 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-xl text-xs font-semibold transition-all shadow-2xs shrink-0 cursor-pointer whitespace-nowrap w-fit max-w-max"
+                            className="h-10 inline-flex items-center justify-center gap-1.5 px-3 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-xl text-xs font-semibold transition-all shadow-2xs shrink-0 cursor-pointer whitespace-nowrap"
                             title="Pindai QR Fisik Tiket dengan Kamera"
                         >
-                            <Camera className="w-3.5 h-3.5 shrink-0" />
-                            <span className="hidden sm:inline whitespace-nowrap">Scan QR</span>
+                            <Camera className="w-4 h-4 shrink-0" />
+                            <span>Scan QR</span>
                         </button>
-                    </div>
 
-                    {/* Sorting Button */}
-                    <div className="flex items-center gap-2 w-full sm:w-auto justify-end shrink-0">
                         <button
                             type="button"
                             onClick={() => {
                                 setSortOrder(prev => prev === "desc" ? "asc" : "desc");
                                 setCurrentPage(1);
                             }}
-                            className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-50 border border-slate-200 text-slate-700 hover:bg-slate-100 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 w-fit max-w-max"
+                            className="h-10 inline-flex items-center justify-center gap-1.5 px-3 bg-slate-50 border border-slate-200 text-slate-700 hover:bg-slate-100 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                             title="Urutkan Waktu Pendaftaran"
                         >
                             <ArrowUpDown className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                            <span className="whitespace-nowrap">{sortOrder === "desc" ? "Terbaru" : "Terlama"}</span>
+                            <span>{sortOrder === "desc" ? "Terbaru" : "Terlama"}</span>
                         </button>
+
+                        {hasActiveFilters && (
+                            <button
+                                type="button"
+                                onClick={handleResetAllFilters}
+                                className="h-10 inline-flex items-center justify-center gap-1.5 px-3 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                                title="Reset semua filter aktif"
+                            >
+                                <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                                <span>Reset</span>
+                            </button>
+                        )}
                     </div>
                 </div>
 
-                {/* Unified Structured Filter Section */}
-                <div className="bg-slate-50/70 border border-slate-200/80 rounded-xl p-2.5 sm:p-3 space-y-2.5 shadow-2xs">
+                {/* Unified Aligned Filter Rows */}
+                <div className="px-3.5 sm:px-4 bg-slate-50/50 divide-y divide-slate-200/70">
                     {/* Row 1: Workflow Status */}
-                    <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="flex items-center gap-1.5 text-2xs font-bold text-slate-400 w-20 shrink-0 uppercase tracking-wider select-none">
+                    <div className="py-2.5 flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-3 min-w-0">
+                        <div className="flex items-center gap-1.5 text-2xs font-bold text-slate-500 sm:w-24 sm:h-8 shrink-0 uppercase tracking-wider select-none">
                             <Ticket className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                             <span>Status</span>
                         </div>
-                        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5 overflow-x-auto sm:overflow-visible sm:flex-wrap no-scrollbar flex-1 min-w-0 pb-0.5 sm:pb-0">
                             <button
                                 type="button"
                                 onClick={() => {
                                     setFilter("");
                                     setCurrentPage(1);
                                 }}
-                                className={`inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                                    !filter 
-                                        ? "bg-blue-600 text-white shadow-xs font-bold" 
+                                className={`h-8 inline-flex items-center px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                                    !filter
+                                        ? "bg-blue-600 text-white shadow-xs"
                                         : "bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-slate-200"
                                 }`}
                             >
@@ -611,9 +622,9 @@ export default function TiketServisList() {
                                     setFilter("aktif");
                                     setCurrentPage(1);
                                 }}
-                                className={`inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                                    filter === "aktif" 
-                                        ? "bg-amber-600 text-white shadow-xs font-bold" 
+                                className={`h-8 inline-flex items-center px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                                    filter === "aktif"
+                                        ? "bg-amber-600 text-white shadow-xs"
                                         : "bg-white text-amber-700 hover:bg-amber-50 border border-amber-200"
                                 }`}
                             >
@@ -630,16 +641,16 @@ export default function TiketServisList() {
                                             setFilter(key);
                                             setCurrentPage(1);
                                         }}
-                                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                                            isActive 
-                                                ? "bg-blue-600 text-white shadow-xs font-bold" 
+                                        className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                                            isActive
+                                                ? "bg-blue-600 text-white shadow-xs"
                                                 : "bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-slate-200"
                                         }`}
                                     >
                                         <span>{val.label}</span>
                                         {showBadge && (
-                                            <span className={`text-3xs px-1.5 py-0.2 rounded-full font-bold animate-pulse ${
-                                                isActive ? "bg-red-500 text-white" : "bg-red-100 text-red-600"
+                                            <span className={`text-2xs px-1.5 py-0.5 rounded-full font-bold tabular-nums leading-none ${
+                                                isActive ? "bg-white/25 text-white" : "bg-red-100 text-red-600"
                                             }`}>
                                                 {unassignedCount}
                                             </span>
@@ -651,13 +662,13 @@ export default function TiketServisList() {
                     </div>
 
                     {/* Row 2: Priority Queues & Technician Scope */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-slate-200/60 min-w-0">
-                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5 text-2xs font-bold text-slate-400 w-20 shrink-0 uppercase tracking-wider select-none">
+                    <div className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 min-w-0">
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 text-2xs font-bold text-slate-500 sm:w-24 sm:h-8 shrink-0 uppercase tracking-wider select-none">
                                 <Zap className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                                 <span>Antrean</span>
                             </div>
-                            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none flex-1 min-w-0">
+                            <div className="flex items-center gap-1.5 overflow-x-auto sm:overflow-visible sm:flex-wrap no-scrollbar flex-1 min-w-0 pb-0.5 sm:pb-0">
                                 {/* Express Queue */}
                                 <button
                                     type="button"
@@ -665,16 +676,16 @@ export default function TiketServisList() {
                                         setSlaFilter(slaFilter === "express" ? "" : "express");
                                         setCurrentPage(1);
                                     }}
-                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                                        slaFilter === "express" 
-                                            ? "bg-amber-500 text-white shadow-xs font-bold" 
+                                    className={`h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                                        slaFilter === "express"
+                                            ? "bg-amber-500 text-white shadow-xs"
                                             : "bg-white text-amber-800 hover:bg-amber-50 border border-amber-300"
                                     }`}
                                 >
                                     <Zap className={`w-3.5 h-3.5 shrink-0 ${slaFilter === "express" ? "text-white fill-white" : "text-amber-500 fill-amber-500"}`} />
-                                    <span className="whitespace-nowrap">Express Queue</span>
-                                    <span className={`text-3xs px-1.5 py-0.2 rounded-full font-bold whitespace-nowrap ${
-                                        slaFilter === "express" ? "bg-amber-600 text-white" : "bg-amber-100 text-amber-700"
+                                    <span>Express Queue</span>
+                                    <span className={`text-2xs px-1.5 py-0.5 rounded-md font-bold tabular-nums leading-none ${
+                                        slaFilter === "express" ? "bg-amber-600 text-white" : "bg-amber-100 text-amber-800"
                                     }`}>
                                         {expressCount}
                                     </span>
@@ -687,15 +698,15 @@ export default function TiketServisList() {
                                         setSlaFilter(slaFilter === "overdue" ? "" : "overdue");
                                         setCurrentPage(1);
                                     }}
-                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                                        slaFilter === "overdue" 
-                                            ? "bg-rose-600 text-white shadow-xs font-bold" 
+                                    className={`h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                                        slaFilter === "overdue"
+                                            ? "bg-rose-600 text-white shadow-xs"
                                             : "bg-white text-rose-700 hover:bg-rose-50 border border-rose-200"
                                     }`}
                                 >
-                                    <ShieldAlert className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                                    <span className="whitespace-nowrap">Overdue SLA</span>
-                                    <span className={`text-3xs px-1.5 py-0.2 rounded-full font-bold whitespace-nowrap ${
+                                    <ShieldAlert className={`w-3.5 h-3.5 shrink-0 ${slaFilter === "overdue" ? "text-white" : "text-rose-500"}`} />
+                                    <span>Overdue SLA</span>
+                                    <span className={`text-2xs px-1.5 py-0.5 rounded-md font-bold tabular-nums leading-none ${
                                         slaFilter === "overdue" ? "bg-rose-700 text-white" : "bg-rose-100 text-rose-700"
                                     }`}>
                                         {overdueCount}
@@ -711,15 +722,15 @@ export default function TiketServisList() {
                                             setSlaFilter("");
                                             setCurrentPage(1);
                                         }}
-                                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                                            filter === "garansi_expiring" 
-                                                ? "bg-amber-600 text-white shadow-xs font-bold" 
-                                                : "bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200"
+                                        className={`h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                                            filter === "garansi_expiring"
+                                                ? "bg-amber-600 text-white shadow-xs"
+                                                : "bg-white text-amber-800 hover:bg-amber-50 border border-amber-200"
                                         }`}
                                     >
-                                        <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                                        <span className="whitespace-nowrap">Garansi H-3 CRM</span>
-                                        <span className={`text-3xs px-1.5 py-0.2 rounded-full font-bold whitespace-nowrap ${
+                                        <Clock className={`w-3.5 h-3.5 shrink-0 ${filter === "garansi_expiring" ? "text-white" : "text-amber-600"}`} />
+                                        <span>Garansi H-3 CRM</span>
+                                        <span className={`text-2xs px-1.5 py-0.5 rounded-md font-bold tabular-nums leading-none ${
                                             filter === "garansi_expiring" ? "bg-amber-700 text-white" : "bg-amber-100 text-amber-800"
                                         }`}>
                                             {expiringWarrantyCount}
@@ -735,34 +746,21 @@ export default function TiketServisList() {
                                         setSlaFilter("");
                                         setCurrentPage(1);
                                     }}
-                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                                        filter === "klaim_garansi" 
-                                            ? "bg-indigo-600 text-white shadow-xs font-bold" 
-                                            : "bg-indigo-50 text-indigo-800 hover:bg-indigo-100 border border-indigo-200"
+                                    className={`h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                                        filter === "klaim_garansi"
+                                            ? "bg-indigo-600 text-white shadow-xs"
+                                            : "bg-white text-indigo-700 hover:bg-indigo-50 border border-indigo-200"
                                     }`}
                                 >
-                                    <ShieldCheck className="w-3.5 h-3.5 text-indigo-600" />
+                                    <ShieldCheck className={`w-3.5 h-3.5 shrink-0 ${filter === "klaim_garansi" ? "text-white" : "text-indigo-600"}`} />
                                     <span>Klaim Garansi</span>
                                 </button>
-
-                                {/* Reset Filter Button */}
-                                {hasActiveFilters && (
-                                    <button
-                                        type="button"
-                                        onClick={handleResetAllFilters}
-                                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 rounded-lg transition-colors border border-transparent hover:border-slate-300/60 whitespace-nowrap cursor-pointer"
-                                        title="Reset semua filter"
-                                    >
-                                        <RotateCcw className="w-3 h-3 text-slate-400" />
-                                        <span>Reset Filter</span>
-                                    </button>
-                                )}
                             </div>
                         </div>
 
                         {/* Technician Scope Tabs (Technicians Only) */}
                         {!canViewAllTickets && (
-                            <div className="flex items-center p-0.5 bg-slate-200/70 rounded-lg border border-slate-200/60 text-xs shrink-0 self-start sm:self-auto sm:ml-auto flex-wrap">
+                            <div className="flex items-center p-0.5 bg-slate-200/70 rounded-lg border border-slate-200/60 text-xs shrink-0 self-start sm:self-auto flex-wrap">
                                 <button
                                     type="button"
                                     onClick={() => {
@@ -811,58 +809,60 @@ export default function TiketServisList() {
                             </div>
                         )}
                     </div>
-                </div>
 
-                {/* Mini Workload Strip for Lead / Assign Staff */}
-                {canAssign && teknisiWorkload.length > 0 && (
-                    <div className="w-full min-w-0 max-w-full bg-slate-50/70 border border-slate-200/80 rounded-xl p-2.5 sm:px-3 flex items-center gap-2 overflow-x-auto scrollbar-none">
-                        <span className="text-2xs font-bold text-slate-500 uppercase tracking-wider shrink-0 flex items-center gap-1.5">
-                            <Wrench className="w-3.5 h-3.5 text-blue-600" />
-                            Beban Teknisi:
-                        </span>
-                        {teknisiWorkload.map((t) => {
-                            const active = String(teknisiFilter) === String(t.id);
-                            const specs = normalizeSpecialties(t.spesialisasi);
-                            const count = Number(t.active_tickets_count || 0);
-                            return (
-                                <button
-                                    key={t.id}
-                                    type="button"
-                                    onClick={() => {
-                                        setTeknisiFilter(active ? "" : String(t.id));
-                                        setCurrentPage(1);
-                                    }}
-                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs transition-all shrink-0 cursor-pointer ${
-                                        active
-                                            ? "bg-blue-600 text-white border-blue-600 shadow-xs"
-                                            : "bg-white text-slate-700 border-slate-200 hover:border-blue-300"
-                                    }`}
-                                    title={`Filter tiket milik ${t.nama}`}
-                                >
-                                    <span className="font-semibold truncate max-w-[110px]">{t.nama.split("(")[0].trim()}</span>
-                                    {specs.length > 0 && (
-                                        <span className={`text-3xs px-1.5 py-0.2 rounded font-semibold ${
-                                            active ? "bg-blue-500 text-white" : "bg-slate-100 text-slate-600"
-                                        }`}>
-                                            {specs.join("/")}
-                                        </span>
-                                    )}
-                                    <span className={`text-3xs px-1.5 py-0.2 rounded-full font-bold ${
-                                        active
-                                            ? "bg-white/20 text-white"
-                                            : count >= 5
-                                            ? "bg-rose-100 text-rose-700"
-                                            : count === 0
-                                            ? "bg-emerald-100 text-emerald-700"
-                                            : "bg-blue-50 text-blue-700"
-                                    }`}>
-                                        {count} aktif
-                                    </span>
-                                </button>
-                            );
-                        })}
-                    </div>
-                )}
+                    {/* Row 3: Technician Workload Filter (Aligned with Status & Antrean) */}
+                    {canAssign && teknisiWorkload.length > 0 && (
+                        <div className="py-2.5 flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-3 min-w-0">
+                            <div className="flex items-center gap-1.5 text-2xs font-bold text-slate-500 sm:w-24 sm:h-8 shrink-0 uppercase tracking-wider select-none">
+                                <Wrench className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                                <span>Teknisi</span>
+                            </div>
+                            <div className="flex items-center gap-1.5 overflow-x-auto sm:overflow-visible sm:flex-wrap no-scrollbar flex-1 min-w-0 pb-0.5 sm:pb-0">
+                                {teknisiWorkload.map((t) => {
+                                    const active = String(teknisiFilter) === String(t.id);
+                                    const specs = normalizeSpecialties(t.spesialisasi);
+                                    const count = Number(t.active_tickets_count || 0);
+                                    return (
+                                        <button
+                                            key={t.id}
+                                            type="button"
+                                            onClick={() => {
+                                                setTeknisiFilter(active ? "" : String(t.id));
+                                                setCurrentPage(1);
+                                            }}
+                                            className={`h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg border text-xs transition-all shrink-0 cursor-pointer ${
+                                                active
+                                                    ? "bg-blue-600 text-white border-blue-600 shadow-xs"
+                                                    : "bg-white text-slate-700 border-slate-200 hover:border-blue-300 hover:bg-blue-50/40"
+                                            }`}
+                                            title={`Filter tiket milik ${t.nama}`}
+                                        >
+                                            <span className="font-semibold truncate max-w-[120px]">{t.nama.split("(")[0].trim()}</span>
+                                            {specs.length > 0 && (
+                                                <span className={`text-2xs px-1.5 py-0.5 rounded font-medium leading-none ${
+                                                    active ? "bg-blue-500 text-white" : "bg-slate-100 text-slate-600"
+                                                }`}>
+                                                    {specs.join("/")}
+                                                </span>
+                                            )}
+                                            <span className={`text-2xs px-1.5 py-0.5 rounded-md font-bold tabular-nums leading-none ${
+                                                active
+                                                    ? "bg-white/20 text-white"
+                                                    : count >= 5
+                                                    ? "bg-rose-100 text-rose-700"
+                                                    : count === 0
+                                                    ? "bg-emerald-100 text-emerald-700"
+                                                    : "bg-blue-50 text-blue-700"
+                                            }`}>
+                                                {count} aktif
+                                            </span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    )}
+                </div>
             </div>
 
             {/* Standardized Contained Table with Pagination */}
