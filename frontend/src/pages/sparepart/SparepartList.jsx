@@ -13,6 +13,7 @@ import RestockManifestModal from "../../components/RestockManifestModal";
 import SparepartQrModal from "../../components/SparepartQrModal";
 import CameraScannerModal from "../../components/CameraScannerModal";
 import FilterPopover from "../../components/FilterPopover";
+import { loadPersistedFilters, savePersistedFilters, subscribeFilterReset } from "../../utils/filterPersistence";
 
 function formatRupiah(num) {
     return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0 }).format(num || 0);
@@ -63,17 +64,27 @@ export default function SparepartList() {
         toast.success(`Berhasil memindai barcode sparepart: ${code}`);
     }
 
-    // Filter & Sort States (Initialized from URL ?search= if opened directly via phone camera QR)
+    // Filter & Sort States (Persisted per login session; URL ?search= takes priority for QR scans)
     const initialSearch = searchParams.get("search") || searchParams.get("q") || "";
+    const persistedFilters = useMemo(() => loadPersistedFilters("sparepart", {
+        selectedCategories: [],
+        selectedSubCategories: [],
+        selectedBrands: [],
+        locationFilter: "all",
+        periodFilter: "all",
+        stockStatusFilter: "all",
+        sortBy: "nama_asc",
+        itemsPerPage: 20,
+    }), []);
     const [searchQuery, setSearchQuery] = useState(initialSearch);
-    const [selectedCategories, setSelectedCategories] = useState([]);
-    const [selectedSubCategories, setSelectedSubCategories] = useState([]);
-    const [selectedBrands, setSelectedBrands] = useState([]);
-    const [locationFilter, setLocationFilter] = useState("all");
-    const [periodFilter, setPeriodFilter] = useState("all");
-    const [stockStatusFilter, setStockStatusFilter] = useState("all"); // 'all', 'low', 'out', 'available'
+    const [selectedCategories, setSelectedCategories] = useState(persistedFilters.selectedCategories);
+    const [selectedSubCategories, setSelectedSubCategories] = useState(persistedFilters.selectedSubCategories);
+    const [selectedBrands, setSelectedBrands] = useState(persistedFilters.selectedBrands);
+    const [locationFilter, setLocationFilter] = useState(persistedFilters.locationFilter);
+    const [periodFilter, setPeriodFilter] = useState(persistedFilters.periodFilter);
+    const [stockStatusFilter, setStockStatusFilter] = useState(persistedFilters.stockStatusFilter); // 'all', 'low', 'out', 'available'
     const [isFilterOpen, setIsFilterOpen] = useState(false);
-    const [sortBy, setSortBy] = useState("nama_asc");
+    const [sortBy, setSortBy] = useState(persistedFilters.sortBy);
 
     // Sync search query when URL parameters change (e.g. from global scanner or external QR tap)
     useEffect(() => {
@@ -114,7 +125,32 @@ export default function SparepartList() {
 
     // Pagination State
     const [currentPage, setCurrentPage] = useState(1);
-    const [itemsPerPage, setItemsPerPage] = useState(20);
+    const [itemsPerPage, setItemsPerPage] = useState(persistedFilters.itemsPerPage);
+
+    // Persist filters across refreshes until logout/relogin
+    useEffect(() => {
+        savePersistedFilters("sparepart", {
+            selectedCategories,
+            selectedSubCategories,
+            selectedBrands,
+            locationFilter,
+            periodFilter,
+            stockStatusFilter,
+            sortBy,
+            itemsPerPage,
+        });
+    }, [selectedCategories, selectedSubCategories, selectedBrands, locationFilter, periodFilter, stockStatusFilter, sortBy, itemsPerPage]);
+
+    useEffect(() => subscribeFilterReset(() => {
+        setSelectedCategories([]);
+        setSelectedSubCategories([]);
+        setSelectedBrands([]);
+        setLocationFilter("all");
+        setPeriodFilter("all");
+        setStockStatusFilter("all");
+        setSortBy("nama_asc");
+        setItemsPerPage(20);
+    }), []);
 
     // Reset pagination to page 1 whenever filters change
     useEffect(() => {

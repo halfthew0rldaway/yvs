@@ -10,6 +10,7 @@ import PerangkatDetailModal from "../../components/PerangkatDetailModal";
 import CustomerBadges from "../../components/CustomerBadges";
 import CustomerBadgeGuideModal from "../../components/CustomerBadgeGuideModal";
 import FilterPopover from "../../components/FilterPopover";
+import { loadPersistedFilters, savePersistedFilters, subscribeFilterReset } from "../../utils/filterPersistence";
 import TableContainer from "../../components/common/TableContainer";
 import Pagination from "../../components/common/Pagination";
 import TableEmptyState from "../../components/common/TableEmptyState";
@@ -258,14 +259,31 @@ export default function CustomerList() {
     const { hasPermission } = useAuth();
     const canManage = hasPermission("customers.manage");
     const navigate = useNavigate();
+    const persistedFilters = loadPersistedFilters("customer", {
+        statusFilter: "active",
+        tipeKepribadianFilter: "all",
+        hasPerangkatFilter: "all",
+        sortBy: "created_at_desc",
+    });
     const [customers, setCustomers] = useState([]);
     const [search, setSearch] = useState("");
-    const [statusFilter, setStatusFilter] = useState("active"); // "active" | "archived" | "all"
+    const [statusFilter, setStatusFilter] = useState(() => persistedFilters.statusFilter); // "active" | "archived" | "all"
     const [counts, setCounts] = useState({ totalActive: 0, totalArchived: 0, totalAll: 0 });
-    const [tipeKepribadianFilter, setTipeKepribadianFilter] = useState("all");
-    const [hasPerangkatFilter, setHasPerangkatFilter] = useState("all");
+    const [tipeKepribadianFilter, setTipeKepribadianFilter] = useState(() => persistedFilters.tipeKepribadianFilter);
+    const [hasPerangkatFilter, setHasPerangkatFilter] = useState(() => persistedFilters.hasPerangkatFilter);
     const [isFilterOpen, setIsFilterOpen] = useState(false);
-    const [sortBy, setSortBy] = useState("created_at_desc");
+    const [sortBy, setSortBy] = useState(() => persistedFilters.sortBy);
+
+    useEffect(() => {
+        savePersistedFilters("customer", { statusFilter, tipeKepribadianFilter, hasPerangkatFilter, sortBy });
+    }, [statusFilter, tipeKepribadianFilter, hasPerangkatFilter, sortBy]);
+
+    useEffect(() => subscribeFilterReset(() => {
+        setStatusFilter("active");
+        setTipeKepribadianFilter("all");
+        setHasPerangkatFilter("all");
+        setSortBy("created_at_desc");
+    }), []);
     const [loading, setLoading] = useState(true);
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [selectedCustomerId, setSelectedCustomerId] = useState(null);

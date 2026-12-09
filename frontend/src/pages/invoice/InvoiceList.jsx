@@ -9,6 +9,7 @@ import TableLoadingState from "../../components/common/TableLoadingState";
 import { DocumentPrintService } from "../../services/documentPrintService";
 import { useAuth } from "../../hooks/useAuth";
 import FilterPopover from "../../components/FilterPopover";
+import { loadPersistedFilters, savePersistedFilters, subscribeFilterReset } from "../../utils/filterPersistence";
 
 function formatRupiah(num) {
     return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0 }).format(num || 0);
@@ -19,12 +20,22 @@ export default function InvoiceList() {
     const canReport = hasPermission("invoices.report");
     const canManage = hasPermission("invoices.manage");
     const navigate = useNavigate();
+    const persistedFilters = loadPersistedFilters("invoice", { startDate: "", endDate: "" });
     const [invoices, setInvoices] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState("");
-    const [startDate, setStartDate] = useState("");
-    const [endDate, setEndDate] = useState("");
+    const [startDate, setStartDate] = useState(() => persistedFilters.startDate);
+    const [endDate, setEndDate] = useState(() => persistedFilters.endDate);
     const [isFilterOpen, setIsFilterOpen] = useState(false);
+
+    useEffect(() => {
+        savePersistedFilters("invoice", { startDate, endDate });
+    }, [startDate, endDate]);
+
+    useEffect(() => subscribeFilterReset(() => {
+        setStartDate("");
+        setEndDate("");
+    }), []);
     const [reportData, setReportData] = useState(null);
     const [isReportModalOpen, setIsReportModalOpen] = useState(false);
 

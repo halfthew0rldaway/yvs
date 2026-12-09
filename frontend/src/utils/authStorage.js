@@ -8,6 +8,7 @@
  */
 
 import { offlineDataStore } from "../services/offlineDataStore";
+import { clearAllPersistedFilters } from "./filterPersistence";
 
 const TOKEN_KEY = "token";
 const USER_KEY = "user";
@@ -128,6 +129,7 @@ export function setAuthSession(userData, token, rememberMe = false) {
             localStorage.removeItem(REMEMBER_ME_KEY);
         }
 
+        clearAllPersistedFilters();
         updateLastActive();
     } catch (err) {
         console.error("Gagal menyimpan sesi autentikasi ke storage:", err);
@@ -165,6 +167,7 @@ export function updateAuthToken(newToken) {
         if (sessionStorage.getItem(TOKEN_KEY)) {
             sessionStorage.setItem(TOKEN_KEY, newToken);
         }
+        clearAllPersistedFilters();
         updateLastActive();
     } catch {
         // Abaikan
@@ -190,6 +193,7 @@ export function clearAuthSession() {
         sessionStorage.removeItem(TOKEN_KEY);
         sessionStorage.removeItem(USER_KEY);
         sessionStorage.removeItem(REMEMBER_ME_KEY);
+        clearAllPersistedFilters();
     } catch {
         // Abaikan
     }

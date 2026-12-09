@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useTransition, useDeferredValue, memo } from "react";
+import { useState, useEffect, useMemo, useCallback, useTransition, useDeferredValue, memo } from "react";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import useRealtimeEvent from "../../hooks/useRealtime";
@@ -33,6 +33,7 @@ import SlaBadge from "../../components/SlaBadge";
 import TicketQrModal from "../../components/TicketQrModal";
 import CameraScannerModal from "../../components/CameraScannerModal";
 import FilterPopover from "../../components/FilterPopover";
+import { loadPersistedFilters, savePersistedFilters, subscribeFilterReset } from "../../utils/filterPersistence";
 import { getSpecialtyMeta, normalizeSpecialties } from "../../utils/technicianSpecialties";
 
 const STATUS_LABELS = {
@@ -297,14 +298,33 @@ export default function TiketServisList() {
     const canAssign = hasPermission("tickets.assign");
     const userSpecialties = normalizeSpecialties(user?.spesialisasi);
     const [searchParams, setSearchParams] = useSearchParams();
+    const persistedFilters = useMemo(() => loadPersistedFilters("tiket_servis", {
+        filter: "",
+        slaFilter: "",
+        scopeFilter: "all",
+        teknisiFilter: "",
+        sortOrder: "desc",
+    }), []);
     const [tikets, setTikets] = useState([]);
-    const [filter, setFilter] = useState(() => searchParams.get("status") || "");
-    const [slaFilter, setSlaFilter] = useState(""); // '' | 'express' | 'overdue' | 'warning'
-    const [scopeFilter, setScopeFilter] = useState(() => searchParams.get("scope") || "all"); // 'all' | 'my' | 'specialty'
-    const [teknisiFilter, setTeknisiFilter] = useState("");
+    const [filter, setFilter] = useState(() => searchParams.get("status") ?? persistedFilters.filter);
+    const [slaFilter, setSlaFilter] = useState(persistedFilters.slaFilter); // '' | 'express' | 'overdue' | 'warning'
+    const [scopeFilter, setScopeFilter] = useState(() => searchParams.get("scope") ?? persistedFilters.scopeFilter); // 'all' | 'my' | 'specialty'
+    const [teknisiFilter, setTeknisiFilter] = useState(persistedFilters.teknisiFilter);
     const [teknisiWorkload, setTeknisiWorkload] = useState([]);
     const [searchTerm, setSearchTerm] = useState(() => searchParams.get("search") || searchParams.get("q") || "");
-    const [sortOrder, setSortOrder] = useState("desc"); // 'desc' | 'asc'
+    const [sortOrder, setSortOrder] = useState(persistedFilters.sortOrder); // 'desc' | 'asc'
+
+    useEffect(() => {
+        savePersistedFilters("tiket_servis", { filter, slaFilter, scopeFilter, teknisiFilter, sortOrder });
+    }, [filter, slaFilter, scopeFilter, teknisiFilter, sortOrder]);
+
+    useEffect(() => subscribeFilterReset(() => {
+        setFilter("");
+        setSlaFilter("");
+        setScopeFilter("all");
+        setTeknisiFilter("");
+        setSortOrder("desc");
+    }), []);
     const [isFilterOpen, setIsFilterOpen] = useState(false);
     const [loading, setLoading] = useState(true);
     const [selectedQrTiket, setSelectedQrTiket] = useState(null);

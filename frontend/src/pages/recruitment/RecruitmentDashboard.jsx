@@ -37,6 +37,7 @@ import ApplicantDetailModal from "./ApplicantDetailModal";
 import HireApplicantModal from "./HireApplicantModal";
 import ShareJobModal from "./ShareJobModal";
 import FilterPopover from "../../components/FilterPopover";
+import { loadPersistedFilters, savePersistedFilters, subscribeFilterReset } from "../../utils/filterPersistence";
 import { RECRUITMENT_SOURCES } from "./jobPresets";
 import { formatInterview, safeRecruitmentUrl } from "./recruitmentUtils";
 
@@ -91,13 +92,28 @@ export default function RecruitmentDashboard() {
     const [loadingJobs, setLoadingJobs] = useState(true);
 
     // Applicants state
+    const persistedFilters = loadPersistedFilters("recruitment", {
+        selectedJobFilter: "all",
+        selectedStatusFilter: "all",
+        selectedSourceFilter: "all",
+    });
     const [applicants, setApplicants] = useState([]);
     const [loadingApplicants, setLoadingApplicants] = useState(true);
     const [search, setSearch] = useState("");
-    const [selectedJobFilter, setSelectedJobFilter] = useState("all");
-    const [selectedStatusFilter, setSelectedStatusFilter] = useState("all");
-    const [selectedSourceFilter, setSelectedSourceFilter] = useState("all");
+    const [selectedJobFilter, setSelectedJobFilter] = useState(() => persistedFilters.selectedJobFilter);
+    const [selectedStatusFilter, setSelectedStatusFilter] = useState(() => persistedFilters.selectedStatusFilter);
+    const [selectedSourceFilter, setSelectedSourceFilter] = useState(() => persistedFilters.selectedSourceFilter);
     const [isFilterOpen, setIsFilterOpen] = useState(false);
+
+    useEffect(() => {
+        savePersistedFilters("recruitment", { selectedJobFilter, selectedStatusFilter, selectedSourceFilter });
+    }, [selectedJobFilter, selectedStatusFilter, selectedSourceFilter]);
+
+    useEffect(() => subscribeFilterReset(() => {
+        setSelectedJobFilter("all");
+        setSelectedStatusFilter("all");
+        setSelectedSourceFilter("all");
+    }), []);
 
     // Modals
     const [isAddApplicantOpen, setIsAddApplicantOpen] = useState(false);
