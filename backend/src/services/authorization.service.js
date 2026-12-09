@@ -9,6 +9,7 @@ async function getAuthorization(userId) {
             role: true,
             spesialisasi: true,
             is_super_admin: true,
+            is_active: true,
             auth_version: true,
             user_roles: {
                 select: {

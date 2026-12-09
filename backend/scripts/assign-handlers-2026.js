@@ -40,7 +40,13 @@ const NAME_ALIASES = {
     nana: "mukana",
     maya: "maya",
     dedi: "dedi",
-    fikri: "fikri"
+    fikri: "fikri",
+    zidan: "zidan",
+    heri: "heri",
+    hery: "heri",
+    tizar: "tizar",
+    fery: "fery",
+    feri: "fery"
 };
 
 const NON_HANDLER_TOKENS = new Set(["", "CANCEL", "OKE", "OK", "GARANSI", "-", "BELUM"]);

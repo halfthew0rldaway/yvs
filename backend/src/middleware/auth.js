@@ -22,6 +22,12 @@ async function authenticate(req, res, next) {
         if (!authorization) {
             return res.status(401).json({ message: "User tidak ditemukan", code: "USER_NOT_FOUND" });
         }
+        if (authorization.is_active === false) {
+            return res.status(403).json({
+                message: "Akun ini telah dinonaktifkan. Hubungi Pimpinan/Super Admin.",
+                code: "ACCOUNT_DEACTIVATED"
+            });
+        }
         req.authorization = authorization;
         req.user = {
             ...decoded,

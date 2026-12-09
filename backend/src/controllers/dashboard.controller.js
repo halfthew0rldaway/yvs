@@ -406,7 +406,10 @@ async function teknisiDashboard(req, res) {
 async function teknisiList(req, res) {
     try {
         const teknisis = await prisma.user.findMany({
-            where: { user_roles: { some: { role: { permissions: { some: { permission: { code: "tickets.diagnosis" } } } } } } },
+            where: {
+                is_active: true,
+                user_roles: { some: { role: { permissions: { some: { permission: { code: "tickets.diagnosis" } } } } } }
+            },
             select: {
                 id: true,
                 nama: true,

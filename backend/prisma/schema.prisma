@@ -20,6 +20,8 @@ model User {
   role                   String    @default("teknisi")
   spesialisasi           Json?     // ["Hardware", "Software", "Printer"] - skill tags (not RBAC roles)
   is_super_admin         Boolean   @default(false)
+  is_active              Boolean   @default(true)
+  deactivated_at         DateTime?
   auth_version           Int       @default(1)
   created_at             DateTime  @default(now())
 

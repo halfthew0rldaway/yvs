@@ -55,7 +55,7 @@ function formatUsersWithStats(users) {
 // Mengambil seluruh user beserta statistik performa teknisi
 async function getAllUsers(req, res) {
     try {
-        const { search, role, spesialisasi } = req.query;
+        const { search, role, spesialisasi, status } = req.query;
         const { isPaginated, page, limit, skip } = parsePagination(req.query);
 
         const parsedSpecFilter = parseSpecialtiesInput(spesialisasi);
@@ -65,6 +65,8 @@ async function getAllUsers(req, res) {
 
         const where = {};
         if (role) where.user_roles = { some: { role: { slug: role } } };
+        if (status === "active") where.is_active = true;
+        else if (status === "inactive") where.is_active = false;
         if (search) {
             where.OR = [
                 { nama: { contains: search } },
@@ -81,6 +83,8 @@ async function getAllUsers(req, res) {
             role: true,
             spesialisasi: true,
             is_super_admin: true,
+            is_active: true,
+            deactivated_at: true,
             user_roles: { select: { role: { select: { id: true, name: true, slug: true } } } },
             foto_profile: true,
             created_at: true,
@@ -690,6 +694,74 @@ async function uploadUserPhoto(req, res) {
     }
 }
 
+async function toggleUserStatus(req, res) {
+    try {
+        const id = Number(req.params.id);
+        if (!Number.isSafeInteger(id) || id <= 0) {
+            return res.status(400).json({ message: "ID user tidak valid" });
+        }
+
+        const target = await prisma.user.findUnique({
+            where: { id },
+            select: { id: true, nama: true, username: true, is_super_admin: true, is_active: true }
+        });
+        if (!target) {
+            return res.status(404).json({ message: "User tidak ditemukan" });
+        }
+
+        const nextActive = typeof req.body?.is_active === "boolean" ? req.body.is_active : !target.is_active;
+
+        if (!nextActive && target.id === req.user.id) {
+            return res.status(400).json({ message: "Anda tidak dapat menonaktifkan akun Anda sendiri" });
+        }
+
+        if (!nextActive && target.is_super_admin) {
+            const activeSuperAdmins = await prisma.user.count({
+                where: { is_super_admin: true, is_active: true, id: { not: id } }
+            });
+            if (activeSuperAdmins === 0) {
+                return res.status(400).json({ message: "Tidak dapat menonaktifkan Super Admin aktif terakhir" });
+            }
+        }
+
+        const updated = await prisma.user.update({
+            where: { id },
+            data: {
+                is_active: nextActive,
+                deactivated_at: nextActive ? null : new Date(),
+                ...(!nextActive ? { auth_version: { increment: 1 } } : {})
+            },
+            select: {
+                id: true,
+                nama: true,
+                username: true,
+                email: true,
+                role: true,
+                is_super_admin: true,
+                is_active: true,
+                deactivated_at: true
+            }
+        });
+
+        await recordActivity({
+            user_id: req.user.id,
+            aksi: nextActive ? "AKTIFKAN_USER" : "NONAKTIFKAN_USER",
+            entitas: "User",
+            entitas_id: id,
+            deskripsi: `${nextActive ? "Mengaktifkan kembali" : "Menonaktifkan"} akun staf ${target.nama} (@${target.username || id})`
+        }).catch(() => {});
+
+        return res.json({
+            message: nextActive
+                ? `Akun ${target.nama} berhasil diaktifkan kembali`
+                : `Akun ${target.nama} berhasil dinonaktifkan (riwayat tiket & audit tetap tersimpan)`,
+            data: updated
+        });
+    } catch (error) {
+        return res.status(500).json({ message: "Gagal mengubah status akun", error: error.message });
+    }
+}
+
 module.exports = {
     getAllUsers,
     getTechnicianPerformance,
@@ -698,6 +770,7 @@ module.exports = {
     updateUser,
     updateUserRoles,
     setSuperAdmin,
+    toggleUserStatus,
     deleteUser,
     uploadUserPhoto
 };

@@ -21,7 +21,8 @@ import {
     UserCheck,
     Briefcase,
     Camera,
-    ChevronRight
+    ChevronRight,
+    Power
 } from "lucide-react";
 import TableContainer from "../../components/common/TableContainer";
 import CustomSelect from "../../components/common/CustomSelect";
@@ -46,6 +47,8 @@ export default function UserList() {
     const [roleFilter, setRoleFilter] = useState("");
     const [specialtyFilter, setSpecialtyFilter] = useState("");
     const [selectedTechnicianPerfId, setSelectedTechnicianPerfId] = useState(null);
+    const [userToToggleStatus, setUserToToggleStatus] = useState(null);
+    const [isTogglingStatus, setIsTogglingStatus] = useState(false);
 
     // Standardized Pagination State
     const [currentPage, setCurrentPage] = useState(1);
@@ -244,6 +247,22 @@ export default function UserList() {
 
     function handleDelete(id, nama) {
         setUserToDelete({ id, nama });
+    }
+
+    async function executeToggleUserStatus() {
+        if (!userToToggleStatus) return;
+        setIsTogglingStatus(true);
+        try {
+            const nextActive = userToToggleStatus.is_active === false;
+            const res = await api.patch(`/users/${userToToggleStatus.id}/status`, { is_active: nextActive });
+            toast.success(res.data?.message || (nextActive ? "Akun diaktifkan kembali" : "Akun dinonaktifkan"));
+            setUserToToggleStatus(null);
+            fetchData(searchTerm, currentPage);
+        } catch (err) {
+            toast.error(err.response?.data?.message || "Gagal mengubah status akun");
+        } finally {
+            setIsTogglingStatus(false);
+        }
     }
 
     async function executeDeleteUser() {
@@ -593,6 +612,20 @@ export default function UserList() {
                                                 >
                                                     <Edit2 className="w-4 h-4" />
                                                 </button>
+                                                {u.id !== currentUser?.id && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setUserToToggleStatus(u)}
+                                                        title={u.is_active === false ? "Aktifkan Kembali Akun" : "Nonaktifkan Akun (Mantan Staf)"}
+                                                        className={`p-2 rounded-lg transition-colors cursor-pointer ${
+                                                            u.is_active === false
+                                                                ? "text-emerald-600 hover:bg-emerald-50"
+                                                                : "text-slate-500 hover:text-amber-600 hover:bg-amber-50"
+                                                        }`}
+                                                    >
+                                                        <Power className="w-4 h-4" />
+                                                    </button>
+                                                )}
                                                 <button
                                                     type="button"
                                                     onClick={() => handleDelete(u.id, u.nama)}
@@ -627,13 +660,20 @@ export default function UserList() {
                                                 if (e.target.closest('button, a, input, select, textarea, label, [role="button"]')) return;
                                                 handleOpenEditModal(u);
                                             }}
-                                            className="hover:bg-blue-50/40 cursor-pointer transition-colors"
+                                            className={`hover:bg-blue-50/40 cursor-pointer transition-colors ${u.is_active === false ? "opacity-70 bg-slate-50/70" : ""}`}
                                         >
                                             <td className="px-6 py-4 font-medium text-slate-900">
                                                 <div className="flex items-center gap-3">
                                                     <UserAvatar user={u} size="w-9 h-9" textSize="text-xs" rounded="rounded-full" />
                                                     <div>
-                                                        <span className="font-semibold text-slate-900 block">{u.nama}</span>
+                                                        <div className="flex items-center gap-2">
+                                                            <span className="font-semibold text-slate-900">{u.nama}</span>
+                                                            {u.is_active === false && (
+                                                                <span className="px-2 py-0.5 rounded-full text-2xs font-bold bg-slate-200 text-slate-600 border border-slate-300">
+                                                                    Nonaktif
+                                                                </span>
+                                                            )}
+                                                        </div>
                                                         <span className="font-mono text-3xs text-blue-600 block">@{u.username || (u.email ? u.email.split("@")[0] : `user${u.id}`)}</span>
                                                     </div>
                                                 </div>
@@ -718,6 +758,20 @@ export default function UserList() {
                                                     >
                                                         <Edit2 className="w-4 h-4" />
                                                     </button>
+                                                    {u.id !== currentUser?.id && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setUserToToggleStatus(u)}
+                                                            title={u.is_active === false ? "Aktifkan Kembali Akun" : "Nonaktifkan Akun (Mantan Staf)"}
+                                                            className={`p-2 rounded-lg transition-colors cursor-pointer ${
+                                                                u.is_active === false
+                                                                    ? "text-emerald-600 hover:bg-emerald-50"
+                                                                    : "text-slate-400 hover:text-amber-600 hover:bg-amber-50"
+                                                            }`}
+                                                        >
+                                                            <Power className="w-4 h-4" />
+                                                        </button>
+                                                    )}
                                                     <button
                                                         type="button"
                                                         onClick={() => handleDelete(u.id, u.nama)}
@@ -1168,6 +1222,23 @@ export default function UserList() {
                     isSubmitting={uploadingUserPhoto}
                 />
             )}
+
+            {/* MODAL KONFIRMASI AKTIFKAN / NONAKTIFKAN USER */}
+            <ConfirmModal
+                isOpen={!!userToToggleStatus}
+                title={userToToggleStatus?.is_active === false ? "Aktifkan Kembali Akun" : "Nonaktifkan Akun Staf"}
+                message={
+                    userToToggleStatus?.is_active === false
+                        ? `Aktifkan kembali akun "${userToToggleStatus?.nama}" agar dapat login dan muncul di daftar staf aktif?`
+                        : `Nonaktifkan akun "${userToToggleStatus?.nama}"? Pengguna tidak bisa login dan tidak muncul di pilihan teknisi aktif, namun seluruh riwayat tiket, KPI, dan audit log tetap tersimpan aman.`
+                }
+                confirmText={userToToggleStatus?.is_active === false ? "Aktifkan Akun" : "Nonaktifkan"}
+                cancelText="Batal"
+                isDanger={userToToggleStatus?.is_active !== false}
+                loading={isTogglingStatus}
+                onConfirm={executeToggleUserStatus}
+                onCancel={() => setUserToToggleStatus(null)}
+            />
 
             {/* MODAL KONFIRMASI HAPUS USER */}
             <ConfirmModal

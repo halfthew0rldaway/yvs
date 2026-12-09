@@ -12,6 +12,7 @@ router.post("/", userController.createUser);
 router.put("/:id", userController.updateUser);
 router.put("/:id/roles", userController.updateUserRoles);
 router.put("/:id/super-admin", userController.setSuperAdmin);
+router.patch("/:id/status", userController.toggleUserStatus);
 router.put("/:id/photo", uploadAvatar.single("foto_profile"), userController.uploadUserPhoto);
 router.delete("/:id", userController.deleteUser);
 

@@ -92,6 +92,13 @@ async function login(req, res) {
             return res.status(401).json({ message: "Username atau password salah" });
         }
 
+        if (user.is_active === false) {
+            return res.status(403).json({
+                message: "Akun ini telah dinonaktifkan (mantan staf). Hubungi Pimpinan/Super Admin.",
+                code: "ACCOUNT_DEACTIVATED"
+            });
+        }
+
         const valid = demoSession ? user.username === cleanId : await bcrypt.compare(password, user.password);
         if (!valid) {
             return res.status(401).json({ message: "Username atau password salah" });

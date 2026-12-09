@@ -15,6 +15,7 @@ router.get("/users", async (req, res, next) => {
     const users = await prisma.user.findMany({
       where: {
         id: { not: req.user.id },
+        is_active: true,
         ...(q ? { OR: [{ nama: { contains: q } }, { username: { contains: q } }] } : {})
       },
       select: {

@@ -77,6 +77,12 @@ async function main() {
             await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN IF NOT EXISTS foto_profile VARCHAR(255) NULL;`).catch(async () => {
                 await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN foto_profile VARCHAR(255) NULL;`).catch(() => {});
             });
+            await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN IF NOT EXISTS is_active TINYINT(1) NOT NULL DEFAULT 1;`).catch(async () => {
+                await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN is_active TINYINT(1) NOT NULL DEFAULT 1;`).catch(() => {});
+            });
+            await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN IF NOT EXISTS deactivated_at DATETIME NULL;`).catch(async () => {
+                await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN deactivated_at DATETIME NULL;`).catch(() => {});
+            });
         }
         for (const tbl of ["AttendanceRecord", "attendance_record", "attendancerecord"]) {
             await prisma.$executeRawUnsafe(`ALTER TABLE ${tbl} ADD COLUMN IF NOT EXISTS is_tugas_luar TINYINT(1) DEFAULT 0;`).catch(async () => {
