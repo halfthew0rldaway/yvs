@@ -623,51 +623,85 @@ export function getPrivacyProtocolForCategory(categoryOrJenis) {
         case "printer":
             return {
                 bongkarTitle: "Izin Bongkar Unit Printer",
+                bongkarShort: "Bongkar",
                 bongkarDesc: "Membuka casing, carriage, selang infus & komponen mekanik",
                 aksesTitle: "Izin Uji Cetak & Reset Counter",
+                aksesShort: "Uji Cetak",
                 aksesDesc: "Melakukan test print, head cleaning & reset EEPROM bila diperlukan",
                 backupTitle: "Konfirmasi Tinta & Part Bawaan",
+                backupShort: "Tinta & Part",
                 backupDesc: "Pelanggan memahami penggunaan tinta uji & status part bawaan",
+                supportsDataPriority: false,
                 batasanPlaceholder: "Contoh: Jangan reset counter tanpa konfirmasi, jangan kuras tabung tinta..."
             };
         case "storage_peripheral":
             return {
                 bongkarTitle: "Izin Buka Enclosure / Casing",
+                bongkarShort: "Enclosure",
                 bongkarDesc: "Membuka casing eksternal untuk inspeksi board & konektor SATA/USB",
                 aksesTitle: "Izin Scan & Baca Direktori",
+                aksesShort: "Baca Drive",
                 aksesDesc: "Membaca struktur partisi & verifikasi file hasil recovery",
                 backupTitle: "Konfirmasi Risiko Media Rusak",
+                backupShort: "Risiko Media",
                 backupDesc: "Pelanggan memahami kondisi health storage & prosedur penyelamatan data",
+                supportsDataPriority: true,
                 batasanPlaceholder: "Contoh: Prioritaskan folder Kerja & Foto 2025, jangan format drive..."
             };
         case "dvr":
             return {
                 bongkarTitle: "Izin Bongkar Casing DVR",
+                bongkarShort: "Bongkar",
                 bongkarDesc: "Membuka sasis unit untuk cek mainboard, CMOS & kabel SATA HDD",
                 aksesTitle: "Izin Akses Menu & Setting DVR",
+                aksesShort: "Akses DVR",
                 aksesDesc: "Masuk ke menu sistem DVR untuk cek channel, jaringan & rekaman",
                 backupTitle: "Konfirmasi Rekaman CCTV",
+                backupShort: "Rekaman CCTV",
                 backupDesc: "Pelanggan memahami status rekaman pada HDD & opsi reset password",
+                supportsDataPriority: true,
                 batasanPlaceholder: "Contoh: Jangan hapus rekaman tanggal tertentu, pertahankan IP statis..."
             };
         case "console":
             return {
                 bongkarTitle: "Izin Bongkar Konsol",
+                bongkarShort: "Bongkar",
                 bongkarDesc: "Membuka casing untuk pembersihan thermal, kipas & port HDMI",
                 aksesTitle: "Izin Uji Game & Sistem",
+                aksesShort: "Uji Konsol",
                 aksesDesc: "Menjalankan game & menu konsol untuk stress test suhu & stik",
                 backupTitle: "Konfirmasi Save Data & Akun",
+                backupShort: "Save Data",
                 backupDesc: "Pelanggan memahami status save data game & login akun konsol",
+                supportsDataPriority: true,
                 batasanPlaceholder: "Contoh: Jangan reset factory konsol, jaga akun PSN/Nintendo tetap ada..."
+            };
+        case "other":
+            return {
+                bongkarTitle: "Izin Bongkar Hardware",
+                bongkarShort: "Bongkar",
+                bongkarDesc: "Membuka casing unit untuk inspeksi modul daya, board & konektor",
+                aksesTitle: "Izin Uji Fungsi & Tegangan",
+                aksesShort: "Uji Fungsi",
+                aksesDesc: "Menyalakan unit untuk pengujian fungsi operasional & kestabilan tegangan",
+                backupTitle: "Konfirmasi Part Bawaan",
+                backupShort: "Part Bawaan",
+                backupDesc: "Pelanggan memahami kondisi komponen & kelengkapan fisik bawaan unit",
+                supportsDataPriority: false,
+                batasanPlaceholder: "Contoh: Jangan ganti part tanpa konfirmasi harga terlebih dahulu..."
             };
         default:
             return {
                 bongkarTitle: "Izin Bongkar Hardware",
+                bongkarShort: "Bongkar",
                 bongkarDesc: "Membuka casing & inspeksi motherboard / komponen internal",
-                aksesTitle: "Izin Akses OS",
+                aksesTitle: "Izin Akses OS / Testing",
+                aksesShort: "OS",
                 aksesDesc: "Login ke Windows/OS untuk pengetesan fungsi hardware & QC",
-                backupTitle: "Izin / Konfirmasi Backup",
+                backupTitle: "Konfirmasi Backup",
+                backupShort: "Backup",
                 backupDesc: "Pelanggan memahami status data & backup mandiri / persetujuan teknisi",
+                supportsDataPriority: true,
                 batasanPlaceholder: "Contoh: Jangan buka partisi D:/Kerja atau folder foto pribadi..."
             };
     }

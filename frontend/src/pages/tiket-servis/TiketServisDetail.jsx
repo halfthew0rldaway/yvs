@@ -16,7 +16,8 @@ import {
     getHardwareChecklistForCategory, 
     getQcChecklistForCategory, 
     getDeviceCategory,
-    getIntakePresetsForCategory
+    getIntakePresetsForCategory,
+    getPrivacyProtocolForCategory
 } from "../../utils/checklistItems";
 import SlaBadge, { SlaCountdownCard, SLA_PENGERJAAN_PACKAGES } from "../../components/SlaBadge";
 import DefectMapperModal, { DefectMapBadge } from "../../components/DefectMapperModal";
@@ -3030,6 +3031,10 @@ export default function TiketServisDetail() {
                 </div>
 
                 {/* Accordion 1: Protokol Layanan & Izin Unit (SOP) */}
+                {(() => {
+                    const sopProtocol = getPrivacyProtocolForCategory(tiket.perangkat?.jenis_perangkat);
+                    const sopIntakePresets = getIntakePresetsForCategory(tiket.perangkat?.jenis_perangkat);
+                    return (
                 <div className="detail-card">
                     <div
                         onClick={() => setIsSopOpen(!isSopOpen)}
@@ -3043,7 +3048,7 @@ export default function TiketServisDetail() {
                                 <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
                                     <h2 className="text-2xs xs:text-xs sm:text-sm font-bold text-slate-900 break-words">Protokol Layanan & Izin Unit</h2>
                                     <span className="bg-blue-50 text-blue-700 border border-blue-200 text-3xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap">
-                                        Standar Servis
+                                        {tiket.perangkat?.jenis_perangkat || "Standar Servis"}
                                     </span>
                                 </div>
                                 <p className="text-3xs xs:text-2xs sm:text-xs text-slate-500 mt-0.5 break-words">
@@ -3070,13 +3075,13 @@ export default function TiketServisDetail() {
                             <span className={`px-2 sm:px-2.5 py-1 rounded-md sm:rounded-lg text-3xs xs:text-2xs sm:text-xs font-semibold border ${
                                 tiket.izin_bongkar !== false ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-rose-50 text-rose-700 border-rose-200"
                             }`}>
-                                Bongkar: {tiket.izin_bongkar !== false ? "Diizinkan" : "Ditolak"}
+                                {sopProtocol.bongkarShort}: {tiket.izin_bongkar !== false ? "Diizinkan" : "Ditolak"}
                             </span>
 
                             <span className={`px-2 sm:px-2.5 py-1 rounded-md sm:rounded-lg text-3xs xs:text-2xs sm:text-xs font-semibold border ${
                                 tiket.izin_akses_os !== false ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-rose-50 text-rose-700 border-rose-200"
                             }`}>
-                                OS: {tiket.izin_akses_os !== false ? "Diizinkan" : "Ditolak"}
+                                {sopProtocol.aksesShort}: {tiket.izin_akses_os !== false ? "Diizinkan" : "Ditolak"}
                             </span>
 
                             {tiket.batasan_izin && (
@@ -3128,7 +3133,9 @@ export default function TiketServisDetail() {
                                                 className="w-full px-2.5 sm:px-3 py-2 sm:py-2.5 bg-white border border-slate-200 rounded-lg text-2xs xs:text-xs font-semibold text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all shadow-xs min-w-0"
                                             >
                                                 <option value="Standar">Standar (Reguler)</option>
-                                                <option value="Data Aman">Data Aman (Proteksi Data)</option>
+                                                {sopProtocol.supportsDataPriority && (
+                                                    <option value="Data Aman">Data Aman (Proteksi Data)</option>
+                                                )}
                                                 <option value="Cepat Selesai">Cepat Selesai (Mendesak)</option>
                                                 <option value="Biaya Hemat">Biaya Hemat (Ekonomis)</option>
                                             </select>
@@ -3158,7 +3165,7 @@ export default function TiketServisDetail() {
                                                 type="text"
                                                 value={sopSpesifikasiAwal}
                                                 onChange={(e) => setSopSpesifikasiAwal(e.target.value)}
-                                                placeholder="RAM, SSD, OS..."
+                                                placeholder={sopIntakePresets.spesifikasiPlaceholder}
                                                 className="w-full px-2.5 sm:px-3 py-2 sm:py-2.5 bg-white border border-slate-200 rounded-lg text-2xs xs:text-xs outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all text-slate-900 shadow-xs"
                                             />
                                         </div>
@@ -3176,7 +3183,7 @@ export default function TiketServisDetail() {
                                                 onChange={(e) => setSopIzinBongkar(e.target.checked)}
                                                 className="w-4 h-4 shrink-0 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500 cursor-pointer"
                                             />
-                                            <span className="break-words">Izin Bongkar Hardware</span>
+                                            <span className="break-words">{sopProtocol.bongkarTitle}</span>
                                         </label>
                                         <label className={`flex items-center gap-2 p-2.5 sm:p-3 rounded-lg border text-3xs xs:text-2xs sm:text-xs cursor-pointer select-none transition-all ${
                                             sopIzinAksesOs 
@@ -3189,7 +3196,7 @@ export default function TiketServisDetail() {
                                                 onChange={(e) => setSopIzinAksesOs(e.target.checked)}
                                                 className="w-4 h-4 shrink-0 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500 cursor-pointer"
                                             />
-                                            <span className="break-words">Izin Akses OS / Test</span>
+                                            <span className="break-words">{sopProtocol.aksesTitle}</span>
                                         </label>
                                         <label className={`flex items-center gap-2 p-2.5 sm:p-3 rounded-lg border text-3xs xs:text-2xs sm:text-xs cursor-pointer select-none transition-all ${
                                             sopIzinBackupMandiri 
@@ -3202,7 +3209,7 @@ export default function TiketServisDetail() {
                                                 onChange={(e) => setSopIzinBackupMandiri(e.target.checked)}
                                                 className="w-4 h-4 shrink-0 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500 cursor-pointer"
                                             />
-                                            <span className="break-words">Konfirmasi Backup</span>
+                                            <span className="break-words">{sopProtocol.backupTitle}</span>
                                         </label>
                                     </div>
 
@@ -3214,7 +3221,7 @@ export default function TiketServisDetail() {
                                             type="text"
                                             value={sopBatasanIzin}
                                             onChange={(e) => setSopBatasanIzin(e.target.value)}
-                                            placeholder="Batasan akses yang diminta pelanggan (opsional)..."
+                                            placeholder={sopProtocol.batasanPlaceholder}
                                             className="w-full px-2.5 sm:px-3 py-2 sm:py-2.5 bg-white border border-slate-200 rounded-lg text-2xs xs:text-xs outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all text-slate-900 shadow-xs"
                                         />
                                     </div>
@@ -3319,7 +3326,7 @@ export default function TiketServisDetail() {
                                             </div>
                                             <div className="space-y-2 text-3xs xs:text-2xs sm:text-xs">
                                                 <div className="flex items-center justify-between gap-2 py-0.5 min-w-0">
-                                                    <span className="text-slate-600 shrink-0">Bongkar Hardware:</span>
+                                                    <span className="text-slate-600 truncate">{sopProtocol.bongkarTitle}:</span>
                                                     <span className={`px-2 py-0.5 rounded text-2xs font-bold border shrink-0 whitespace-nowrap max-w-full truncate ${
                                                         tiket.izin_bongkar !== false ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-red-50 text-red-700 border-red-200"
                                                     }`}>
@@ -3327,7 +3334,7 @@ export default function TiketServisDetail() {
                                                     </span>
                                                 </div>
                                                 <div className="flex items-center justify-between gap-2 py-0.5 min-w-0">
-                                                    <span className="text-slate-600 shrink-0">Akses OS / Testing:</span>
+                                                    <span className="text-slate-600 truncate">{sopProtocol.aksesTitle}:</span>
                                                     <span className={`px-2 py-0.5 rounded text-2xs font-bold border shrink-0 whitespace-nowrap max-w-full truncate ${
                                                         tiket.izin_akses_os !== false ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-red-50 text-red-700 border-red-200"
                                                     }`}>
@@ -3335,7 +3342,7 @@ export default function TiketServisDetail() {
                                                     </span>
                                                 </div>
                                                 <div className="flex items-center justify-between gap-2 py-0.5 min-w-0">
-                                                    <span className="text-slate-600 shrink-0">Konfirmasi Backup:</span>
+                                                    <span className="text-slate-600 truncate">{sopProtocol.backupTitle}:</span>
                                                     <span className={`px-2 py-0.5 rounded text-2xs font-bold border shrink-0 whitespace-nowrap max-w-full truncate ${
                                                         tiket.izin_backup_mandiri !== false ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-amber-50 text-amber-700 border-amber-200"
                                                     }`}>
@@ -3358,6 +3365,8 @@ export default function TiketServisDetail() {
                         </div>
                     )}
                 </div>
+                    );
+                })()}
 
                 {/* Accordion 2: Rekam Medis & Riwayat Servis Unit Ini */}
                 <div className="detail-card">
