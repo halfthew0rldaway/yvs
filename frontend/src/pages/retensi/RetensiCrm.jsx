@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../../services/api";
+import PageHeader from "../../components/common/PageHeader";
 import { useAuth } from "../../hooks/useAuth";
 
 // Mapping tipe kepribadian ke nuansa warna & instruksi tone
@@ -389,29 +390,22 @@ export default function RetensiCrm() {
     return (
         <div className="space-y-6">
             {/* Header & Title */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <div className="flex items-center gap-2">
-                        <HeartHandshake className="w-6 h-6 text-blue-600" />
-                        <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Retensi & Layanan CRM</h1>
-                    </div>
-                    <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                        Pusat komunikasi pelanggan purna-servis, pengingat perawatan berkala, dan manajemen penumpukan unit selesai
-                    </p>
-                </div>
-                <div className="flex items-center gap-2.5">
+            <PageHeader
+                title="Retensi & Layanan CRM"
+                subtitle="Pusat komunikasi pelanggan purna-servis, pengingat perawatan berkala, dan manajemen penumpukan unit selesai"
+                actions={(
                     <button
                         type="button"
                         onClick={() => fetchAllData(true)}
                         disabled={refreshing}
-                        className="inline-flex items-center gap-2 px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-semibold transition-colors shadow-2xs"
+                        className="h-9 inline-flex items-center justify-center gap-1.5 px-3 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-semibold transition-colors shadow-2xs cursor-pointer whitespace-nowrap"
                         title="Segarkan data CRM"
                     >
                         <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${refreshing ? "animate-spin text-blue-600" : ""}`} />
                         <span>Segarkan</span>
                     </button>
-                </div>
-            </div>
+                )}
+            />
 
             {/* Quick Stat Cards / Navigation Switchers */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

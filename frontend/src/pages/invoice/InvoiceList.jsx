@@ -9,6 +9,7 @@ import TableLoadingState from "../../components/common/TableLoadingState";
 import { DocumentPrintService } from "../../services/documentPrintService";
 import { useAuth } from "../../hooks/useAuth";
 import FilterPopover from "../../components/FilterPopover";
+import PageHeader from "../../components/common/PageHeader";
 import { loadPersistedFilters, savePersistedFilters, subscribeFilterReset } from "../../utils/filterPersistence";
 
 function formatRupiah(num) {
@@ -132,29 +133,33 @@ export default function InvoiceList() {
     return (
         <div className="space-y-6">
             {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Data & Laporan Invoice</h1>
-                    <p className="text-xs sm:text-sm text-slate-500 mt-1">Rekapitulasi transaksi, pendapatan periodik, dan performa servis</p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                    {canReport && <button
-                        type="button"
-                        onClick={() => setIsReportModalOpen(true)}
-                        className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-sm font-semibold whitespace-nowrap shrink-0 transition-colors shadow-sm"
-                    >
-                        <FileText className="w-4 h-4 text-slate-300" />
-                        <span>Rekap Laporan Keuangan</span>
-                    </button>}
-                    {canManage && <Link
-                        to="/invoice/tambah"
-                        className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold whitespace-nowrap shrink-0 transition-colors shadow-sm"
-                    >
-                        <Plus className="w-4 h-4" />
-                        <span>Buat Invoice</span>
-                    </Link>}
-                </div>
-            </div>
+            <PageHeader
+                title="Data & Laporan Invoice"
+                subtitle="Rekapitulasi transaksi, pendapatan periodik, dan performa servis"
+                actions={(canReport || canManage) && (
+                    <>
+                        {canReport && (
+                            <button
+                                type="button"
+                                onClick={() => setIsReportModalOpen(true)}
+                                className="h-9 inline-flex items-center justify-center gap-1.5 px-3 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors shadow-xs cursor-pointer"
+                            >
+                                <FileText className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+                                <span>Rekap Laporan</span>
+                            </button>
+                        )}
+                        {canManage && (
+                            <Link
+                                to="/invoice/tambah"
+                                className="h-9 inline-flex items-center justify-center gap-1.5 px-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors shadow-xs"
+                            >
+                                <Plus className="w-4 h-4 shrink-0" />
+                                <span>Buat Invoice</span>
+                            </Link>
+                        )}
+                    </>
+                )}
+            />
 
             {/* Quick KPI Summary Cards */}
             {reportData && (

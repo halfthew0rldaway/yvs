@@ -28,6 +28,7 @@ import Pagination from "../../components/common/Pagination";
 import TableEmptyState from "../../components/common/TableEmptyState";
 import TableLoadingState from "../../components/common/TableLoadingState";
 import FilterPopover from "../../components/FilterPopover";
+import PageHeader from "../../components/common/PageHeader";
 import { normalizeExternalUrl, formatExternalHost } from "../../utils/urlUtils";
 import { loadPersistedFilters, savePersistedFilters, subscribeFilterReset } from "../../utils/filterPersistence";
 
@@ -212,42 +213,30 @@ export default function SupplierList() {
     }, [processedSuppliers]);
 
     return (
-        <div className="w-full space-y-5 pb-12">
+        <div className="w-full space-y-6 pb-12">
             {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
-                <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-11 h-11 rounded-2xl bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center shadow-2xs shrink-0">
-                        <Building2 className="w-5 h-5" />
-                    </div>
-                    <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight truncate">
-                                Direktori Supplier & Distributor
-                            </h1>
-                            <span className="px-2.5 py-0.5 bg-blue-50 text-blue-700 border border-blue-200 text-xs font-bold rounded-full whitespace-nowrap shrink-0 tabular-nums">
-                                {suppliers.length.toLocaleString("id-ID")} Mitra
-                            </span>
-                        </div>
-                        <p className="text-xs sm:text-sm text-slate-500 mt-0.5 truncate">
-                            Pusat data distributor resmi, kontak meja klaim RMA, alamat service center & toko online
-                        </p>
-                    </div>
-                </div>
-
-                {isAdmin && (
+            <PageHeader
+                title="Direktori Supplier & Distributor"
+                subtitle="Pusat data distributor resmi, kontak meja klaim RMA, alamat service center & toko online"
+                badge={(
+                    <span className="px-2.5 py-0.5 bg-blue-50 text-blue-700 border border-blue-200 text-2xs font-bold rounded-full whitespace-nowrap shrink-0 tabular-nums">
+                        {suppliers.length.toLocaleString("id-ID")} Mitra
+                    </span>
+                )}
+                actions={isAdmin && (
                     <button
                         type="button"
                         onClick={() => {
                             setSelectedSupplier(null);
                             setIsModalOpen(true);
                         }}
-                        className="h-9 px-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer self-start sm:self-auto shrink-0 whitespace-nowrap"
+                        className="h-9 px-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
                     >
                         <Plus className="w-4 h-4 shrink-0" />
                         <span>Tambah Distributor</span>
                     </button>
                 )}
-            </div>
+            />
 
             {/* Uniform Quick Metrics */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">

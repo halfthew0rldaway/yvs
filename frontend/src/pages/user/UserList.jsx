@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import api from "../../services/api";
+import PageHeader from "../../components/common/PageHeader";
 import { useAuth } from "../../hooks/useAuth";
 import { toast } from "react-hot-toast";
 import {
@@ -335,19 +336,20 @@ export default function UserList() {
     return (
         <div className="space-y-6">
             {/* Page Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Manajemen Staf & Performa</h1>
-                    <p className="text-xs sm:text-sm text-slate-500 mt-1">Kelola akun staf, teknisi, dan pantau indikator kinerja (KPI)</p>
-                </div>
-                <button
-                    onClick={handleOpenCreateModal}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition-colors shadow-sm"
-                >
-                    <Plus className="w-4 h-4" />
-                    <span>Tambah User</span>
-                </button>
-            </div>
+            <PageHeader
+                title="Manajemen Staf & Performa"
+                subtitle="Kelola akun staf, teknisi, dan pantau indikator kinerja (KPI)"
+                actions={(
+                    <button
+                        type="button"
+                        onClick={handleOpenCreateModal}
+                        className="h-9 inline-flex items-center justify-center gap-1.5 px-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold transition-colors shadow-xs cursor-pointer whitespace-nowrap"
+                    >
+                        <Plus className="w-4 h-4 shrink-0" />
+                        <span>Tambah User</span>
+                    </button>
+                )}
+            />
 
             {/* Metrics Overview Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

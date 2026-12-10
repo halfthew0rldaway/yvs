@@ -37,6 +37,7 @@ import ApplicantDetailModal from "./ApplicantDetailModal";
 import HireApplicantModal from "./HireApplicantModal";
 import ShareJobModal from "./ShareJobModal";
 import FilterPopover from "../../components/FilterPopover";
+import PageHeader from "../../components/common/PageHeader";
 import { loadPersistedFilters, savePersistedFilters, subscribeFilterReset } from "../../utils/filterPersistence";
 import { RECRUITMENT_SOURCES } from "./jobPresets";
 import { formatInterview, safeRecruitmentUrl } from "./recruitmentUtils";
@@ -227,49 +228,37 @@ export default function RecruitmentDashboard() {
         <div className="space-y-6">
             
             {/* Page Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-xs">
-                <div className="flex items-center gap-3.5">
-                    <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shadow-xs shrink-0">
-                        <Users className="w-6 h-6" />
-                    </div>
-                    <div>
-                        <div className="flex items-center gap-2">
-                            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-                                Pusat Rekrutmen & Seleksi Tim
-                            </h1>
-                            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                                KEOS Standard
-                            </span>
-                        </div>
-                        <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                            Pipeline seleksi teknisi & staf berdasarkan standar Position Design, Uji Logika Troubleshooting, dan Pelacakan Saluran Pelamar.
-                        </p>
-                    </div>
-                </div>
-
-                {isAdmin && (
-                <div className="flex items-center gap-2 flex-wrap">
-                    <button
-                        type="button"
-                        onClick={() => setIsAddApplicantOpen(true)}
-                        disabled={!jobs.some(job => job.status === "Aktif")}
-                        title={jobs.some(job => job.status === "Aktif") ? undefined : "Aktifkan lowongan terlebih dahulu"}
-                        className="disabled:opacity-50 disabled:cursor-not-allowed px-3.5 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl text-xs font-semibold shadow-2xs flex items-center gap-2 transition-colors cursor-pointer w-full sm:w-auto justify-center"
-                    >
-                        <UserPlus className="w-4 h-4 text-slate-600" />
-                        <span>Catat Pelamar Baru</span>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => navigate("/recruitment/jobs/tambah")}
-                        className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-xs flex items-center gap-2 transition-colors cursor-pointer w-full sm:w-auto justify-center"
-                    >
-                        <Plus className="w-4 h-4" />
-                        <span>Buka Lowongan Baru</span>
-                    </button>
-                </div>
+            <PageHeader
+                title="Pusat Rekrutmen & Seleksi Tim"
+                subtitle="Pipeline seleksi teknisi & staf berdasarkan standar Position Design, Uji Logika Troubleshooting, dan Pelacakan Saluran Pelamar"
+                badge={(
+                    <span className="px-2.5 py-0.5 rounded-full text-2xs font-bold bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap shrink-0">
+                        KEOS Standard
+                    </span>
                 )}
-            </div>
+                actions={isAdmin && (
+                    <>
+                        <button
+                            type="button"
+                            onClick={() => setIsAddApplicantOpen(true)}
+                            disabled={!jobs.some(job => job.status === "Aktif")}
+                            title={jobs.some(job => job.status === "Aktif") ? undefined : "Aktifkan lowongan terlebih dahulu"}
+                            className="h-9 disabled:opacity-50 disabled:cursor-not-allowed px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl text-xs font-semibold shadow-2xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                            <UserPlus className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                            <span>Catat Pelamar</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => navigate("/recruitment/jobs/tambah")}
+                            className="h-9 px-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                            <Plus className="w-4 h-4 shrink-0" />
+                            <span>Buka Lowongan</span>
+                        </button>
+                    </>
+                )}
+            />
 
             {/* Quick Metrics Cards */}
             {statsError ? (

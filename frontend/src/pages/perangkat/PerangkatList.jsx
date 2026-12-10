@@ -11,6 +11,7 @@ import TableContainer from "../../components/common/TableContainer";
 import Pagination from "../../components/common/Pagination";
 import TableEmptyState from "../../components/common/TableEmptyState";
 import TableLoadingState from "../../components/common/TableLoadingState";
+import PageHeader from "../../components/common/PageHeader";
 
 export default function PerangkatList() {
     const { hasPermission } = useAuth();
@@ -115,19 +116,19 @@ export default function PerangkatList() {
     return (
         <div className="space-y-6">
             {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Data Perangkat</h1>
-                    <p className="text-xs sm:text-sm text-slate-500 mt-1">Daftar perangkat beserta riwayat & rekam medis servis</p>
-                </div>
-                {canManage && <Link
-                    to="/perangkat/tambah"
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition-colors shadow-sm shrink-0"
-                >
-                    <Plus className="w-4 h-4" />
-                    <span>Tambah Perangkat</span>
-                </Link>}
-            </div>
+            <PageHeader
+                title="Data Perangkat"
+                subtitle="Daftar perangkat beserta riwayat & rekam medis servis"
+                actions={canManage && (
+                    <Link
+                        to="/perangkat/tambah"
+                        className="h-9 inline-flex items-center justify-center gap-1.5 px-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold transition-colors shadow-xs shrink-0 whitespace-nowrap"
+                    >
+                        <Plus className="w-4 h-4 shrink-0" />
+                        <span>Tambah Perangkat</span>
+                    </Link>
+                )}
+            />
 
             {/* Filter & Search Bar */}
             <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-col sm:flex-row gap-3">

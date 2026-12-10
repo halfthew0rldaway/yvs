@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import api from "../../services/api";
+import PageHeader from "../../components/common/PageHeader";
 import { useAuth } from "../../hooks/useAuth";
 import toast from "react-hot-toast";
 import {
@@ -400,54 +401,48 @@ export default function DatabaseManagement() {
     return (
         <div className="w-full space-y-6 pb-12">
             {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <div className="flex items-center gap-2.5">
-                        <div className="p-2 bg-slate-900 text-white rounded-xl shadow-xs">
-                            <Database className="w-5 h-5 text-emerald-400" />
-                        </div>
-                        <div>
-                            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Manajemen & Cadangan Database</h1>
-                            <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                                Pusat ekspor data, cadangan terenkripsi, dan pemantauan kapasitas penyimpanan sistem
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2.5">
-                    {canMaintain && <button
-                        type="button"
-                        onClick={() => handleNormalize()}
-                        disabled={isNormalizing}
-                        className="inline-flex items-center gap-2 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer disabled:opacity-50"
-                        title="Menstandarisasi merek (ASUS, HP, Lenovo), nomor WhatsApp (08...), dan serial number tanpa merusak relasi data"
-                    >
-                        <ShieldCheck className={`w-3.5 h-3.5 ${isNormalizing ? "animate-spin" : ""}`} />
-                        <span>{isNormalizing ? "Menormalisasi..." : "Normalisasi & Rapihkan Data"}</span>
-                    </button>}
-                    {user?.is_super_admin && <button
-                        type="button"
-                        onClick={handleSeedDummy}
-                        disabled={isSeeding}
-                        className="inline-flex items-center gap-2 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer disabled:opacity-50"
-                        title="Menambahkan data dummy realistis (pelanggan, perangkat, tiket, invoice, rma, loaner) tanpa menghapus data lama"
-                    >
-                        <Sparkles className={`w-3.5 h-3.5 ${isSeeding ? "animate-spin" : ""}`} />
-                        <span>{isSeeding ? "Menyuntikkan Data..." : "+ Tambah Data Dummy Realistis"}</span>
-                    </button>}
-                    <button
-                        type="button"
-                        onClick={fetchStats}
-                        disabled={loadingStats}
-                        className="inline-flex items-center gap-2 px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-all shadow-2xs cursor-pointer"
-                        title="Perbarui metrik kapasitas"
-                    >
-                        <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${loadingStats ? "animate-spin" : ""}`} />
-                        <span>Refresh Metrik</span>
-                    </button>
-                </div>
-            </div>
+            <PageHeader
+                title="Manajemen & Cadangan Database"
+                subtitle="Pusat ekspor data, cadangan terenkripsi, dan pemantauan kapasitas penyimpanan sistem"
+                actions={(
+                    <>
+                        {canMaintain && (
+                            <button
+                                type="button"
+                                onClick={() => handleNormalize()}
+                                disabled={isNormalizing}
+                                className="h-9 inline-flex items-center justify-center gap-1.5 px-3 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white rounded-xl text-xs font-semibold transition-all shadow-xs cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                                title="Menstandarisasi merek (ASUS, HP, Lenovo), nomor WhatsApp (08...), dan serial number tanpa merusak relasi data"
+                            >
+                                <ShieldCheck className={`w-3.5 h-3.5 shrink-0 ${isNormalizing ? "animate-spin" : ""}`} />
+                                <span>{isNormalizing ? "Menormalisasi..." : "Normalisasi Data"}</span>
+                            </button>
+                        )}
+                        {user?.is_super_admin && (
+                            <button
+                                type="button"
+                                onClick={handleSeedDummy}
+                                disabled={isSeeding}
+                                className="h-9 inline-flex items-center justify-center gap-1.5 px-3 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-xl text-xs font-semibold transition-all shadow-xs cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                                title="Menambahkan data dummy realistis (pelanggan, perangkat, tiket, invoice, rma, loaner) tanpa menghapus data lama"
+                            >
+                                <Sparkles className={`w-3.5 h-3.5 shrink-0 ${isSeeding ? "animate-spin" : ""}`} />
+                                <span>{isSeeding ? "Menyuntikkan..." : "Tambah Data Dummy"}</span>
+                            </button>
+                        )}
+                        <button
+                            type="button"
+                            onClick={fetchStats}
+                            disabled={loadingStats}
+                            className="h-9 inline-flex items-center justify-center gap-1.5 px-3 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-all shadow-2xs cursor-pointer whitespace-nowrap"
+                            title="Perbarui metrik kapasitas"
+                        >
+                            <RefreshCw className={`w-3.5 h-3.5 text-slate-500 shrink-0 ${loadingStats ? "animate-spin" : ""}`} />
+                            <span>Refresh</span>
+                        </button>
+                    </>
+                )}
+            />
 
             {/* Top Stat Cards (Storage & Health) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

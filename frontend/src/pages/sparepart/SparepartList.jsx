@@ -13,6 +13,7 @@ import RestockManifestModal from "../../components/RestockManifestModal";
 import SparepartQrModal from "../../components/SparepartQrModal";
 import CameraScannerModal from "../../components/CameraScannerModal";
 import FilterPopover from "../../components/FilterPopover";
+import PageHeader from "../../components/common/PageHeader";
 import { loadPersistedFilters, savePersistedFilters, subscribeFilterReset } from "../../utils/filterPersistence";
 
 function formatRupiah(num) {
@@ -562,13 +563,11 @@ export default function SparepartList() {
 
     return (
         <div className="space-y-6">
-            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5">
-                <div className="min-w-0">
-                    <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Manajemen Sparepart & Logistik</h1>
-                    <p className="text-xs sm:text-sm text-slate-500 mt-1">Kelola stok, harga modal (HPP), quick restock, dan audit pemakaian suku cadang</p>
-                </div>
-                {(isAdmin || canViewRma) && (
-                    <div className="flex flex-wrap items-center xl:justify-end gap-2 shrink-0">
+            <PageHeader
+                title="Manajemen Sparepart & Logistik"
+                subtitle="Kelola stok, harga modal (HPP), quick restock, dan audit pemakaian suku cadang"
+                actions={(isAdmin || canViewRma) && (
+                    <>
                         {isAdmin && (
                             <>
                                 <button
@@ -615,9 +614,9 @@ export default function SparepartList() {
                                 <span>Tambah Sparepart</span>
                             </Link>
                         )}
-                    </div>
+                    </>
                 )}
-            </div>
+            />
 
             {/* Inventory Valuation & KPI Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">

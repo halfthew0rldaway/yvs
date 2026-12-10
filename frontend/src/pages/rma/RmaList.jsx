@@ -37,6 +37,7 @@ import Pagination from "../../components/common/Pagination";
 import TableEmptyState from "../../components/common/TableEmptyState";
 import TableLoadingState from "../../components/common/TableLoadingState";
 import ConfirmModal from "../../components/ConfirmModal";
+import PageHeader from "../../components/common/PageHeader";
 
 function formatRupiah(num) {
     return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0 }).format(num || 0);
@@ -217,29 +218,24 @@ export default function RmaList() {
     return (
         <div className="w-full space-y-6 pb-12">
             {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <div className="flex items-center gap-2">
-                        <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Klaim Garansi Distributor (RMA)</h1>
-                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap shrink-0 w-fit max-w-max">
-                            Supplier RMA Tracker
-                        </span>
-                    </div>
-                    <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                        Pusat pencatatan retur suku cadang cacat ke distributor resmi, pelacakan garansi nota end-user, serta bantuan klaim lifetime.
-                    </p>
-                </div>
-
-                <div className="flex items-center gap-2.5">
+            <PageHeader
+                title="Klaim Garansi Distributor (RMA)"
+                subtitle="Pusat pencatatan retur suku cadang cacat ke distributor resmi, pelacakan garansi nota end-user, serta bantuan klaim lifetime"
+                badge={(
+                    <span className="px-2.5 py-0.5 rounded-full text-2xs font-bold bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap shrink-0">
+                        Supplier RMA Tracker
+                    </span>
+                )}
+                actions={(
                     <Link
                         to="/rma/tambah"
-                        className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm shadow-blue-600/20 transition-all cursor-pointer whitespace-nowrap shrink-0"
+                        className="h-9 inline-flex items-center justify-center gap-1.5 px-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
-                        <Plus className="w-4 h-4" />
-                        <span>Ajukan Klaim RMA Baru</span>
+                        <Plus className="w-4 h-4 shrink-0" />
+                        <span>Ajukan Klaim RMA</span>
                     </Link>
-                </div>
-            </div>
+                )}
+            />
 
             {/* Metrics Overview Cards */}
             <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">

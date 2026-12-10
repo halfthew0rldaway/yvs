@@ -35,6 +35,7 @@ import Pagination from "../../components/common/Pagination";
 import TableEmptyState from "../../components/common/TableEmptyState";
 import TableLoadingState from "../../components/common/TableLoadingState";
 import ConfirmModal from "../../components/ConfirmModal";
+import PageHeader from "../../components/common/PageHeader";
 
 function formatRupiah(num) {
     return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0 }).format(num || 0);
@@ -393,49 +394,32 @@ export default function LoanerList() {
         <>
         <div className="space-y-6 pb-12">
             {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <div className="flex items-center gap-3">
-                        <div className="p-2.5 bg-blue-50 border border-blue-100 rounded-xl text-blue-600 shadow-2xs">
-                            <Laptop className="w-6 h-6" />
-                        </div>
-                        <div>
-                            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-                                Unit Pinjaman (Loaner Devices)
-                            </h1>
-                            <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                                Manajemen inventori laptop/gadget cadangan untuk dipinjamkan ke pelanggan selama servis berjalan
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-                <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
-                    {isAdmin && (
+            <PageHeader
+                title="Unit Pinjaman (Loaner)"
+                subtitle="Manajemen inventori laptop/gadget cadangan untuk dipinjamkan ke pelanggan selama servis berjalan"
+                actions={isAdmin && (
+                    <>
                         <button
                             type="button"
                             onClick={handleOpenAddDevice}
-                            className="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-xs cursor-pointer"
+                            className="h-9 inline-flex items-center justify-center gap-1.5 px-3 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-semibold transition-all shadow-2xs cursor-pointer whitespace-nowrap"
                         >
-                            <Plus className="w-4 h-4 text-blue-600" />
-                            <span>Tambah Unit Baru</span>
+                            <Plus className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                            <span>Tambah Unit</span>
                         </button>
-                    )}
-
-                    {isAdmin && (
                         <button
                             type="button"
                             onClick={() => handleOpenLoanModal()}
                             disabled={deviceStats.tersedia === 0}
-                            className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs sm:text-sm font-bold transition-all shadow-md shadow-blue-600/20 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                            className="h-9 inline-flex items-center justify-center gap-1.5 px-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold transition-all shadow-xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
                             title={deviceStats.tersedia === 0 ? "Tidak ada unit tersedia" : "Pinjamkan unit ke customer"}
                         >
-                            <Layers className="w-4 h-4" />
-                            <span>Pinjamkan Unit Cadangan</span>
+                            <Layers className="w-3.5 h-3.5 shrink-0" />
+                            <span>Pinjamkan Unit</span>
                         </button>
-                    )}
-                </div>
-            </div>
+                    </>
+                )}
+            />
 
             {/* KPI Stat Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

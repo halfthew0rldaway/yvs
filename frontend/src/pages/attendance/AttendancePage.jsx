@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useAuth } from "../../hooks/useAuth";
 import api from "../../services/api";
+import PageHeader from "../../components/common/PageHeader";
 import toast from "react-hot-toast";
 import {
     Clock,
@@ -1428,38 +1429,24 @@ export default function AttendancePage() {
     };
 
     return (
-        <div className="space-y-4 sm:space-y-4.5 w-full pb-10">
-            {/* Top Header Card */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-2xs">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs shrink-0">
-                            <Clock className="w-5 h-5 stroke-[2.5]" />
-                        </div>
-                        <div>
-                            <h1 className="text-lg sm:text-xl font-bold text-slate-800">Presensi & Kehadiran Tim</h1>
-                            <p className="text-xs text-slate-500 font-medium">
-                                Sistem absensi berbasis webcam live selfie, GPS geofencing radius, dan rekapitulasi payroll.
-                            </p>
-                        </div>
+        <div className="space-y-6 w-full pb-10">
+            {/* Page Header */}
+            <PageHeader
+                title="Presensi & Kehadiran Tim"
+                subtitle="Sistem absensi berbasis webcam live selfie, GPS geofencing radius, dan rekapitulasi payroll"
+                actions={(
+                    <div className="inline-flex items-center gap-2 h-9 bg-white border border-slate-200 px-3 rounded-xl shadow-2xs">
+                        <Clock className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                        <span className="text-xs font-bold text-slate-800 tabular-nums whitespace-nowrap">
+                            {currentTime.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" })} WIB
+                        </span>
                     </div>
+                )}
+            />
 
-                    {/* Live Digital Clock Badge */}
-                    <div className="flex items-center gap-2.5 self-start sm:self-auto bg-slate-50 border border-slate-200/80 px-3.5 py-2 rounded-xl">
-                        <Clock className="w-4 h-4 text-blue-600 shrink-0" />
-                        <div>
-                            <div className="text-xs font-black text-slate-800 tabular-nums">
-                                {currentTime.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" })} WIB
-                            </div>
-                            <div className="text-3xs text-slate-400 font-semibold">
-                                {currentTime.toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Tab Navigation Navigation Pill */}
-                <div className="attendance-tabs grid grid-cols-2 items-stretch gap-1.5 pt-4 mt-2 border-t border-slate-100 sm:flex sm:flex-nowrap sm:items-center sm:overflow-x-auto sm:no-scrollbar">
+            {/* Tab Navigation Bar */}
+            <div className="bg-white rounded-2xl border border-slate-200/90 p-2 sm:p-2.5 shadow-2xs">
+                <div className="attendance-tabs grid grid-cols-2 items-stretch gap-1.5 sm:flex sm:flex-nowrap sm:items-center sm:overflow-x-auto sm:no-scrollbar">
                     {canSelfAttend && <>
                     <button
                         onClick={() => setActiveTab("today")}

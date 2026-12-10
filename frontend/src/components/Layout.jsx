@@ -797,12 +797,13 @@ export default function Layout({ children }) {
                                 {location.pathname.startsWith("/wiki") && "SOP & Wiki"}
                                 {location.pathname.startsWith("/recruitment") && "Rekrutmen"}
                                 {location.pathname.startsWith("/users") && "User"}
+                                {location.pathname.startsWith("/roles") && "Peran & Akses"}
                                 {location.pathname.startsWith("/database") && "Database"}
                                 {location.pathname.startsWith("/audit-log") && "Audit Log"}
                                 {location.pathname.startsWith("/attendance") && "Presensi"}
                                 {location.pathname.startsWith("/chat") && "Chat Tim"}
                                 {location.pathname.startsWith("/profile") && "Profil"}
-                                {!["/dashboard", "/customer", "/perangkat", "/tiket-servis", "/loaner", "/retensi", "/marketing", "/sparepart", "/rma", "/supplier", "/invoice", "/wiki", "/recruitment", "/users", "/database", "/audit-log", "/attendance", "/chat", "/profile"].some(p => location.pathname.startsWith(p)) && "YVS Computer"}
+                                {!["/dashboard", "/customer", "/perangkat", "/tiket-servis", "/loaner", "/retensi", "/marketing", "/sparepart", "/rma", "/supplier", "/invoice", "/wiki", "/recruitment", "/users", "/roles", "/database", "/audit-log", "/attendance", "/chat", "/profile"].some(p => location.pathname.startsWith(p)) && "YVS Computer"}
                             </span>
                         </div>
 
@@ -825,12 +826,13 @@ export default function Layout({ children }) {
                                 {location.pathname.startsWith("/wiki") && "Pusat SOP & Knowledge Base"}
                                 {location.pathname.startsWith("/recruitment") && "Pusat Rekrutmen Tim"}
                                 {location.pathname.startsWith("/users") && "User & Performa"}
+                                {location.pathname.startsWith("/roles") && "Peran & Hak Akses"}
                                 {location.pathname.startsWith("/database") && "Cadangan Database"}
                                 {location.pathname.startsWith("/audit-log") && "Log Audit Aktivitas (Anti-Fraud)"}
                                 {location.pathname.startsWith("/attendance") && "Presensi & Absensi Karyawan"}
                                 {location.pathname.startsWith("/chat") && "Chat Internal Tim"}
                                 {location.pathname.startsWith("/profile") && "Profil Akun"}
-                                {!["/dashboard", "/customer", "/perangkat", "/tiket-servis", "/loaner", "/retensi", "/marketing", "/sparepart", "/rma", "/supplier", "/invoice", "/wiki", "/recruitment", "/users", "/database", "/audit-log", "/attendance", "/chat", "/profile"].some(p => location.pathname.startsWith(p)) && "YVS Computer"}
+                                {!["/dashboard", "/customer", "/perangkat", "/tiket-servis", "/loaner", "/retensi", "/marketing", "/sparepart", "/rma", "/supplier", "/invoice", "/wiki", "/recruitment", "/users", "/roles", "/database", "/audit-log", "/attendance", "/chat", "/profile"].some(p => location.pathname.startsWith(p)) && "YVS Computer"}
                             </span>
                         </div>
                     </div>

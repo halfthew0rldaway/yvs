@@ -33,6 +33,7 @@ import {
     MapPin
 } from "lucide-react";
 import api from "../../services/api";
+import PageHeader from "../../components/common/PageHeader";
 import TableContainer from "../../components/common/TableContainer";
 import Pagination from "../../components/common/Pagination";
 import TableEmptyState from "../../components/common/TableEmptyState";
@@ -337,57 +338,50 @@ export default function AuditLogList() {
     }, [stats.topUsers]);
 
     return (
-        <div className="space-y-4">
+        <div className="space-y-6">
             {/* Header: Title, Subtitle, & Quick Actions */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
-                <div className="flex items-center gap-3">
-                    <div className="p-2.5 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl shrink-0">
-                        <ShieldAlert className="w-5 h-5 text-rose-600" />
-                    </div>
-                    <div>
-                        <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">
-                            Log Audit Aktivitas (Anti-Fraud)
-                        </h1>
-                        <p className="text-xs text-slate-500 mt-0.5">
-                            Rekam jejak seluruh mutasi data sensitif, revisi ACC, klaim garansi, invoice, dan master data
-                        </p>
-                    </div>
-                </div>
-
-                <div className="flex items-center gap-2 flex-wrap self-end sm:self-auto">
-                    <button
-                        type="button"
-                        onClick={fetchLogs}
-                        disabled={loading}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl text-xs font-semibold transition-all shadow-2xs cursor-pointer disabled:opacity-50"
-                        title="Segarkan Log"
-                    >
-                        <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${loading ? "animate-spin" : ""}`} />
-                        <span>Segarkan</span>
-                    </button>
-                    
-                    <button
-                        type="button"
-                        onClick={() => setShowCleanupModal(true)}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-200 rounded-xl text-xs font-semibold transition-all shadow-2xs cursor-pointer"
-                        title="Pembersihan riwayat log aktivitas lama"
-                    >
-                        <Trash2 className="w-3.5 h-3.5 text-rose-500" />
-                        <span>Pembersihan</span>
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={handleExportExcel}
-                        disabled={isExporting || totalItems === 0}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer disabled:opacity-50"
-                        title="Unduh Laporan Audit ke Excel (.xlsx)"
-                    >
-                        <Download className="w-3.5 h-3.5 shrink-0" />
-                        <span>{isExporting ? "Mengekspor..." : "Ekspor Excel"}</span>
-                    </button>
-                </div>
-            </div>
+            <PageHeader
+                title="Log Audit Aktivitas"
+                subtitle="Rekam jejak seluruh mutasi data sensitif, revisi ACC, klaim garansi, invoice, dan master data"
+                badge={(
+                    <span className="px-2.5 py-0.5 rounded-full text-2xs font-bold bg-rose-50 text-rose-700 border border-rose-200 whitespace-nowrap shrink-0">
+                        Anti-Fraud
+                    </span>
+                )}
+                actions={(
+                    <>
+                        <button
+                            type="button"
+                            onClick={fetchLogs}
+                            disabled={loading}
+                            className="h-9 inline-flex items-center justify-center gap-1.5 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl text-xs font-semibold transition-all shadow-2xs cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                            title="Segarkan Log"
+                        >
+                            <RefreshCw className={`w-3.5 h-3.5 text-slate-500 shrink-0 ${loading ? "animate-spin" : ""}`} />
+                            <span>Segarkan</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setShowCleanupModal(true)}
+                            className="h-9 inline-flex items-center justify-center gap-1.5 px-3 bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-200 rounded-xl text-xs font-semibold transition-all shadow-2xs cursor-pointer whitespace-nowrap"
+                            title="Pembersihan riwayat log aktivitas lama"
+                        >
+                            <Trash2 className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                            <span>Pembersihan</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleExportExcel}
+                            disabled={isExporting || totalItems === 0}
+                            className="h-9 inline-flex items-center justify-center gap-1.5 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold transition-all shadow-xs cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                            title="Unduh Laporan Audit ke Excel (.xlsx)"
+                        >
+                            <Download className="w-3.5 h-3.5 shrink-0" />
+                            <span>{isExporting ? "Mengekspor..." : "Ekspor Excel"}</span>
+                        </button>
+                    </>
+                )}
+            />
 
             {/* 4 Statistics Metric Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">

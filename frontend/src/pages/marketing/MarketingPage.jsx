@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import toast from "react-hot-toast";
 import api from "../../services/api";
+import PageHeader from "../../components/common/PageHeader";
 import { useAuth } from "../../hooks/useAuth";
 import useRealtimeEvent from "../../hooks/useRealtime";
 import CustomSelect from "../../components/common/CustomSelect";
@@ -396,33 +397,23 @@ export default function MarketingPage() {
     }, [promotions]);
 
     return (
-        <div className="w-full max-w-full min-w-0 space-y-4 sm:space-y-5 pb-10">
+        <div className="w-full max-w-full min-w-0 space-y-6 pb-10">
             {/* Page Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
-                <div className="min-w-0">
-                    <h1 className="page-title flex items-center gap-2.5">
-                        <span className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-2xs shrink-0">
-                            <Megaphone className="w-5 h-5" />
-                        </span>
-                        <span className="truncate">Marketing &amp; Promosi</span>
-                    </h1>
-                    <p className="page-subtitle">
-                        Kelola penawaran diskon resmi, catatan kampanye, daftar outreach, dan hasil penukaran invoice.
-                    </p>
-                </div>
-
-                {canManage && (
-                    <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
+            <PageHeader
+                title="Marketing & Promosi"
+                subtitle="Kelola penawaran diskon resmi, catatan kampanye, daftar outreach, dan hasil penukaran invoice"
+                actions={canManage && (
+                    <>
                         <button
                             type="button"
                             onClick={() => {
                                 setEditingCampaign(null);
                                 setIsCampaignModalOpen(true);
                             }}
-                            className="btn-secondary min-h-[40px] px-3 sm:px-4 text-[13px] sm:text-sm flex items-center justify-center gap-1.5 min-w-0"
+                            className="h-9 inline-flex items-center justify-center gap-1.5 px-3 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-semibold transition-all shadow-2xs cursor-pointer whitespace-nowrap"
                         >
-                            <NotebookPen className="w-4 h-4 text-amber-600 shrink-0" />
-                            <span className="truncate">Catat Kampanye</span>
+                            <NotebookPen className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                            <span>Catat Kampanye</span>
                         </button>
                         <button
                             type="button"
@@ -430,14 +421,14 @@ export default function MarketingPage() {
                                 setEditingPromo(null);
                                 setIsFormModalOpen(true);
                             }}
-                            className="btn-primary min-h-[40px] px-3 sm:px-4 text-[13px] sm:text-sm flex items-center justify-center gap-1.5 min-w-0"
+                            className="h-9 inline-flex items-center justify-center gap-1.5 px-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold transition-colors shadow-xs cursor-pointer whitespace-nowrap"
                         >
                             <Plus className="w-4 h-4 shrink-0" />
-                            <span className="truncate">Buat Promo</span>
+                            <span>Buat Promo</span>
                         </button>
-                    </div>
+                    </>
                 )}
-            </div>
+            />
 
             {/* Mobile-First Balanced Tabs (2x2 Grid on Mobile, Inline Row on >= sm) */}
             <div className="grid grid-cols-2 sm:inline-flex sm:flex-wrap items-center gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200/80 w-full sm:w-auto">

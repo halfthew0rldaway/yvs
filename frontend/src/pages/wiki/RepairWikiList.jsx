@@ -21,6 +21,7 @@ import {
     Check 
 } from "lucide-react";
 import api from "../../services/api";
+import PageHeader from "../../components/common/PageHeader";
 import { useAuth } from "../../hooks/useAuth";
 import toast from "react-hot-toast";
 import RepairWikiModal from "./RepairWikiModal";
@@ -241,58 +242,44 @@ export default function RepairWikiList() {
         <div className="space-y-6">
             
             {/* Page Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-xs">
-                <div className="flex items-center gap-3.5">
-                    <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shadow-xs shrink-0">
-                        {mainTab === "sop" ? <ShieldCheck className="w-6 h-6" /> : <BookOpen className="w-6 h-6" />}
-                    </div>
-                    <div>
-                        <div className="flex items-center gap-2">
-                            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-                                Pusat SOP & Knowledge Base
-                            </h1>
-                            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap shrink-0 w-fit max-w-max">
-                                KEOS Standard
-                            </span>
-                        </div>
-                        <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                            Pusat panduan operasional standar & basis pengetahuan teknis workshop YVS Computer.
-                        </p>
-                    </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                    {mainTab === "sop" ? (
-                        canManageSop && (
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setSopToEdit(null);
-                                    setIsSopFormOpen(true);
-                                }}
-                                className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-xs flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 w-fit max-w-max"
-                            >
-                                <Plus className="w-4 h-4 shrink-0" />
-                                <span className="whitespace-nowrap">Tulis SOP Baru</span>
-                            </button>
-                        )
-                    ) : (
-                        (canManageWiki || canContributeWiki) && (
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setWikiToEdit(null);
-                                    setIsCreateWikiOpen(true);
-                                }}
-                                className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-xs flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 w-fit max-w-max"
-                            >
-                                <Plus className="w-4 h-4 shrink-0" />
-                                <span className="whitespace-nowrap">{canManageWiki ? "Tulis Kasus Hardware" : "Usulkan Kasus Wiki"}</span>
-                            </button>
-                        )
-                    )}
-                </div>
-            </div>
+            <PageHeader
+                title="Pusat SOP & Knowledge Base"
+                subtitle="Pusat panduan operasional standar & basis pengetahuan teknis workshop YVS Computer"
+                badge={(
+                    <span className="px-2.5 py-0.5 rounded-full text-2xs font-bold bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap shrink-0">
+                        KEOS Standard
+                    </span>
+                )}
+                actions={mainTab === "sop" ? (
+                    canManageSop && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setSopToEdit(null);
+                                setIsSopFormOpen(true);
+                            }}
+                            className="h-9 px-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                            <Plus className="w-4 h-4 shrink-0" />
+                            <span>Tulis SOP Baru</span>
+                        </button>
+                    )
+                ) : (
+                    (canManageWiki || canContributeWiki) && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setWikiToEdit(null);
+                                setIsCreateWikiOpen(true);
+                            }}
+                            className="h-9 px-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                            <Plus className="w-4 h-4 shrink-0" />
+                            <span>{canManageWiki ? "Tulis Kasus Hardware" : "Usulkan Kasus Wiki"}</span>
+                        </button>
+                    )
+                )}
+            />
 
             {/* Segmented Main Navigation Tabs */}
             <div className="flex items-center p-1.5 bg-slate-200/70 rounded-2xl w-full sm:max-w-md">

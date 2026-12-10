@@ -33,6 +33,7 @@ import SlaBadge from "../../components/SlaBadge";
 import TicketQrModal from "../../components/TicketQrModal";
 import CameraScannerModal from "../../components/CameraScannerModal";
 import FilterPopover from "../../components/FilterPopover";
+import PageHeader from "../../components/common/PageHeader";
 import { loadPersistedFilters, savePersistedFilters, subscribeFilterReset } from "../../utils/filterPersistence";
 import { getSpecialtyMeta, normalizeSpecialties } from "../../utils/technicianSpecialties";
 
@@ -541,23 +542,19 @@ export default function TiketServisList() {
     return (
         <div className="space-y-6">
             {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Tiket Servis</h1>
-                    <p className="text-xs sm:text-sm text-slate-500 mt-1">Kelola tiket perbaikan perangkat pelanggan</p>
-                </div>
-                {canIntake && (
-                    <div className="flex items-center gap-2.5 shrink-0">
-                        <Link
-                            to="/tiket-servis/tambah"
-                            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition-colors shadow-sm shrink-0 whitespace-nowrap w-fit max-w-max"
-                        >
-                            <Plus className="w-4 h-4 shrink-0" />
-                            <span className="whitespace-nowrap">Buat Tiket</span>
-                        </Link>
-                    </div>
+            <PageHeader
+                title="Tiket Servis"
+                subtitle="Kelola tiket perbaikan perangkat pelanggan"
+                actions={canIntake && (
+                    <Link
+                        to="/tiket-servis/tambah"
+                        className="h-9 inline-flex items-center justify-center gap-1.5 px-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold transition-colors shadow-xs shrink-0 whitespace-nowrap"
+                    >
+                        <Plus className="w-4 h-4 shrink-0" />
+                        <span>Buat Tiket</span>
+                    </Link>
                 )}
-            </div>
+            />
 
             {/* Compact Single-Row Toolbar + Floating Filter Popover */}
             <div className="bg-white rounded-2xl shadow-2xs border border-slate-200/90 p-3 sm:p-3.5 space-y-2.5">

@@ -10,6 +10,7 @@ import PerangkatDetailModal from "../../components/PerangkatDetailModal";
 import CustomerBadges from "../../components/CustomerBadges";
 import CustomerBadgeGuideModal from "../../components/CustomerBadgeGuideModal";
 import FilterPopover from "../../components/FilterPopover";
+import PageHeader from "../../components/common/PageHeader";
 import { loadPersistedFilters, savePersistedFilters, subscribeFilterReset } from "../../utils/filterPersistence";
 import TableContainer from "../../components/common/TableContainer";
 import Pagination from "../../components/common/Pagination";
@@ -423,30 +424,32 @@ export default function CustomerList() {
     return (
         <div className="space-y-6">
             {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Data Pelanggan</h1>
-                    <p className="text-xs sm:text-sm text-slate-500 mt-1">Kelola data pelanggan, profil komunikasi, dan unit perangkat yang terdaftar</p>
-                </div>
-                <div className="flex items-center gap-2.5 shrink-0">
-                    <button
-                        type="button"
-                        onClick={() => setIsGuideOpen(true)}
-                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs sm:text-sm font-semibold transition-all shadow-2xs hover:border-slate-300 cursor-pointer"
-                        title="Lihat definisi & SOP badge reputasi pelanggan"
-                    >
-                        <Award className="w-4 h-4 text-amber-500" />
-                        <span>Panduan Badge</span>
-                    </button>
-                    {canManage && <Link
-                        to="/customer/tambah"
-                        className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition-colors shadow-sm shrink-0"
-                    >
-                        <Plus className="w-4 h-4" />
-                        <span>Tambah Pelanggan</span>
-                    </Link>}
-                </div>
-            </div>
+            <PageHeader
+                title="Data Pelanggan"
+                subtitle="Kelola data pelanggan, profil komunikasi, dan unit perangkat yang terdaftar"
+                actions={(
+                    <>
+                        <button
+                            type="button"
+                            onClick={() => setIsGuideOpen(true)}
+                            className="h-9 inline-flex items-center justify-center gap-1.5 px-3 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-semibold transition-all shadow-2xs hover:border-slate-300 cursor-pointer whitespace-nowrap"
+                            title="Lihat definisi & SOP badge reputasi pelanggan"
+                        >
+                            <Award className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                            <span>Panduan Badge</span>
+                        </button>
+                        {canManage && (
+                            <Link
+                                to="/customer/tambah"
+                                className="h-9 inline-flex items-center justify-center gap-1.5 px-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold transition-colors shadow-xs shrink-0 whitespace-nowrap"
+                            >
+                                <Plus className="w-4 h-4 shrink-0" />
+                                <span>Tambah Pelanggan</span>
+                            </Link>
+                        )}
+                    </>
+                )}
+            />
 
             {/* Status Tabs: Pelanggan Aktif vs Diarsipkan (Soft Delete) */}
             <div className="flex items-center gap-2 border-b border-slate-200 pb-px overflow-x-auto">
