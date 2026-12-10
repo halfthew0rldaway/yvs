@@ -776,7 +776,7 @@ export default function Layout({ children }) {
                             aria-label={isSidebarOpen ? "Tutup sidebar" : `Buka sidebar${visibleSidebarCount ? `, ${visibleSidebarCount} perlu perhatian` : ""}`}
                         >
                             <Menu className="w-5 h-5" />
-                            {!isSidebarOpen && visibleSidebarCount > 0 && <span className="absolute -right-1.5 -top-1.5 flex min-w-4.5 items-center justify-center rounded-full bg-rose-600 px-1 text-3xs font-bold leading-4 text-white" aria-hidden="true">{visibleSidebarCount > 99 ? "99+" : visibleSidebarCount}</span>}
+                            {!isSidebarOpen && visibleSidebarCount > 0 && <span className="absolute -right-1.5 -top-1.5 flex min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-3xs font-bold leading-4 text-white" aria-hidden="true">{visibleSidebarCount > 99 ? "99+" : visibleSidebarCount}</span>}
                         </button>
 
                         {/* Mobile Title View */}

@@ -573,7 +573,43 @@ export default function TiketServisDetail() {
     const [sparepartForm, setSparepartForm] = useState({ sparepart_id: "", jumlah: 1 });
     const [sparepartSearchQuery, setSparepartSearchQuery] = useState("");
     const [sparepartCategoryFilter, setSparepartCategoryFilter] = useState("");
+    const [sparepartLocationFilter, setSparepartLocationFilter] = useState("PUSAT");
     const [useSparepartLoading, setUseSparepartLoading] = useState(false);
+
+    const formatSpLabel = (s) => {
+        const nama = (s?.nama || "").trim();
+        const brand = s?.brand?.nama && s.brand.nama.toLowerCase() !== "lainnya" ? s.brand.nama.trim() : "";
+        if (!brand) return nama;
+        const escaped = brand.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        return new RegExp(`\\b${escaped}\\b`, "i").test(nama) ? nama : `${brand} ${nama}`;
+    };
+
+    const sparepartCategories = useMemo(() => (
+        [...new Set(spareparts.flatMap(s => (s.kategori || "").split(",").map(k => k.trim())))].filter(Boolean).sort()
+    ), [spareparts]);
+
+    const { matchingSparepartsCount, visibleSpareparts } = useMemo(() => {
+        const q = (sparepartSearchQuery || "").trim().toLowerCase();
+        const matched = [];
+        for (const s of spareparts) {
+            if ((s.stok || 0) <= 0) continue;
+            const loc = (s.lokasi_rak || "PUSAT").toUpperCase();
+            if (sparepartLocationFilter !== "all" && loc !== sparepartLocationFilter) continue;
+            if (sparepartCategoryFilter && !(s.kategori && s.kategori.includes(sparepartCategoryFilter))) continue;
+            if (q) {
+                const hay = `${formatSpLabel(s)} ${s.kategori || ""} ${s.sub_kategori || ""} ${loc}`.toLowerCase();
+                if (!hay.includes(q)) continue;
+            }
+            matched.push(s);
+        }
+        matched.sort((a, b) => formatSpLabel(a).localeCompare(formatSpLabel(b)));
+        const top = matched.slice(0, 50);
+        if (sparepartForm.sparepart_id && !top.some(s => String(s.id) === String(sparepartForm.sparepart_id))) {
+            const selected = spareparts.find(s => String(s.id) === String(sparepartForm.sparepart_id));
+            if (selected) top.unshift(selected);
+        }
+        return { matchingSparepartsCount: matched.length, visibleSpareparts: top };
+    }, [spareparts, sparepartSearchQuery, sparepartCategoryFilter, sparepartLocationFilter, sparepartForm.sparepart_id]);
     const [teknisiList, setTeknisiList] = useState([]);
     const [isAssigningTeknisi, setIsAssigningTeknisi] = useState(false);
 
@@ -2580,19 +2616,28 @@ export default function TiketServisDetail() {
                                                 </div>
                                                 <input 
                                                     type="text"
-                                                    placeholder="Ketik untuk mencari sparepart..."
+                                                    placeholder="Ketik untuk mencari sparepart (nama, merek, jenis)..."
                                                     value={sparepartSearchQuery}
                                                     onChange={(e) => setSparepartSearchQuery(e.target.value)}
-                                                    className="w-full pl-9 pr-3 py-2 bg-white/60 border border-indigo-200 rounded-lg text-2xs xs:text-xs sm:text-sm focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all min-w-0"
+                                                    className="w-full pl-9 pr-3 py-2 bg-white/80 border border-indigo-200 rounded-lg text-2xs xs:text-xs sm:text-sm focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all min-w-0"
                                                 />
                                             </div>
                                             <select
+                                                value={sparepartLocationFilter}
+                                                onChange={(e) => setSparepartLocationFilter(e.target.value)}
+                                                className="sm:w-32 w-full px-3 py-2 bg-white/80 border border-indigo-200 rounded-lg text-2xs xs:text-xs sm:text-sm focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all text-slate-700 font-medium"
+                                                title="Filter Lokasi Gudang"
+                                            >
+                                                <option value="PUSAT">PUSAT</option>
+                                                <option value="all">Semua Lokasi</option>
+                                            </select>
+                                            <select
                                                 value={sparepartCategoryFilter}
                                                 onChange={(e) => setSparepartCategoryFilter(e.target.value)}
-                                                className="sm:w-1/3 w-full px-3 py-2 bg-white/60 border border-indigo-200 rounded-lg text-2xs xs:text-xs sm:text-sm focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all text-slate-600"
+                                                className="sm:w-40 w-full px-3 py-2 bg-white/80 border border-indigo-200 rounded-lg text-2xs xs:text-xs sm:text-sm focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all text-slate-600"
                                             >
                                                 <option value="">Semua Kategori</option>
-                                                {[...new Set(spareparts.flatMap(s => (s.kategori || "").split(",").map(k => k.trim())))].filter(Boolean).sort().map(cat => (
+                                                {sparepartCategories.map(cat => (
                                                     <option key={cat} value={cat}>{cat}</option>
                                                 ))}
                                             </select>
@@ -2604,21 +2649,12 @@ export default function TiketServisDetail() {
                                             className="w-full px-3 sm:px-4 py-2 sm:py-2.5 bg-white border border-indigo-300 rounded-lg sm:rounded-xl text-2xs xs:text-xs sm:text-sm focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all font-medium text-slate-700 min-w-0"
                                             required
                                         >
-                                            <option value="">-- Hasil Pencarian ({
-                                                spareparts
-                                                    .filter((s) => s.stok > 0)
-                                                    .filter((s) => !sparepartCategoryFilter || (s.kategori && s.kategori.includes(sparepartCategoryFilter)))
-                                                    .filter((s) => ((s.brand?.nama && s.brand.nama.toLowerCase() !== "lainnya" ? s.brand.nama + " " : "") + s.nama).toLowerCase().includes(sparepartSearchQuery.toLowerCase()) || (s.kategori && s.kategori.toLowerCase().includes(sparepartSearchQuery.toLowerCase())))
-                                                    .length
-                                            }) --</option>
-                                            {spareparts
-                                                .filter((s) => s.stok > 0)
-                                                .filter((s) => !sparepartCategoryFilter || (s.kategori && s.kategori.includes(sparepartCategoryFilter)))
-                                                .filter((s) => ((s.brand?.nama && s.brand.nama.toLowerCase() !== "lainnya" ? s.brand.nama + " " : "") + s.nama).toLowerCase().includes(sparepartSearchQuery.toLowerCase()) || (s.kategori && s.kategori.toLowerCase().includes(sparepartSearchQuery.toLowerCase())))
-                                                .sort((a, b) => ((a.brand?.nama && a.brand.nama.toLowerCase() !== "lainnya" ? a.brand.nama + " " : "") + a.nama).localeCompare((b.brand?.nama && b.brand.nama.toLowerCase() !== "lainnya" ? b.brand.nama + " " : "") + b.nama))
-                                                .map((s) => (
+                                            <option value="">
+                                                -- {matchingSparepartsCount > 50 ? `Tampil 50 dari ${matchingSparepartsCount.toLocaleString("id-ID")} hasil (ketik untuk menyaring)` : `Hasil Pencarian (${matchingSparepartsCount})`} --
+                                            </option>
+                                            {visibleSpareparts.map((s) => (
                                                 <option key={s.id} value={s.id}>
-                                                    {(s.brand?.nama && s.brand.nama.toLowerCase() !== "lainnya" ? s.brand.nama + " " : "") + s.nama} (Sisa stok: {s.stok}) - {formatRupiah(s.harga)}
+                                                    {formatSpLabel(s)} [{s.lokasi_rak || "PUSAT"}] (Stok: {s.stok}) - {formatRupiah(s.harga)}
                                                 </option>
                                             ))}
                                         </select>

@@ -12,6 +12,7 @@ import Pagination from "../../components/common/Pagination";
 import TableEmptyState from "../../components/common/TableEmptyState";
 import TableLoadingState from "../../components/common/TableLoadingState";
 import PageHeader from "../../components/common/PageHeader";
+import { loadPersistedFilters, savePersistedFilters, subscribeFilterReset } from "../../utils/filterPersistence";
 
 export default function PerangkatList() {
     const { hasPermission } = useAuth();
@@ -21,9 +22,10 @@ export default function PerangkatList() {
     const [perangkats, setPerangkats] = useState([]);
     const [loading, setLoading] = useState(true);
     const [deleteTarget, setDeleteTarget] = useState(null);
+    const persistedFilters = loadPersistedFilters("perangkat", { jenisFilter: "", pageSize: 10 });
     const initialSearch = searchParams.get("search") || searchParams.get("q") || "";
     const [searchQuery, setSearchQuery] = useState(initialSearch);
-    const [jenisFilter, setJenisFilter] = useState("");
+    const [jenisFilter, setJenisFilter] = useState(() => persistedFilters.jenisFilter);
     const [uniqueJenis, setUniqueJenis] = useState([]);
 
     // Modals
@@ -32,9 +34,19 @@ export default function PerangkatList() {
 
     // Standardized Pagination State
     const [currentPage, setCurrentPage] = useState(1);
-    const [pageSize, setPageSize] = useState(10);
+    const [pageSize, setPageSize] = useState(() => persistedFilters.pageSize);
     const [totalItems, setTotalItems] = useState(0);
     const [totalPages, setTotalPages] = useState(1);
+
+    useEffect(() => {
+        savePersistedFilters("perangkat", { jenisFilter, pageSize });
+    }, [jenisFilter, pageSize]);
+
+    useEffect(() => subscribeFilterReset(() => {
+        setJenisFilter("");
+        setPageSize(10);
+        setCurrentPage(1);
+    }), []);
 
     useEffect(() => {
         // Fetch list of unique jenis once on mount for filter dropdown

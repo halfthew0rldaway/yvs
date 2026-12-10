@@ -108,10 +108,10 @@ export default function SparepartForm() {
 
         if (isEdit) {
             api
-                .get("/sparepart")
+                .get(`/sparepart/${id}`)
                 .then((res) => {
-                    const sp = res.data.find((s) => s.id === Number(id));
-                    if (sp) {
+                    const sp = res.data;
+                    if (sp && sp.id) {
                         setForm({ 
                             brand_id: sp.brand_id ? String(sp.brand_id) : "", 
                             supplier_id: sp.supplier_id ? String(sp.supplier_id) : "",

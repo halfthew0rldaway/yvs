@@ -839,8 +839,34 @@ async function reminderRestock(req, res) {
     }
 }
 
+// Mengambil detail 1 sparepart berdasarkan ID (menghindari download seluruh katalog saat edit)
+async function getById(req, res) {
+    try {
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id) || id <= 0) {
+            return res.status(400).json({ message: "ID sparepart tidak valid" });
+        }
+        const sparepart = await prisma.sparepart.findUnique({
+            where: { id },
+            include: { brand: true, supplier: true },
+        });
+        if (!sparepart) {
+            return res.status(404).json({ message: "Sparepart tidak ditemukan" });
+        }
+        const isPrivileged = req.authorization?.is_super_admin || req.authorization?.permissions?.includes("inventory.manage");
+        if (!isPrivileged) {
+            const { harga_beli, ...rest } = sparepart;
+            return res.json(rest);
+        }
+        return res.json(sparepart);
+    } catch (error) {
+        return res.status(500).json({ message: "Terjadi kesalahan", error: error.message });
+    }
+}
+
 module.exports = { 
     getAll, 
+    getById,
     create, 
     update, 
     remove, 
