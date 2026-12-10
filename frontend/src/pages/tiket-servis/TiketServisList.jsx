@@ -543,6 +543,7 @@ export default function TiketServisList() {
         <div className="space-y-6">
             {/* Header */}
             <PageHeader
+                icon={Ticket}
                 title="Tiket Servis"
                 subtitle="Kelola tiket perbaikan perangkat pelanggan"
                 actions={canIntake && (

@@ -337,6 +337,7 @@ export default function UserList() {
         <div className="space-y-6">
             {/* Page Header */}
             <PageHeader
+                icon={Users}
                 title="Manajemen Staf & Performa"
                 subtitle="Kelola akun staf, teknisi, dan pantau indikator kinerja (KPI)"
                 actions={(

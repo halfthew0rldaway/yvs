@@ -1432,6 +1432,7 @@ export default function AttendancePage() {
         <div className="space-y-6 w-full pb-10">
             {/* Page Header */}
             <PageHeader
+                icon={Clock}
                 title="Presensi & Kehadiran Tim"
                 subtitle="Sistem absensi berbasis webcam live selfie, GPS geofencing radius, dan rekapitulasi payroll"
                 actions={(

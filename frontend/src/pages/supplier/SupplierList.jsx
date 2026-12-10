@@ -216,6 +216,7 @@ export default function SupplierList() {
         <div className="w-full space-y-6 pb-12">
             {/* Header */}
             <PageHeader
+                icon={Building2}
                 title="Direktori Supplier & Distributor"
                 subtitle="Pusat data distributor resmi, kontak meja klaim RMA, alamat service center & toko online"
                 badge={(

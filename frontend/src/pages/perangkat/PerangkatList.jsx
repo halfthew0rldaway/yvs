@@ -117,6 +117,7 @@ export default function PerangkatList() {
         <div className="space-y-6">
             {/* Header */}
             <PageHeader
+                icon={MonitorSmartphone}
                 title="Data Perangkat"
                 subtitle="Daftar perangkat beserta riwayat & rekam medis servis"
                 actions={canManage && (

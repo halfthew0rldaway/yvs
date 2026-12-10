@@ -4,6 +4,7 @@ import { useAuth } from "../../hooks/useAuth";
 import useRealtimeEvent from "../../hooks/useRealtime";
 import api from "../../services/api";
 import {
+    LayoutDashboard,
     Users,
     MonitorSmartphone,
     Ticket,
@@ -30,6 +31,7 @@ import {
 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, PieChart, Pie, Legend, AreaChart, Area, LineChart, Line } from 'recharts';
 import toast from 'react-hot-toast';
+import PageHeader from "../../components/common/PageHeader";
 import DashboardAttendanceCard from "../../components/DashboardAttendanceCard";
 
 function StatCard({ label, value, icon: Icon, color = "blue", to, className = "" }) {
@@ -171,23 +173,23 @@ function SlaMonitoringCard({ slaSummary, isTeknisi = false }) {
         <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/90">
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 mb-3.5 border-b border-slate-100">
-                <div className="flex items-center gap-2.5">
-                    <div className="p-2 bg-blue-50 text-blue-600 rounded-xl border border-blue-100">
-                        <Timer className="w-5 h-5 text-blue-600" />
+                <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 bg-blue-50 text-blue-600 rounded-lg border border-blue-100 flex items-center justify-center shrink-0">
+                        <Timer className="w-4 h-4 text-blue-600" />
                     </div>
-                    <div>
-                        <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">Kepatuhan Estimasi SLA & Antrean</h2>
-                        <p className="text-xs sm:text-sm text-slate-500">Monitoring ketepatan waktu pengerjaan dan prioritas tiket aktif</p>
+                    <div className="min-w-0">
+                        <h2 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight truncate">Kepatuhan Estimasi SLA & Antrean</h2>
+                        <p className="text-xs text-slate-500 truncate">Monitoring ketepatan waktu pengerjaan dan prioritas tiket aktif</p>
                     </div>
                 </div>
                 {overdueCount > 0 && (
                     <Link
                         to={`/tiket-servis?${scopePrefix}sla_urgency=overdue`}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs sm:text-sm font-semibold transition-all group self-start sm:self-auto"
+                        className="h-8 inline-flex items-center gap-1.5 px-3 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-semibold transition-all group self-start sm:self-auto shrink-0 whitespace-nowrap"
                     >
-                        <ShieldAlert className="w-3.5 h-3.5 text-rose-600" />
+                        <ShieldAlert className="w-3.5 h-3.5 text-rose-600 shrink-0" />
                         <span>{overdueCount} Melewati Estimasi</span>
-                        <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
+                        <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform shrink-0" />
                     </Link>
                 )}
             </div>
@@ -429,17 +431,12 @@ export default function Dashboard() {
 
     if (loading) {
         return (
-            <div className="space-y-4 sm:space-y-4.5" aria-busy="true">
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                    <div>
-                        <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
-                            Halo{user?.nama ? `, ${user.nama}` : ""}!
-                        </h1>
-                        <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-                            Memuat ringkasan performa sistem hari ini...
-                        </p>
-                    </div>
-                </div>
+            <div className="space-y-6" aria-busy="true">
+                <PageHeader
+                    icon={LayoutDashboard}
+                    title={`Halo${user?.nama ? `, ${user.nama}` : ""}!`}
+                    subtitle="Memuat ringkasan performa sistem hari ini..."
+                />
                 <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5 sm:gap-3.5">
                     {[0, 1, 2, 3, 4].map((idx) => (
                         <div
@@ -467,104 +464,110 @@ export default function Dashboard() {
         const welcomeSubtitle = "Selamat datang di Dashboard Bisnis. Berikut ringkasan performa sistem hari ini.";
 
         return (
-            <div className="space-y-4 sm:space-y-4.5">
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                    <div>
-                        <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">Halo, {user?.nama}!</h1>
-                        <p className="text-xs sm:text-sm text-slate-600 mt-0.5">{welcomeSubtitle}</p>
-                    </div>
-
-                    {/* Quick Access Toolbar: Backup Database & Log Audit */}
-                    <div className="flex items-center gap-2 flex-wrap self-end sm:self-auto">
-                        {hasPermission("audit.view") && <Link
-                            to="/audit-log" 
-                            className="inline-flex items-center gap-2 px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 hover:text-slate-900 rounded-xl text-xs sm:text-sm font-semibold transition-all shadow-2xs group"
-                            title="Buka Pusat Log Audit & Anti-Fraud"
-                        >
-                            <ShieldAlert className="w-4 h-4 text-blue-600" />
-                            <span>Log Audit</span>
-                            <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
-                        </Link>}
-
-                        {/* Backup Database Dropdown */}
-                        {hasPermission("system.database") && <div className="relative">
-                            <button 
-                                onClick={() => setExportDropdownOpen(!exportDropdownOpen)}
-                                className="inline-flex items-center gap-2 px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 hover:text-slate-900 rounded-xl text-xs sm:text-sm font-semibold transition-all shadow-2xs cursor-pointer"
-                                title="Cadangkan seluruh database sistem"
-                            >
-                                <Database className="w-4 h-4 text-emerald-600" />
-                                <span>Backup Database</span>
-                                <ChevronDown className="w-3.5 h-3.5 text-slate-400 opacity-80" />
-                            </button>
-
-                            {exportDropdownOpen && (
-                                <>
-                                    <div className="fixed inset-0 z-40" onClick={() => setExportDropdownOpen(false)}></div>
-                                    <div className="absolute right-0 top-full mt-2 w-48 bg-white border border-slate-200 shadow-xl rounded-xl overflow-hidden z-50 animate-in fade-in zoom-in-95 duration-100">
-                                        <div className="py-1">
-                                            <button
-                                                onClick={async () => {
-                                                    setExportDropdownOpen(false);
-                                                    try {
-                                                        const res = await api.get('/dashboard/database/export');
-                                                        const dbData = res.data;
-                                                        delete dbData.exportedAt;
-                                                        
-                                                        const XLSX = await import('xlsx');
-                                                        const wb = XLSX.utils.book_new();
-                                                        
-                                                        for (const key of Object.keys(dbData)) {
-                                                            if (Array.isArray(dbData[key]) && dbData[key].length > 0) {
-                                                                const ws = XLSX.utils.json_to_sheet(dbData[key]);
-                                                                XLSX.utils.book_append_sheet(wb, ws, key.substring(0, 31));
-                                                            }
-                                                        }
-                                                        
-                                                        XLSX.writeFile(wb, `Servio_Backup_${new Date().toISOString().split('T')[0]}.xlsx`);
-                                                        toast.success("Database diekspor ke Excel!");
-                                                    } catch (error) {
-                                                        console.error("Gagal export excel", error);
-                                                        toast.error("Gagal mengekspor database ke Excel");
-                                                    }
-                                                }}
-                                                className="w-full text-left px-4 py-2.5 text-xs sm:text-sm text-slate-700 hover:bg-slate-50 hover:text-emerald-600 flex items-center gap-2 transition-colors font-medium cursor-pointer"
-                                            >
-                                                <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-                                                Export as Excel
-                                            </button>
-                                            <button
-                                                onClick={async () => {
-                                                    setExportDropdownOpen(false);
-                                                    try {
-                                                        const res = await api.get('/dashboard/database/export', {
-                                                            responseType: 'blob'
-                                                        });
-                                                        const url = window.URL.createObjectURL(new Blob([res.data]));
-                                                        const link = document.createElement('a');
-                                                        link.href = url;
-                                                        link.setAttribute('download', `servio_db_backup_${new Date().toISOString().split('T')[0]}.json`);
-                                                        document.body.appendChild(link);
-                                                        link.click();
-                                                        link.parentNode.removeChild(link);
-                                                        window.URL.revokeObjectURL(url);
-                                                    } catch (error) {
-                                                        console.error("Gagal export JSON", error);
-                                                        toast.error("Gagal mengekspor database JSON");
-                                                    }
-                                                }}
-                                                className="w-full text-left px-4 py-2.5 text-xs sm:text-sm text-slate-700 hover:bg-slate-50 hover:text-amber-600 flex items-center gap-2 transition-colors font-medium border-t border-slate-100 cursor-pointer"
-                                            >
-                                                <FileJson className="w-4 h-4 text-amber-600" />
-                                                Export as JSON
-                                            </button>
-                                        </div>
-                                    </div>
-                                </>
+            <div className="space-y-6">
+                <PageHeader
+                    icon={LayoutDashboard}
+                    title={`Halo, ${user?.nama}!`}
+                    subtitle={welcomeSubtitle}
+                    actions={(hasPermission("audit.view") || hasPermission("system.database")) && (
+                        <>
+                            {hasPermission("audit.view") && (
+                                <Link
+                                    to="/audit-log"
+                                    className="h-9 inline-flex items-center justify-center gap-1.5 px-3 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 hover:text-slate-900 rounded-xl text-xs font-semibold transition-all shadow-2xs group whitespace-nowrap"
+                                    title="Buka Pusat Log Audit & Anti-Fraud"
+                                >
+                                    <ShieldAlert className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                                    <span>Log Audit</span>
+                                    <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:translate-x-0.5 transition-transform shrink-0" />
+                                </Link>
                             )}
-                        </div>}
-                    </div>
-                </div>
+
+                            {/* Backup Database Dropdown */}
+                            {hasPermission("system.database") && (
+                                <div className="relative">
+                                    <button
+                                        type="button"
+                                        onClick={() => setExportDropdownOpen(!exportDropdownOpen)}
+                                        className="h-9 inline-flex items-center justify-center gap-1.5 px-3 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 hover:text-slate-900 rounded-xl text-xs font-semibold transition-all shadow-2xs cursor-pointer whitespace-nowrap"
+                                        title="Cadangkan seluruh database sistem"
+                                    >
+                                        <Database className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                                        <span>Backup Database</span>
+                                        <ChevronDown className="w-3.5 h-3.5 text-slate-400 opacity-80 shrink-0" />
+                                    </button>
+
+                                    {exportDropdownOpen && (
+                                        <>
+                                            <div className="fixed inset-0 z-40" onClick={() => setExportDropdownOpen(false)}></div>
+                                            <div className="absolute right-0 top-full mt-2 w-48 bg-white border border-slate-200 shadow-xl rounded-xl overflow-hidden z-50 animate-in fade-in zoom-in-95 duration-100">
+                                                <div className="py-1">
+                                                    <button
+                                                        type="button"
+                                                        onClick={async () => {
+                                                            setExportDropdownOpen(false);
+                                                            try {
+                                                                const res = await api.get('/dashboard/database/export');
+                                                                const dbData = res.data;
+                                                                delete dbData.exportedAt;
+
+                                                                const XLSX = await import('xlsx');
+                                                                const wb = XLSX.utils.book_new();
+
+                                                                for (const key of Object.keys(dbData)) {
+                                                                    if (Array.isArray(dbData[key]) && dbData[key].length > 0) {
+                                                                        const ws = XLSX.utils.json_to_sheet(dbData[key]);
+                                                                        XLSX.utils.book_append_sheet(wb, ws, key.substring(0, 31));
+                                                                    }
+                                                                }
+
+                                                                XLSX.writeFile(wb, `Servio_Backup_${new Date().toISOString().split('T')[0]}.xlsx`);
+                                                                toast.success("Database diekspor ke Excel!");
+                                                            } catch (error) {
+                                                                console.error("Gagal export excel", error);
+                                                                toast.error("Gagal mengekspor database ke Excel");
+                                                            }
+                                                        }}
+                                                        className="w-full text-left px-4 py-2.5 text-xs text-slate-700 hover:bg-slate-50 hover:text-emerald-600 flex items-center gap-2 transition-colors font-medium cursor-pointer"
+                                                    >
+                                                        <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+                                                        Export as Excel
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={async () => {
+                                                            setExportDropdownOpen(false);
+                                                            try {
+                                                                const res = await api.get('/dashboard/database/export', {
+                                                                    responseType: 'blob'
+                                                                });
+                                                                const url = window.URL.createObjectURL(new Blob([res.data]));
+                                                                const link = document.createElement('a');
+                                                                link.href = url;
+                                                                link.setAttribute('download', `servio_db_backup_${new Date().toISOString().split('T')[0]}.json`);
+                                                                document.body.appendChild(link);
+                                                                link.click();
+                                                                link.parentNode.removeChild(link);
+                                                                window.URL.revokeObjectURL(url);
+                                                            } catch (error) {
+                                                                console.error("Gagal export JSON", error);
+                                                                toast.error("Gagal mengekspor database JSON");
+                                                            }
+                                                        }}
+                                                        className="w-full text-left px-4 py-2.5 text-xs text-slate-700 hover:bg-slate-50 hover:text-amber-600 flex items-center gap-2 transition-colors font-medium border-t border-slate-100 cursor-pointer"
+                                                    >
+                                                        <FileJson className="w-4 h-4 text-amber-600" />
+                                                        Export as JSON
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </>
+                                    )}
+                                </div>
+                            )}
+                        </>
+                    )}
+                />
 
                 {/* Status Presensi & Geofencing Hari Ini */}
                 {hasPermission("attendance.self") && <DashboardAttendanceCard />}
@@ -580,21 +583,31 @@ export default function Dashboard() {
                 {/* SLA & Antrean Compliance Chart Card */}
                 {hasPermission("tickets.view") && <SlaMonitoringCard slaSummary={data?.slaSummary} isTeknisi={false} />}
 
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 sm:gap-4">
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
                     {/* Charts Section */}
-                    <div className="lg:col-span-2 bg-white rounded-2xl p-3.5 sm:p-5 shadow-sm border border-slate-200/90 flex flex-col lg:h-[390px]">
-                        <div className="flex items-center justify-between mb-3.5 shrink-0">
-                            <div>
-                                <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">Distribusi Status Tiket</h2>
-                                <p className="text-xs sm:text-sm text-slate-500 mt-0.5">Klik salah satu bar untuk melihat daftar tiket terkait</p>
+                    <div className="lg:col-span-2 bg-white rounded-2xl p-4 sm:p-5 shadow-2xs border border-slate-200/90 flex flex-col lg:h-[380px] min-w-0">
+                        <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100 shrink-0">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
+                                    <Activity className="w-4 h-4" />
+                                </div>
+                                <div className="min-w-0">
+                                    <h2 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight truncate">Distribusi Status Tiket</h2>
+                                    <p className="text-xs text-slate-500 truncate">Klik salah satu bar untuk melihat daftar tiket terkait</p>
+                                </div>
                             </div>
-                            {hasPermission("tickets.view") && <Link to="/tiket-servis" className="text-xs sm:text-sm font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1 group">
-                                <span>Semua Tiket</span>
-                                <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-                            </Link>}
+                            {hasPermission("tickets.view") && (
+                                <Link
+                                    to="/tiket-servis"
+                                    className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg bg-slate-50 hover:bg-blue-50 text-slate-600 hover:text-blue-600 border border-slate-200/80 text-xs font-semibold transition-colors group shrink-0 whitespace-nowrap"
+                                >
+                                    <span>Semua Tiket</span>
+                                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform shrink-0" />
+                                </Link>
+                            )}
                         </div>
                         {data?.chartData?.length > 0 ? (
-                            <div className="w-full h-[260px] sm:h-[280px] lg:flex-1">
+                            <div className="w-full h-[260px] lg:flex-1 lg:min-h-0">
                                 <ResponsiveContainer width="100%" height="100%">
                                     <BarChart 
                                         data={data.chartData} 
@@ -648,16 +661,23 @@ export default function Dashboard() {
                     </div>
 
                     {/* Sparepart hampir habis */}
-                    <div className="lg:col-span-1 bg-white rounded-2xl p-3.5 sm:p-5 shadow-sm border border-slate-200/90 flex flex-col h-[320px] sm:h-[350px] lg:h-[390px]">
-                        <div className="flex items-center justify-between mb-3.5 shrink-0">
-                            <div className="flex items-center gap-2">
-                                <AlertTriangle className="w-5 h-5 text-amber-500" />
-                                <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">Stok Menipis</h2>
+                    <div className="lg:col-span-1 bg-white rounded-2xl p-4 sm:p-5 shadow-2xs border border-slate-200/90 flex flex-col h-[340px] lg:h-[380px] min-w-0">
+                        <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100 shrink-0">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">
+                                    <AlertTriangle className="w-4 h-4" />
+                                </div>
+                                <h2 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight truncate">Stok Menipis</h2>
                             </div>
-                            {hasPermission("inventory.view") && <Link to="/sparepart" className="text-xs sm:text-sm font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1 group">
-                                <span>Katalog</span>
-                                <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-                            </Link>}
+                            {hasPermission("inventory.view") && (
+                                <Link
+                                    to="/sparepart"
+                                    className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg bg-slate-50 hover:bg-blue-50 text-slate-600 hover:text-blue-600 border border-slate-200/80 text-xs font-semibold transition-colors group shrink-0 whitespace-nowrap"
+                                >
+                                    <span>Katalog</span>
+                                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform shrink-0" />
+                                </Link>
+                            )}
                         </div>
                         {data?.sparepartHampirHabis?.length > 0 ? (
                             <div className="overflow-y-auto flex-1 custom-scrollbar pr-2 -mr-2">
@@ -703,21 +723,31 @@ export default function Dashboard() {
                 </div>
 
                 {/* Row 3: Tren Pendapatan + Avg Waktu + Top Kerusakan */}
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 sm:gap-4">
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
                     {/* Tren Pendapatan Bulanan - Area Chart */}
-                    <div className="lg:col-span-2 bg-white rounded-2xl p-3.5 sm:p-5 shadow-sm border border-slate-200/90 flex flex-col lg:h-[360px]">
-                        <div className="flex items-center justify-between mb-3 shrink-0">
-                            <div className="flex items-center gap-2">
-                                <TrendingUp className="w-5 h-5 text-blue-600" />
-                                <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">Tren Pendapatan 6 Bulan</h2>
+                    <div className="lg:col-span-2 bg-white rounded-2xl p-4 sm:p-5 shadow-2xs border border-slate-200/90 flex flex-col lg:h-[380px] min-w-0">
+                        <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100 shrink-0">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
+                                    <TrendingUp className="w-4 h-4" />
+                                </div>
+                                <div className="min-w-0">
+                                    <h2 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight truncate">Tren Pendapatan 6 Bulan</h2>
+                                    <p className="text-xs text-slate-500 truncate">Perbandingan total omset invoice bulanan</p>
+                                </div>
                             </div>
-                            {hasPermission("invoices.view") && <Link to="/invoice" className="text-xs sm:text-sm font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1 group">
-                                <span>Rincian Invoice</span>
-                                <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-                            </Link>}
+                            {hasPermission("invoices.view") && (
+                                <Link
+                                    to="/invoice"
+                                    className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg bg-slate-50 hover:bg-blue-50 text-slate-600 hover:text-blue-600 border border-slate-200/80 text-xs font-semibold transition-colors group shrink-0 whitespace-nowrap"
+                                >
+                                    <span>Rincian Invoice</span>
+                                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform shrink-0" />
+                                </Link>
+                            )}
                         </div>
                         {data?.trendPendapatan?.length > 0 ? (
-                            <div className="w-full h-[240px] sm:h-[260px] lg:flex-1">
+                            <div className="w-full h-[260px] lg:flex-1 lg:min-h-0">
                                 <ResponsiveContainer width="100%" height="100%">
                                     <AreaChart data={data.trendPendapatan} margin={{ top: 10, right: 10, left: -10, bottom: 8 }}>
                                         <defs>
@@ -755,22 +785,24 @@ export default function Dashboard() {
                     </div>
 
                     {/* Rata-rata Waktu + Top 5 Kerusakan */}
-                    <div className="lg:col-span-1 flex flex-col gap-3 sm:gap-3.5 lg:h-[360px] min-h-0">
+                    <div className="lg:col-span-1 flex flex-col gap-3.5 lg:h-[380px] min-h-0 min-w-0">
                         {/* Rata-rata Waktu Penyelesaian */}
                         <div
                             onClick={() => hasPermission("tickets.view") && navigate("/tiket-servis?status=selesai")}
-                            className="group bg-white rounded-2xl p-3.5 sm:p-4 shadow-sm border border-slate-200/90 hover:border-blue-300 hover:shadow-md transition-all cursor-pointer block shrink-0"
+                            className="group bg-white rounded-2xl p-4 shadow-2xs border border-slate-200/90 hover:border-blue-300 hover:shadow-sm transition-all cursor-pointer block shrink-0"
                             title="Klik untuk melihat tiket yang telah selesai diperbaiki"
                         >
                             <div className="flex items-center justify-between mb-2">
                                 <div className="flex items-center gap-2">
-                                    <Timer className="w-4 h-4 text-amber-500" />
+                                    <div className="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">
+                                        <Timer className="w-3.5 h-3.5" />
+                                    </div>
                                     <h2 className="text-xs sm:text-sm font-bold text-slate-900 tracking-tight">Rata-rata Waktu Servis</h2>
                                 </div>
                                 <ArrowRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-blue-600 group-hover:translate-x-0.5 transition-all" />
                             </div>
                             <div className="flex items-baseline gap-1.5">
-                                <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 group-hover:text-blue-600 transition-colors">{data?.rataRataHari || 0}</span>
+                                <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums group-hover:text-blue-600 transition-colors">{data?.rataRataHari || 0}</span>
                                 <span className="text-xs sm:text-sm font-semibold text-slate-600">hari kerja</span>
                             </div>
                             <p className="text-xs text-slate-500 mt-1">
@@ -779,16 +811,23 @@ export default function Dashboard() {
                         </div>
 
                         {/* Top 5 Jenis Kerusakan */}
-                        <div className="bg-white rounded-2xl p-3.5 sm:p-4 shadow-sm border border-slate-200/90 flex-1 min-h-0 flex flex-col">
-                            <div className="flex items-center justify-between mb-2.5 shrink-0">
-                                <div className="flex items-center gap-2">
-                                    <Wrench className="w-4 h-4 text-violet-500" />
-                                    <h2 className="text-xs sm:text-sm font-bold text-slate-900 tracking-tight">Top Kerusakan</h2>
+                        <div className="bg-white rounded-2xl p-4 shadow-2xs border border-slate-200/90 flex-1 min-h-0 flex flex-col">
+                            <div className="flex items-center justify-between gap-2 mb-2.5 shrink-0">
+                                <div className="flex items-center gap-2 min-w-0">
+                                    <div className="w-7 h-7 rounded-lg bg-violet-50 text-violet-600 border border-violet-100 flex items-center justify-center shrink-0">
+                                        <Wrench className="w-3.5 h-3.5" />
+                                    </div>
+                                    <h2 className="text-xs sm:text-sm font-bold text-slate-900 tracking-tight truncate">Top Kerusakan</h2>
                                 </div>
-                                {hasPermission("tickets.view") && <Link to="/tiket-servis" className="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1 group">
-                                    <span>Semua</span>
-                                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-                                </Link>}
+                                {hasPermission("tickets.view") && (
+                                    <Link
+                                        to="/tiket-servis"
+                                        className="h-7 inline-flex items-center gap-1 px-2 rounded-lg bg-slate-50 hover:bg-blue-50 text-slate-600 hover:text-blue-600 border border-slate-200/80 text-2xs font-semibold transition-colors group shrink-0 whitespace-nowrap"
+                                    >
+                                        <span>Semua</span>
+                                        <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform shrink-0" />
+                                    </Link>
+                                )}
                             </div>
                             {data?.topKerusakan?.length > 0 ? (
                                 <div className="space-y-2.5 flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar pr-1">
@@ -842,13 +881,12 @@ export default function Dashboard() {
 
     // Dashboard Teknisi
     return (
-        <div className="space-y-4 sm:space-y-4.5">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                <div>
-                    <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">Halo, {user?.nama}!</h1>
-                    <p className="text-xs sm:text-sm text-slate-500 mt-0.5">Selamat datang di Dashboard Teknisi. Berikut tugas perbaikan dan antrean Anda hari ini.</p>
-                </div>
-            </div>
+        <div className="space-y-6">
+            <PageHeader
+                icon={LayoutDashboard}
+                title={`Halo, ${user?.nama}!`}
+                subtitle="Selamat datang di Dashboard Teknisi. Berikut tugas perbaikan dan antrean Anda hari ini."
+            />
 
             {/* Status Presensi & Geofencing Hari Ini */}
             {hasPermission("attendance.self") && <DashboardAttendanceCard />}
@@ -865,16 +903,24 @@ export default function Dashboard() {
             {hasPermission("tickets.view") && <SlaMonitoringCard slaSummary={data?.slaSummary} isTeknisi={true} />}
 
             {hasPermission("tickets.view") && <>
-            <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200">
-                <div className="flex items-center justify-between mb-6">
-                    <h2 className="text-lg font-bold text-slate-900 tracking-tight">Status Tugas Perbaikan Anda</h2>
-                    <Link to="/tiket-servis?scope=my" className="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1 group">
-                        <span>Buka Semua Tiket Saya</span>
-                        <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+            <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-2xs border border-slate-200/90">
+                <div className="flex items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-100">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
+                            <Activity className="w-4 h-4" />
+                        </div>
+                        <h2 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight truncate">Status Tugas Perbaikan Anda</h2>
+                    </div>
+                    <Link
+                        to="/tiket-servis?scope=my"
+                        className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg bg-slate-50 hover:bg-blue-50 text-slate-600 hover:text-blue-600 border border-slate-200/80 text-xs font-semibold transition-colors group shrink-0 whitespace-nowrap"
+                    >
+                        <span>Tiket Saya</span>
+                        <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform shrink-0" />
                     </Link>
                 </div>
                 {data?.chartData?.length > 0 ? (
-                    <div className="flex flex-col md:flex-row items-center gap-8 h-auto md:h-[300px]">
+                    <div className="flex flex-col md:flex-row items-center gap-6 md:gap-8 h-auto md:h-[280px]">
                         {/* Donut Chart */}
                         <div className="w-full md:w-1/2 h-[250px] md:h-full flex items-center justify-center relative">
                             <ResponsiveContainer width="100%" height="100%">

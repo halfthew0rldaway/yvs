@@ -243,6 +243,7 @@ export default function RepairWikiList() {
             
             {/* Page Header */}
             <PageHeader
+                icon={mainTab === "sop" ? ShieldCheck : BookOpen}
                 title="Pusat SOP & Knowledge Base"
                 subtitle="Pusat panduan operasional standar & basis pengetahuan teknis workshop YVS Computer"
                 badge={(

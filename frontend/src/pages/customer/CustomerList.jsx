@@ -425,6 +425,7 @@ export default function CustomerList() {
         <div className="space-y-6">
             {/* Header */}
             <PageHeader
+                icon={Users}
                 title="Data Pelanggan"
                 subtitle="Kelola data pelanggan, profil komunikasi, dan unit perangkat yang terdaftar"
                 actions={(

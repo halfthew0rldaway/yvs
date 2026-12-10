@@ -259,6 +259,7 @@ export default function RoleManagement() {
     if (loadError) return <div className="mx-auto max-w-xl rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-slate-800"><p>{loadError}</p><button type="button" className="btn-secondary mt-4" onClick={() => { setLoading(true); load(); }}>Coba lagi</button></div>;
     return <div className="mx-auto max-w-7xl space-y-4 p-3 sm:p-6">
         <PageHeader
+            icon={ShieldCheck}
             title="Peran & Hak Akses"
             subtitle="Kelola peran dan izin akses tim secara modular (misal membedakan Staff vs Kepala Divisi untuk kelola SOP & distribusi tiket)"
             actions={(

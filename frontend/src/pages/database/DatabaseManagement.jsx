@@ -402,6 +402,7 @@ export default function DatabaseManagement() {
         <div className="w-full space-y-6 pb-12">
             {/* Header */}
             <PageHeader
+                icon={Database}
                 title="Manajemen & Cadangan Database"
                 subtitle="Pusat ekspor data, cadangan terenkripsi, dan pemantauan kapasitas penyimpanan sistem"
                 actions={(

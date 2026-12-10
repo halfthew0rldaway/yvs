@@ -229,6 +229,7 @@ export default function RecruitmentDashboard() {
             
             {/* Page Header */}
             <PageHeader
+                icon={UserPlus}
                 title="Pusat Rekrutmen & Seleksi Tim"
                 subtitle="Pipeline seleksi teknisi & staf berdasarkan standar Position Design, Uji Logika Troubleshooting, dan Pelacakan Saluran Pelamar"
                 badge={(

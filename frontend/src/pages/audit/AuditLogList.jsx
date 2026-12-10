@@ -341,6 +341,7 @@ export default function AuditLogList() {
         <div className="space-y-6">
             {/* Header: Title, Subtitle, & Quick Actions */}
             <PageHeader
+                icon={ShieldAlert}
                 title="Log Audit Aktivitas"
                 subtitle="Rekam jejak seluruh mutasi data sensitif, revisi ACC, klaim garansi, invoice, dan master data"
                 badge={(

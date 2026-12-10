@@ -134,6 +134,7 @@ export default function InvoiceList() {
         <div className="space-y-6">
             {/* Header */}
             <PageHeader
+                icon={FileText}
                 title="Data & Laporan Invoice"
                 subtitle="Rekapitulasi transaksi, pendapatan periodik, dan performa servis"
                 actions={(canReport || canManage) && (

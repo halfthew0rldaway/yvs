@@ -564,6 +564,7 @@ export default function SparepartList() {
     return (
         <div className="space-y-6">
             <PageHeader
+                icon={Wrench}
                 title="Manajemen Sparepart & Logistik"
                 subtitle="Kelola stok, harga modal (HPP), quick restock, dan audit pemakaian suku cadang"
                 actions={(isAdmin || canViewRma) && (

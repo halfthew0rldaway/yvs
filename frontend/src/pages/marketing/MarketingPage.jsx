@@ -400,6 +400,7 @@ export default function MarketingPage() {
         <div className="w-full max-w-full min-w-0 space-y-6 pb-10">
             {/* Page Header */}
             <PageHeader
+                icon={Megaphone}
                 title="Marketing & Promosi"
                 subtitle="Kelola penawaran diskon resmi, catatan kampanye, daftar outreach, dan hasil penukaran invoice"
                 actions={canManage && (

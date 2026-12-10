@@ -391,6 +391,7 @@ export default function RetensiCrm() {
         <div className="space-y-6">
             {/* Header & Title */}
             <PageHeader
+                icon={HeartHandshake}
                 title="Retensi & Layanan CRM"
                 subtitle="Pusat komunikasi pelanggan purna-servis, pengingat perawatan berkala, dan manajemen penumpukan unit selesai"
                 actions={(

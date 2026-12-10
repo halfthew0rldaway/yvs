@@ -395,6 +395,7 @@ export default function LoanerList() {
         <div className="space-y-6 pb-12">
             {/* Header */}
             <PageHeader
+                icon={Laptop}
                 title="Unit Pinjaman (Loaner)"
                 subtitle="Manajemen inventori laptop/gadget cadangan untuk dipinjamkan ke pelanggan selama servis berjalan"
                 actions={isAdmin && (

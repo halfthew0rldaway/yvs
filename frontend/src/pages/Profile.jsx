@@ -1,6 +1,7 @@
 import { useState, useRef } from "react";
 import { useAuth } from "../hooks/useAuth";
 import api from "../services/api";
+import PageHeader from "../components/common/PageHeader";
 import { 
     User, 
     Mail, 
@@ -168,12 +169,11 @@ export default function Profile() {
 
     return (
         <div className="w-full space-y-6">
-            <div>
-                <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Pengaturan Profil</h1>
-                <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                    Sesuaikan identitas diri, foto profil, dan keamanan kredensial akun Anda di YVS Computer.
-                </p>
-            </div>
+            <PageHeader
+                icon={User}
+                title="Pengaturan Profil"
+                subtitle="Sesuaikan identitas diri, foto profil, dan keamanan kredensial akun Anda di YVS Computer"
+            />
 
             <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
                 <div className="md:flex">

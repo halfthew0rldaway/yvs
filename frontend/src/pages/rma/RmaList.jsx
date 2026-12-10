@@ -219,6 +219,7 @@ export default function RmaList() {
         <div className="w-full space-y-6 pb-12">
             {/* Header */}
             <PageHeader
+                icon={RotateCcw}
                 title="Klaim Garansi Distributor (RMA)"
                 subtitle="Pusat pencatatan retur suku cadang cacat ke distributor resmi, pelacakan garansi nota end-user, serta bantuan klaim lifetime"
                 badge={(
