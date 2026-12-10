@@ -210,7 +210,7 @@ export default function BluetoothModal({ isOpen, onClose }) {
                                             <div className="flex items-center gap-1.5">
                                                 <p className="text-xs font-bold text-slate-900 truncate">{device.name}</p>
                                                 {isPrinter && (
-                                                    <span className="px-1.5 py-0.2 bg-indigo-50 border border-indigo-200 text-indigo-700 text-4xs font-bold rounded">
+                                                    <span className="px-1.5 py-0.5 bg-indigo-50 border border-indigo-200 text-indigo-700 text-4xs font-bold rounded">
                                                         PRINTER
                                                     </span>
                                                 )}

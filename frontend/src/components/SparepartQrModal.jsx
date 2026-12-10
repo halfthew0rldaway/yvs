@@ -518,7 +518,7 @@ export default function SparepartQrModal({ isOpen, onClose, sparepart }) {
                                             </div>
 
                                             <div className="flex-1 min-w-0 space-y-0.5 text-[7pt]">
-                                                <span className="inline-block px-1.5 py-0.2 rounded text-[5.5pt] font-bold uppercase tracking-wider bg-slate-100 text-slate-700">
+                                                <span className="inline-block px-1.5 py-0.5 rounded text-[5.5pt] font-bold uppercase tracking-wider bg-slate-100 text-slate-700">
                                                     {sparepart.kategori}
                                                 </span>
                                                 <h5 className="font-black text-[8.5pt] text-slate-900 leading-tight truncate">

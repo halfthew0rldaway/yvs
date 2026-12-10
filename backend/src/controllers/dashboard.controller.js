@@ -39,8 +39,15 @@ async function adminDashboard(req, res) {
                 where: { status: { in: ["selesai", "diambil"] } },
             }),
             prisma.sparepart.findMany({
-                where: { stok: { lte: 5 } },
-                orderBy: { stok: "asc" },
+                where: {
+                    stok: { lte: 5 },
+                    lokasi_rak: "PUSAT",
+                    OR: [
+                        { tahun_masuk_terakhir: { gte: 2024 } },
+                        { tahun_masuk_terakhir: null }
+                    ]
+                },
+                orderBy: [{ stok: "asc" }, { tahun_masuk_terakhir: "desc" }, { nama: "asc" }],
                 take: 8,
             }),
             prisma.invoice.aggregate({
@@ -277,9 +284,16 @@ async function teknisiDashboard(req, res) {
                 }
             }),
             prisma.sparepart.findMany({
-                where: { stok: { lte: 5 } },
+                where: {
+                    stok: { lte: 5 },
+                    lokasi_rak: "PUSAT",
+                    OR: [
+                        { tahun_masuk_terakhir: { gte: 2024 } },
+                        { tahun_masuk_terakhir: null }
+                    ]
+                },
                 include: { brand: true },
-                orderBy: { stok: "asc" },
+                orderBy: [{ stok: "asc" }, { tahun_masuk_terakhir: "desc" }, { nama: "asc" }],
                 take: 6,
             }),
             prisma.tiketServis.findMany({

@@ -523,7 +523,7 @@ export default function RetensiCrm() {
                         >
                             <Calendar className="w-3.5 h-3.5 shrink-0" />
                             <span>Perawatan Berkala (6-12 Bln)</span>
-                            <span className={`px-1.5 py-0.2 rounded-full text-3xs whitespace-nowrap shrink-0 ${activeTab === "perawatan" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"}`}>
+                            <span className={`px-1.5 py-0.5 rounded-full text-3xs whitespace-nowrap shrink-0 ${activeTab === "perawatan" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"}`}>
                                 {maintenanceData.total_due}
                             </span>
                         </button>
@@ -539,7 +539,7 @@ export default function RetensiCrm() {
                         >
                             <PackageCheck className="w-3.5 h-3.5 shrink-0" />
                             <span>Unit Belum Diambil</span>
-                            <span className={`px-1.5 py-0.2 rounded-full text-3xs whitespace-nowrap shrink-0 ${activeTab === "unclaimed" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"}`}>
+                            <span className={`px-1.5 py-0.5 rounded-full text-3xs whitespace-nowrap shrink-0 ${activeTab === "unclaimed" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"}`}>
                                 {unclaimedData.total_unclaimed}
                             </span>
                         </button>
@@ -555,7 +555,7 @@ export default function RetensiCrm() {
                         >
                             <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                             <span>Follow-Up Garansi (H-7)</span>
-                            <span className={`px-1.5 py-0.2 rounded-full text-3xs whitespace-nowrap shrink-0 ${activeTab === "garansi" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"}`}>
+                            <span className={`px-1.5 py-0.5 rounded-full text-3xs whitespace-nowrap shrink-0 ${activeTab === "garansi" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"}`}>
                                 {warrantyData.length}
                             </span>
                         </button>
@@ -709,7 +709,7 @@ export default function RetensiCrm() {
                                                     <div className="min-w-0">
                                                         <div className="flex items-center gap-1.5">
                                                             <h4 className="text-xs font-bold text-slate-900 truncate">{item.customer_nama}</h4>
-                                                            <span className={`px-1.5 py-0.2 rounded text-4xs font-semibold border ${persConfig.badge}`}>
+                                                            <span className={`px-1.5 py-0.5 rounded text-4xs font-semibold border ${persConfig.badge}`}>
                                                                 {persConfig.label}
                                                             </span>
                                                         </div>

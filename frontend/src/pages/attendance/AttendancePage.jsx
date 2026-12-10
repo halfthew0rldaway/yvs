@@ -3658,7 +3658,7 @@ export default function AttendancePage() {
                                 >
                                     <span>{f.label}</span>
                                     {f.count !== undefined && f.count > 0 && (
-                                        <span className="px-1.5 py-0.2 rounded-full text-3xs font-extrabold bg-amber-500 text-white leading-none">
+                                        <span className="px-1.5 py-0.5 rounded-full text-3xs font-extrabold bg-amber-500 text-white leading-none">
                                             {f.count}
                                         </span>
                                     )}

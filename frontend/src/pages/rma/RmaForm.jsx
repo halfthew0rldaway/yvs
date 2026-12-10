@@ -518,7 +518,7 @@ export default function RmaForm() {
                                                 <p className="font-bold text-slate-900 text-xs sm:text-sm mt-0.5">
                                                     {currentSelectedTicket.created_at ? new Date(currentSelectedTicket.created_at).toLocaleDateString("id-ID", { day: 'numeric', month: 'short', year: 'numeric' }) : "-"}
                                                 </p>
-                                                <span className="inline-block text-3xs text-emerald-600 font-bold mt-0.5 bg-emerald-50 px-1.5 py-0.2 rounded">
+                                                <span className="inline-block text-3xs text-emerald-600 font-bold mt-0.5 bg-emerald-50 px-1.5 py-0.5 rounded">
                                                     Day 1 Garansi Konsumen
                                                 </span>
                                             </div>

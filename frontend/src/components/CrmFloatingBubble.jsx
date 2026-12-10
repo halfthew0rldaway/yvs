@@ -374,7 +374,7 @@ export default function CrmFloatingBubble({
                                     >
                                         <Clock className="w-3.5 h-3.5 text-blue-600" />
                                         <span>Recall CRM</span>
-                                        <span className="px-1.5 py-0.2 rounded-full text-3xs font-extrabold bg-blue-600 text-white">
+                                        <span className="px-1.5 py-0.5 rounded-full text-3xs font-extrabold bg-blue-600 text-white">
                                             {totalDue > 99 ? "99+" : totalDue}
                                         </span>
                                     </button>
@@ -390,7 +390,7 @@ export default function CrmFloatingBubble({
                                     >
                                         <MessageCircle className="w-3.5 h-3.5 text-rose-600" />
                                         <span>Chat Tim</span>
-                                        <span className={`px-1.5 py-0.2 rounded-full text-3xs font-extrabold bg-rose-600 text-white ${
+                                        <span className={`px-1.5 py-0.5 rounded-full text-3xs font-extrabold bg-rose-600 text-white ${
                                             unreadChatCount > 0 ? "animate-pulse" : ""
                                         }`}>
                                             {unreadChatCount > 99 ? "99+" : unreadChatCount}
@@ -483,7 +483,7 @@ export default function CrmFloatingBubble({
                                                             <div className="min-w-0 flex-1">
                                                                 <div className="flex items-center gap-1.5">
                                                                     <p className="font-bold text-slate-900 truncate">{customerName}</p>
-                                                                    <span className={`px-1.5 py-0.2 rounded-full text-4xs font-bold border ${
+                                                                    <span className={`px-1.5 py-0.5 rounded-full text-4xs font-bold border ${
                                                                         isCritical 
                                                                             ? "bg-rose-50 text-rose-700 border-rose-200" 
                                                                             : "bg-blue-50 text-blue-700 border-blue-200"
@@ -590,7 +590,7 @@ export default function CrmFloatingBubble({
                                                                     {snippet}
                                                                 </p>
                                                                 {hasUnread && (
-                                                                    <span className="px-1.5 py-0.2 rounded-full text-4xs font-black bg-rose-600 text-white shrink-0 shadow-2xs">
+                                                                    <span className="px-1.5 py-0.5 rounded-full text-4xs font-black bg-rose-600 text-white shrink-0 shadow-2xs">
                                                                         {c.unreadCount}
                                                                     </span>
                                                                 )}

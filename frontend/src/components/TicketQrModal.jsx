@@ -510,12 +510,12 @@ export default function TicketQrModal({ isOpen, onClose, tiket }) {
                                                         </span>
                                                     </div>
                                                     {priorityTag && (
-                                                        <span className="px-1 py-0.2 border border-slate-900 text-slate-900 rounded font-mono font-black text-[4.5pt] leading-none shrink-0">
+                                                        <span className="px-1 py-0.5 border border-slate-900 text-slate-900 rounded font-mono font-black text-[4.5pt] leading-none shrink-0">
                                                             {priorityTag}
                                                         </span>
                                                     )}
                                                 </div>
-                                                <div className="mt-0.5 px-1 py-0.2 bg-slate-900 text-white rounded font-mono font-black text-[6.5pt] leading-tight text-center tracking-tight truncate">
+                                                <div className="mt-0.5 px-1 py-0.5 bg-slate-900 text-white rounded font-mono font-black text-[6.5pt] leading-tight text-center tracking-tight truncate">
                                                     {tiket.nomor_tiket}
                                                 </div>
                                             </div>

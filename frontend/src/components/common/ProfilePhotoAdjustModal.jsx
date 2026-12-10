@@ -480,7 +480,7 @@ export default function ProfilePhotoAdjustModal({
                         type="button"
                         onClick={handleConfirmCrop}
                         disabled={isSubmitting || !imageObj || imageError}
-                        className="px-4.5 py-2 bg-blue-600 hover:bg-blue-700 active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-xl flex items-center gap-2 shadow-xs transition-all cursor-pointer"
+                        className="px-4 py-2 bg-blue-600 hover:bg-blue-700 active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-xl flex items-center gap-2 shadow-xs transition-all cursor-pointer"
                     >
                         {isSubmitting ? (
                             <>

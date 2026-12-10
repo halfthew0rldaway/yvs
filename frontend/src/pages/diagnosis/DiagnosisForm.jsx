@@ -956,7 +956,7 @@ export default function DiagnosisForm() {
                                             <CatIcon className={`w-3.5 h-3.5 ${isActive ? "text-white" : "text-slate-400"}`} />
                                             <span>{cat.label}</span>
                                             {selectedCategory === cat.id && (
-                                                <span className="text-4xs bg-blue-500/80 text-white px-1 py-0.2 rounded-full font-bold">
+                                                <span className="text-4xs bg-blue-500/80 text-white px-1 py-0.5 rounded-full font-bold">
                                                     Aktif
                                                 </span>
                                             )}

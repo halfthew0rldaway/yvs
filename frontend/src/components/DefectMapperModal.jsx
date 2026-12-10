@@ -217,7 +217,7 @@ export default function DefectMapperModal({
                                 >
                                     <span>{v.label}</span>
                                     {count > 0 && (
-                                        <span className={`px-1.5 py-0.2 rounded-full text-3xs font-bold ${
+                                        <span className={`px-1.5 py-0.5 rounded-full text-3xs font-bold ${
                                             isActive ? "bg-indigo-100 text-indigo-700" : "bg-slate-200 text-slate-600"
                                         }`}>
                                             {count}

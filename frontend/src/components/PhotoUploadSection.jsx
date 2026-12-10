@@ -331,7 +331,7 @@ export default function PhotoUploadSection({
                             title={isHdMode ? "Mode HD aktif: 100% resolusi asli tanpa kompresi" : "Mode Standar Seimbang: Resolusi 2.5K tajam, kualitas 90% (anti-buram & hemat kuota)"}
                         >
                             <div className={`w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full transition-colors shrink-0 ${isHdMode ? "bg-amber-500 ring-2 ring-amber-300 animate-pulse" : "bg-slate-400"}`} />
-                            <span className={`px-1.5 py-0.2 rounded text-3xs font-black uppercase tracking-wider ${
+                            <span className={`px-1.5 py-0.5 rounded text-3xs font-black uppercase tracking-wider ${
                                 isHdMode ? "bg-amber-500 text-white" : "bg-slate-200 text-slate-700"
                             }`}>
                                 HD

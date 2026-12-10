@@ -177,7 +177,7 @@ export default function LandingNavbar({ onSearchClick }) {
                         className="h-9 w-9 sm:h-10 sm:w-auto sm:px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold transition-all shadow-xs cursor-pointer flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap"
                         title="Chat WhatsApp CS"
                     >
-                        <MessageCircle className="w-4 h-4 sm:w-4.5 sm:h-4.5 shrink-0" />
+                        <MessageCircle className="w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0" />
                         <span className="hidden lg:inline whitespace-nowrap">WhatsApp</span>
                     </a>
 

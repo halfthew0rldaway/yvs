@@ -585,7 +585,7 @@ export default function RmaList() {
                                                 <span>•</span>
                                                 <span className="font-bold text-blue-600">{item.jumlah} Pcs</span>
                                                 {item.serial_number_lama && (
-                                                    <span className="font-mono text-2xs bg-slate-100 px-1.5 py-0.2 rounded text-slate-700">
+                                                    <span className="font-mono text-2xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">
                                                         SN: {item.serial_number_lama}
                                                     </span>
                                                 )}

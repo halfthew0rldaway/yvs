@@ -143,7 +143,7 @@ export default function NotificationBell() {
                 className="relative h-9 w-9 flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors border border-slate-200 shrink-0 cursor-pointer"
                 title="Notifikasi & Memo"
             >
-                <Bell className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+                <Bell className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
                 {unreadCount > 0 && (
                     <span className="absolute -top-1 -right-1 px-1.5 py-0.5 min-w-[18px] text-3xs font-bold text-white bg-red-600 rounded-full flex items-center justify-center animate-pulse">
                         {unreadCount > 99 ? "99+" : unreadCount}

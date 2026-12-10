@@ -364,7 +364,7 @@ export default function MaintenanceRecallModal({ isOpen, onClose, initialSelecte
                                                     <span className="text-xs font-bold text-slate-900 truncate">
                                                         {item.customer_nama}
                                                     </span>
-                                                    <span className={`px-1.5 py-0.2 rounded text-4xs font-semibold border ${persConfig.badge}`}>
+                                                    <span className={`px-1.5 py-0.5 rounded text-4xs font-semibold border ${persConfig.badge}`}>
                                                         {persConfig.label}
                                                     </span>
                                                 </div>
