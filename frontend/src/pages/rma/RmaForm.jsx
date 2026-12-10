@@ -1,5 +1,5 @@
 import toast from 'react-hot-toast';
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useDeferredValue } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import api from "../../services/api";
@@ -69,6 +69,22 @@ export default function RmaForm() {
 
     const [ticketSearch, setTicketSearch] = useState("");
     const [sparepartSearch, setSparepartSearch] = useState("");
+    const [isSparepartDropdownOpen, setIsSparepartDropdownOpen] = useState(false);
+    const deferredSparepartSearch = useDeferredValue(sparepartSearch);
+
+    const filteredSpareparts = useMemo(() => {
+        const q = (deferredSparepartSearch || "").trim().toLowerCase();
+        if (!q) return spareparts.slice(0, 50);
+        const matches = [];
+        for (const sp of spareparts) {
+            const hay = `${sp.brand?.nama || ""} ${sp.nama || ""} ${sp.kategori || ""} ${sp.sub_kategori || ""} ${sp.distributor_nama || ""} ${sp.lokasi_rak || ""}`.toLowerCase();
+            if (hay.includes(q)) {
+                matches.push(sp);
+                if (matches.length >= 50) break;
+            }
+        }
+        return matches;
+    }, [spareparts, deferredSparepartSearch]);
 
     useEffect(() => {
         async function loadData() {
@@ -258,17 +274,6 @@ export default function RmaForm() {
             t.perangkat?.customer?.nama?.toLowerCase().includes(q) ||
             t.perangkat?.customer?.no_hp?.toLowerCase().includes(q) ||
             t.perangkat?.model?.toLowerCase().includes(q)
-        );
-    });
-
-    const filteredSpareparts = spareparts.filter(s => {
-        if (!sparepartSearch.trim()) return true;
-        const q = sparepartSearch.toLowerCase();
-        return (
-            s.nama?.toLowerCase().includes(q) ||
-            s.kategori?.toLowerCase().includes(q) ||
-            s.distributor_nama?.toLowerCase().includes(q) ||
-            s.brand?.nama?.toLowerCase().includes(q)
         );
     });
 
@@ -648,33 +653,99 @@ export default function RmaForm() {
                             </div>
                         </div>
 
-                        {/* Dropdown Suku Cadang */}
+                        {/* Searchable Suku Cadang Picker (handles 7,000+ SKUs smoothly) */}
                         <div className="space-y-3">
-                            <div>
+                            <div className="relative">
                                 <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
                                     <span>Pilih Suku Cadang yang Mengalami Defek <span className="text-rose-500">*</span></span>
-                                    <span className="text-2xs font-normal text-slate-400">Total {spareparts.length} item katalog</span>
+                                    <span className="text-2xs font-normal text-slate-400">Total {spareparts.length.toLocaleString("id-ID")} item katalog</span>
                                 </label>
-                                <select
-                                    value={formData.sparepart_id}
-                                    onChange={(e) => {
-                                        const foundSp = spareparts.find(s => String(s.id) === String(e.target.value));
-                                        if (foundSp) {
-                                            applySparepartAutoDetect(foundSp);
-                                        } else {
-                                            setFormData(prev => ({ ...prev, sparepart_id: "" }));
+                                <div className="relative">
+                                    <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                    <input
+                                        type="text"
+                                        value={
+                                            isSparepartDropdownOpen
+                                                ? sparepartSearch
+                                                : currentSelectedSparepart
+                                                ? `${currentSelectedSparepart.brand?.nama && currentSelectedSparepart.brand.nama.toLowerCase() !== "lainnya" ? currentSelectedSparepart.brand.nama + " · " : ""}${currentSelectedSparepart.nama}`
+                                                : sparepartSearch
                                         }
-                                    }}
-                                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                    required
-                                >
-                                    <option value="">-- Cari & Pilih Suku Cadang --</option>
-                                    {spareparts.map((sp) => (
-                                        <option key={sp.id} value={sp.id}>
-                                            {sp.brand?.nama || ""} {sp.nama} ({sp.kategori}) • Distri: {sp.distributor_nama || "Resmi"} ({sp.tipe_garansi_distri || "Garansi"})
-                                        </option>
-                                    ))}
-                                </select>
+                                        onFocus={() => setIsSparepartDropdownOpen(true)}
+                                        onChange={(e) => {
+                                            setSparepartSearch(e.target.value);
+                                            setIsSparepartDropdownOpen(true);
+                                        }}
+                                        placeholder="Ketik nama sparepart, merek, kategori, atau distributor..."
+                                        className="w-full pl-10 pr-9 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    />
+                                    {(formData.sparepart_id || sparepartSearch) && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setSparepartSearch("");
+                                                setFormData(prev => ({ ...prev, sparepart_id: "" }));
+                                                setIsSparepartDropdownOpen(true);
+                                            }}
+                                            className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 rounded cursor-pointer"
+                                            title="Hapus pilihan"
+                                        >
+                                            <X className="w-4 h-4" />
+                                        </button>
+                                    )}
+                                </div>
+                                {isSparepartDropdownOpen && (
+                                    <div className="absolute z-30 mt-1.5 w-full bg-white border border-slate-200 rounded-xl shadow-lg max-h-64 overflow-y-auto custom-scrollbar divide-y divide-slate-100">
+                                        {filteredSpareparts.length === 0 ? (
+                                            <div className="px-4 py-6 text-center text-xs text-slate-500">
+                                                Tidak ada sparepart yang cocok dengan "{sparepartSearch}".
+                                            </div>
+                                        ) : (
+                                            <>
+                                                {filteredSpareparts.map((sp) => (
+                                                    <button
+                                                        key={sp.id}
+                                                        type="button"
+                                                        onClick={() => {
+                                                            applySparepartAutoDetect(sp);
+                                                            setSparepartSearch("");
+                                                            setIsSparepartDropdownOpen(false);
+                                                        }}
+                                                        className={`w-full text-left px-3.5 py-2.5 hover:bg-blue-50/70 transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                                                            String(formData.sparepart_id) === String(sp.id) ? "bg-blue-50" : ""
+                                                        }`}
+                                                    >
+                                                        <div className="min-w-0">
+                                                            <p className="text-xs font-bold text-slate-900 truncate">
+                                                                {sp.nama}
+                                                            </p>
+                                                            <p className="text-2xs text-slate-500 truncate mt-0.5">
+                                                                {sp.brand?.nama || "Lainnya"} · {sp.sub_kategori || sp.kategori} · {sp.lokasi_rak || "PUSAT"} · Distri: {sp.distributor_nama || "Umum"}
+                                                            </p>
+                                                        </div>
+                                                        <span className="text-2xs font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 shrink-0 tabular-nums">
+                                                            Stok {sp.stok}
+                                                        </span>
+                                                    </button>
+                                                ))}
+                                                {filteredSpareparts.length >= 50 && (
+                                                    <div className="px-3.5 py-2 bg-slate-50 text-2xs text-slate-500 text-center">
+                                                        Menampilkan 50 hasil teratas — ketik kata kunci lebih spesifik untuk menyaring.
+                                                    </div>
+                                                )}
+                                            </>
+                                        )}
+                                        <div className="px-3 py-1.5 bg-slate-50/80 border-t border-slate-100 flex justify-end sticky bottom-0">
+                                            <button
+                                                type="button"
+                                                onClick={() => setIsSparepartDropdownOpen(false)}
+                                                className="text-2xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
+                                            >
+                                                Tutup daftar
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
                             </div>
 
                             {/* PROMINENT AUTO-DETECTED BANNER */}

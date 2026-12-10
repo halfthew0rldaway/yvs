@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import api from "../services/api";
 import toast from "react-hot-toast";
 import { 
     ShoppingCart, X, Search, Check, Copy, Send, Printer, 
-    AlertCircle, Zap, Clock, Package, DollarSign, Filter, RefreshCw
+    AlertCircle, Zap, Clock, Package, DollarSign, Filter, RefreshCw, ChevronLeft, ChevronRight
 } from "lucide-react";
 
 function formatRupiah(num) {
@@ -23,6 +23,10 @@ export default function RestockManifestModal({ isOpen, onClose }) {
     // Filters & Selection inside Modal
     const [searchQuery, setSearchQuery] = useState("");
     const [urgencyFilter, setUrgencyFilter] = useState("all"); // "all" | "habis" | "menipis" | "urgent_tiket"
+    const [locationFilter, setLocationFilter] = useState("PUSAT");
+    const [periodFilter, setPeriodFilter] = useState("active_2024"); // "active_2024" | "all"
+    const [currentPage, setCurrentPage] = useState(1);
+    const PAGE_SIZE = 40;
     const [selectedItemIds, setSelectedItemIds] = useState(new Set());
     const [orderQuantities, setOrderQuantities] = useState({});
 
@@ -30,6 +34,10 @@ export default function RestockManifestModal({ isOpen, onClose }) {
         if (!isOpen) return;
         fetchManifest();
     }, [isOpen]);
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchQuery, urgencyFilter, locationFilter, periodFilter]);
 
     async function fetchManifest() {
         setLoading(true);
@@ -39,11 +47,13 @@ export default function RestockManifestModal({ isOpen, onClose }) {
             setManifestItems(items);
             setSuppliers(res.data?.suppliers || []);
 
-            // Inisialisasi seleksi & kuantiti default
+            // Only auto-select urgent ticket demand items so huge legacy catalogs don't pre-check thousands of items
             const initialIds = new Set();
             const initialQtys = {};
             items.forEach(item => {
-                initialIds.add(item.id);
+                if (item.demand_active > 0) {
+                    initialIds.add(item.id);
+                }
                 initialQtys[item.id] = item.suggested_qty || 5;
             });
             setSelectedItemIds(initialIds);
@@ -60,6 +70,44 @@ export default function RestockManifestModal({ isOpen, onClose }) {
         }
     }
 
+    const availableLocations = useMemo(() => {
+        const set = new Set();
+        manifestItems.forEach(i => set.add((i.lokasi_rak || "PUSAT").toUpperCase()));
+        return Array.from(set).sort((a, b) => (a === "PUSAT" ? -1 : b === "PUSAT" ? 1 : a.localeCompare(b)));
+    }, [manifestItems]);
+
+    // Filter Items
+    const filteredItems = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase();
+        return manifestItems.filter(item => {
+            const loc = (item.lokasi_rak || "PUSAT").toUpperCase();
+            if (locationFilter !== "all" && loc !== locationFilter) return false;
+            if (periodFilter === "active_2024") {
+                const yr = item.tahun_masuk_terakhir || 0;
+                if (yr < 2024 && item.demand_active === 0) return false;
+            }
+            const matchSearch = !q || (
+                item.nama.toLowerCase().includes(q) ||
+                (item.brand_nama && item.brand_nama.toLowerCase().includes(q)) ||
+                (item.kategori && item.kategori.toLowerCase().includes(q)) ||
+                (item.sub_kategori && item.sub_kategori.toLowerCase().includes(q))
+            );
+
+            let matchUrgency = true;
+            if (urgencyFilter === "habis") matchUrgency = item.stok === 0;
+            if (urgencyFilter === "menipis") matchUrgency = item.stok > 0 && item.stok <= 5;
+            if (urgencyFilter === "urgent_tiket") matchUrgency = item.demand_active > 0;
+
+            return matchSearch && matchUrgency;
+        });
+    }, [manifestItems, searchQuery, urgencyFilter, locationFilter, periodFilter]);
+
+    const totalPages = Math.ceil(filteredItems.length / PAGE_SIZE) || 1;
+    const paginatedItems = useMemo(() => {
+        const start = (currentPage - 1) * PAGE_SIZE;
+        return filteredItems.slice(start, start + PAGE_SIZE);
+    }, [filteredItems, currentPage]);
+
     if (!isOpen) return null;
 
     // Toggle Item Selection
@@ -73,13 +121,15 @@ export default function RestockManifestModal({ isOpen, onClose }) {
         setSelectedItemIds(next);
     }
 
-    // Toggle All Selection
+    // Toggle Current Page Selection (safe even with large lists)
     function toggleAll(selectAll) {
+        const next = new Set(selectedItemIds);
         if (selectAll) {
-            setSelectedItemIds(new Set(filteredItems.map(i => i.id)));
+            paginatedItems.forEach(i => next.add(i.id));
         } else {
-            setSelectedItemIds(new Set());
+            paginatedItems.forEach(i => next.delete(i.id));
         }
+        setSelectedItemIds(next);
     }
 
     // Update Quantity
@@ -87,22 +137,6 @@ export default function RestockManifestModal({ isOpen, onClose }) {
         const val = Math.max(1, Number(newQty) || 1);
         setOrderQuantities(prev => ({ ...prev, [id]: val }));
     }
-
-    // Filter Items
-    const filteredItems = manifestItems.filter(item => {
-        const matchSearch = (
-            item.nama.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            (item.brand_nama && item.brand_nama.toLowerCase().includes(searchQuery.toLowerCase())) ||
-            (item.kategori && item.kategori.toLowerCase().includes(searchQuery.toLowerCase()))
-        );
-
-        let matchUrgency = true;
-        if (urgencyFilter === "habis") matchUrgency = item.stok === 0;
-        if (urgencyFilter === "menipis") matchUrgency = item.stok > 0 && item.stok <= 5;
-        if (urgencyFilter === "urgent_tiket") matchUrgency = item.demand_active > 0;
-
-        return matchSearch && matchUrgency;
-    });
 
     // Summary Calculations for Selected Items
     const selectedItemsList = manifestItems.filter(i => selectedItemIds.has(i.id));
@@ -284,28 +318,48 @@ export default function RestockManifestModal({ isOpen, onClose }) {
                             </div>
 
                             <div className="flex items-center gap-1.5 flex-wrap">
+                                <select
+                                    value={locationFilter}
+                                    onChange={(e) => setLocationFilter(e.target.value)}
+                                    className="px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 outline-none focus:border-emerald-500 cursor-pointer"
+                                    title="Filter Lokasi Gudang"
+                                >
+                                    <option value="all">Semua Lokasi</option>
+                                    {availableLocations.map(loc => (
+                                        <option key={loc} value={loc}>{loc}</option>
+                                    ))}
+                                </select>
+                                <select
+                                    value={periodFilter}
+                                    onChange={(e) => setPeriodFilter(e.target.value)}
+                                    className="px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 outline-none focus:border-emerald-500 cursor-pointer"
+                                    title="Filter Periode Masuk"
+                                >
+                                    <option value="active_2024">Aktif (2024–2026)</option>
+                                    <option value="all">Semua Tahun</option>
+                                </select>
                                 <button
                                     type="button"
                                     onClick={() => setUrgencyFilter("all")}
-                                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+                                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                                         urgencyFilter === "all" ? "bg-slate-800 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                                     }`}
                                 >
-                                    Semua ({manifestItems.length})
+                                    Semua ({filteredItems.length})
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => setUrgencyFilter("habis")}
-                                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+                                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                                         urgencyFilter === "habis" ? "bg-rose-600 text-white" : "bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200"
                                     }`}
                                 >
-                                    Stok Habis ({manifestItems.filter(i => i.stok === 0).length})
+                                    Stok Habis
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => setUrgencyFilter("urgent_tiket")}
-                                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+                                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                                         urgencyFilter === "urgent_tiket" ? "bg-blue-600 text-white" : "bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200"
                                     }`}
                                 >
@@ -340,9 +394,10 @@ export default function RestockManifestModal({ isOpen, onClose }) {
                                         <th className="py-2.5 px-3 w-10 text-center">
                                             <input
                                                 type="checkbox"
-                                                checked={filteredItems.length > 0 && filteredItems.every(i => selectedItemIds.has(i.id))}
+                                                checked={paginatedItems.length > 0 && paginatedItems.every(i => selectedItemIds.has(i.id))}
                                                 onChange={(e) => toggleAll(e.target.checked)}
                                                 className="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500 cursor-pointer"
+                                                title="Pilih / Batal pilih halaman ini"
                                             />
                                         </th>
                                         <th className="py-2.5 px-3 font-bold">Nama Suku Cadang</th>
@@ -354,7 +409,7 @@ export default function RestockManifestModal({ isOpen, onClose }) {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
-                                    {filteredItems.map(item => {
+                                    {paginatedItems.map(item => {
                                         const isSelected = selectedItemIds.has(item.id);
                                         const qty = orderQuantities[item.id] || item.suggested_qty || 1;
                                         const unitPrice = item.last_buy_price || item.harga_beli || 0;
@@ -451,6 +506,33 @@ export default function RestockManifestModal({ isOpen, onClose }) {
                                     })}
                                 </tbody>
                             </table>
+                            {filteredItems.length > PAGE_SIZE && (
+                                <div className="flex items-center justify-between gap-2 px-3 py-2.5 bg-slate-50 border-t border-slate-200 text-xs text-slate-600">
+                                    <span>
+                                        Halaman <strong>{currentPage}</strong> dari <strong>{totalPages}</strong> ({filteredItems.length.toLocaleString("id-ID")} item)
+                                    </span>
+                                    <div className="flex items-center gap-1.5">
+                                        <button
+                                            type="button"
+                                            disabled={currentPage <= 1}
+                                            onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                                            className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 font-semibold cursor-pointer inline-flex items-center gap-1"
+                                        >
+                                            <ChevronLeft className="w-3.5 h-3.5" />
+                                            <span>Sebelumnya</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={currentPage >= totalPages}
+                                            onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                                            className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 font-semibold cursor-pointer inline-flex items-center gap-1"
+                                        >
+                                            <span>Berikutnya</span>
+                                            <ChevronRight className="w-3.5 h-3.5" />
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     ) : (
                         <div className="p-8 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200">

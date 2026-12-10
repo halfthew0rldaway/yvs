@@ -50,8 +50,15 @@ app.use(helmet({
     crossOriginResourcePolicy: { policy: "cross-origin" }
 }));
 
-// 2. HTTP Request Logger (colored concise output in dev, standard combined in prod)
-app.use(morgan(process.env.NODE_ENV === "production" ? "combined" : "dev"));
+// 2. HTTP Request Logger (redacts query ?token=... JWTs so SSE auth tokens never leak to container logs)
+morgan.token("sanitized-url", (req) => {
+    const raw = req.originalUrl || req.url || "";
+    return raw.replace(/([?&]token=)[^&\s]+/gi, "$1[REDACTED]");
+});
+const morganFormat = process.env.NODE_ENV === "production"
+    ? ':remote-addr - :remote-user [:date[clf]] ":method :sanitized-url HTTP/:http-version" :status :res[content-length] ":referrer" ":user-agent"'
+    : ":method :sanitized-url :status :response-time ms - :res[content-length]";
+app.use(morgan(morganFormat));
 
 // 3. Response Compression (Gzip / Brotli)
 app.use(compression());

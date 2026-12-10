@@ -73,6 +73,7 @@ export default function SparepartList() {
         locationFilter: "all",
         periodFilter: "all",
         stockStatusFilter: "all",
+        priceFilter: "all",
         sortBy: "nama_asc",
         itemsPerPage: 20,
     }), []);
@@ -83,6 +84,7 @@ export default function SparepartList() {
     const [locationFilter, setLocationFilter] = useState(persistedFilters.locationFilter);
     const [periodFilter, setPeriodFilter] = useState(persistedFilters.periodFilter);
     const [stockStatusFilter, setStockStatusFilter] = useState(persistedFilters.stockStatusFilter); // 'all', 'low', 'out', 'available'
+    const [priceFilter, setPriceFilter] = useState(persistedFilters.priceFilter); // 'all', 'zero', 'priced'
     const [isFilterOpen, setIsFilterOpen] = useState(false);
     const [sortBy, setSortBy] = useState(persistedFilters.sortBy);
 
@@ -119,6 +121,9 @@ export default function SparepartList() {
     const [globalRestockSupplier, setGlobalRestockSupplier] = useState("all");
     const [globalRestockStartDate, setGlobalRestockStartDate] = useState("");
     const [globalRestockEndDate, setGlobalRestockEndDate] = useState("");
+    const [globalRestockIncludeMigration, setGlobalRestockIncludeMigration] = useState(false);
+    const [globalRestockPage, setGlobalRestockPage] = useState(1);
+    const GLOBAL_RESTOCK_PAGE_SIZE = 50;
 
     // Restock Manifest Modal State
     const [isRestockManifestOpen, setIsRestockManifestOpen] = useState(false);
@@ -136,10 +141,11 @@ export default function SparepartList() {
             locationFilter,
             periodFilter,
             stockStatusFilter,
+            priceFilter,
             sortBy,
             itemsPerPage,
         });
-    }, [selectedCategories, selectedSubCategories, selectedBrands, locationFilter, periodFilter, stockStatusFilter, sortBy, itemsPerPage]);
+    }, [selectedCategories, selectedSubCategories, selectedBrands, locationFilter, periodFilter, stockStatusFilter, priceFilter, sortBy, itemsPerPage]);
 
     useEffect(() => subscribeFilterReset(() => {
         setSelectedCategories([]);
@@ -148,6 +154,7 @@ export default function SparepartList() {
         setLocationFilter("all");
         setPeriodFilter("all");
         setStockStatusFilter("all");
+        setPriceFilter("all");
         setSortBy("nama_asc");
         setItemsPerPage(20);
     }), []);
@@ -155,7 +162,11 @@ export default function SparepartList() {
     // Reset pagination to page 1 whenever filters change
     useEffect(() => {
         setCurrentPage(1);
-    }, [searchQuery, selectedCategories, selectedSubCategories, selectedBrands, locationFilter, periodFilter, stockStatusFilter, sortBy]);
+    }, [searchQuery, selectedCategories, selectedSubCategories, selectedBrands, locationFilter, periodFilter, stockStatusFilter, priceFilter, sortBy]);
+
+    useEffect(() => {
+        setGlobalRestockPage(1);
+    }, [globalRestockSearch, globalRestockSupplier, globalRestockStartDate, globalRestockEndDate, globalRestockIncludeMigration]);
 
     useEffect(() => {
         fetchSpareparts();
@@ -372,6 +383,7 @@ export default function SparepartList() {
     const hasActiveFilters = Boolean(
         deferredSearchQuery.trim() ||
         stockStatusFilter !== "all" ||
+        priceFilter !== "all" ||
         locationFilter !== "all" ||
         periodFilter !== "all" ||
         selectedCategories.length > 0 ||
@@ -381,6 +393,7 @@ export default function SparepartList() {
 
     const activePopoverCount =
         (stockStatusFilter !== "all" ? 1 : 0) +
+        (priceFilter !== "all" ? 1 : 0) +
         (locationFilter !== "all" ? 1 : 0) +
         (periodFilter !== "all" ? 1 : 0) +
         selectedCategories.length +
@@ -389,6 +402,7 @@ export default function SparepartList() {
 
     function resetAllFilters() {
         setStockStatusFilter("all");
+        setPriceFilter("all");
         setLocationFilter("all");
         setPeriodFilter("all");
         setSelectedCategories([]);
@@ -435,7 +449,14 @@ export default function SparepartList() {
                 matchStock = s.stok > 5;
             }
 
-            return matchSearch && matchCategory && matchSubCategory && matchBrand && matchLocation && matchPeriod && matchStock;
+            let matchPrice = true;
+            if (priceFilter === "zero") {
+                matchPrice = (Number(s.harga) || 0) === 0 || (Number(s.harga_beli) || 0) === 0;
+            } else if (priceFilter === "priced") {
+                matchPrice = (Number(s.harga) || 0) > 0;
+            }
+
+            return matchSearch && matchCategory && matchSubCategory && matchBrand && matchLocation && matchPeriod && matchStock && matchPrice;
         });
 
         return filtered.sort((a, b) => {
@@ -452,7 +473,7 @@ export default function SparepartList() {
                 default: return 0;
             }
         });
-    }, [spareparts, deferredSearchQuery, selectedCategories, selectedSubCategories, selectedBrands, locationFilter, periodFilter, stockStatusFilter, sortBy]);
+    }, [spareparts, deferredSearchQuery, selectedCategories, selectedSubCategories, selectedBrands, locationFilter, periodFilter, stockStatusFilter, priceFilter, sortBy]);
 
     // Apply Pagination
     const totalPages = Math.ceil(processedSpareparts.length / itemsPerPage) || 1;
@@ -486,12 +507,15 @@ export default function SparepartList() {
         };
     }, [processedSpareparts]);
 
-    // Global Restock Filtering & KPI Calculations
-    const uniqueSuppliers = Array.from(new Set(
+    // Global Restock Filtering & KPI Calculations (memoized + paginated for 7k+ rows)
+    const uniqueSuppliers = useMemo(() => Array.from(new Set(
         globalRestockLogs.map(l => l.supplier_nama?.trim()).filter(Boolean)
-    )).sort();
+    )).sort(), [globalRestockLogs]);
 
-    const filteredGlobalRestockLogs = globalRestockLogs.filter(log => {
+    const filteredGlobalRestockLogs = useMemo(() => globalRestockLogs.filter(log => {
+        if (!globalRestockIncludeMigration && String(log.nomor_faktur || "").startsWith("MIG-")) {
+            return false;
+        }
         if (globalRestockSearch) {
             const q = globalRestockSearch.toLowerCase();
             const matchSearch = (
@@ -524,11 +548,17 @@ export default function SparepartList() {
         }
 
         return true;
-    });
+    }), [globalRestockLogs, globalRestockIncludeMigration, globalRestockSearch, globalRestockSupplier, globalRestockStartDate, globalRestockEndDate]);
+
+    const globalRestockTotalPages = Math.ceil(filteredGlobalRestockLogs.length / GLOBAL_RESTOCK_PAGE_SIZE) || 1;
+    const paginatedGlobalRestockLogs = useMemo(() => {
+        const start = (globalRestockPage - 1) * GLOBAL_RESTOCK_PAGE_SIZE;
+        return filteredGlobalRestockLogs.slice(start, start + GLOBAL_RESTOCK_PAGE_SIZE);
+    }, [filteredGlobalRestockLogs, globalRestockPage]);
 
     const totalRestockEntries = filteredGlobalRestockLogs.length;
-    const totalRestockUnits = filteredGlobalRestockLogs.reduce((sum, l) => sum + (Number(l.jumlah_masuk) || 0), 0);
-    const totalRestockSpend = filteredGlobalRestockLogs.reduce((sum, l) => sum + ((Number(l.harga_beli_pcs) || 0) * (Number(l.jumlah_masuk) || 0)), 0);
+    const totalRestockUnits = useMemo(() => filteredGlobalRestockLogs.reduce((sum, l) => sum + (Number(l.jumlah_masuk) || 0), 0), [filteredGlobalRestockLogs]);
+    const totalRestockSpend = useMemo(() => filteredGlobalRestockLogs.reduce((sum, l) => sum + ((Number(l.harga_beli_pcs) || 0) * (Number(l.jumlah_masuk) || 0)), 0), [filteredGlobalRestockLogs]);
 
     return (
         <div className="space-y-6">
@@ -861,6 +891,52 @@ export default function SparepartList() {
                                 </div>
                             </div>
 
+                            {/* Price Completeness Filter */}
+                            <div className="pt-3 border-t border-slate-200/70 space-y-2">
+                                <span className="text-2xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                                    <DollarSign className="w-3 h-3 text-blue-600" />
+                                    Kelengkapan Harga
+                                </span>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        onClick={() => setPriceFilter("all")}
+                                        className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                                            priceFilter === "all"
+                                                ? "bg-blue-600 text-white shadow-xs"
+                                                : "bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100"
+                                        }`}
+                                    >
+                                        <span>Semua Harga</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setPriceFilter("zero")}
+                                        className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                                            priceFilter === "zero"
+                                                ? "bg-rose-600 text-white shadow-xs"
+                                                : "bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100"
+                                        }`}
+                                    >
+                                        <span>Harga Belum Diisi (Rp 0)</span>
+                                        <span className={`px-1.5 py-0.5 rounded-md text-2xs font-bold tabular-nums leading-none ${
+                                            priceFilter === "zero" ? "bg-white/20 text-white" : "bg-rose-200/70 text-rose-800"
+                                        }`}>{spareparts.filter(s => (Number(s.harga) || 0) === 0 || (Number(s.harga_beli) || 0) === 0).length}</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setPriceFilter("priced")}
+                                        className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                                            priceFilter === "priced"
+                                                ? "bg-emerald-600 text-white shadow-xs"
+                                                : "bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100"
+                                        }`}
+                                    >
+                                        <span>Harga Terisi</span>
+                                    </button>
+                                </div>
+                            </div>
+
                             {/* Sub-Category, Category & Brand Grid */}
                             <div className="pt-3 border-t border-slate-200/70 grid grid-cols-1 sm:grid-cols-3 gap-4">
                                 {subCategories.length > 0 && (
@@ -1007,6 +1083,15 @@ export default function SparepartList() {
                                     Stok: {stockStatusFilter === "low" ? "Menipis (1–5)" : stockStatusFilter === "out" ? "Habis" : "Aman (> 5)"}
                                 </span>
                                 <button type="button" onClick={() => setStockStatusFilter("all")} className="hover:text-amber-950 cursor-pointer">
+                                    <X className="w-3 h-3" />
+                                </button>
+                            </span>
+                        )}
+                        {priceFilter !== "all" && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 font-semibold text-2xs">
+                                <DollarSign className="w-3 h-3" />
+                                <span>{priceFilter === "zero" ? "Harga Belum Diisi (Rp 0)" : "Harga Terisi"}</span>
+                                <button type="button" onClick={() => setPriceFilter("all")} className="hover:text-rose-950 cursor-pointer">
                                     <X className="w-3 h-3" />
                                 </button>
                             </span>
@@ -1931,25 +2016,38 @@ export default function SparepartList() {
                                 </div>
                             </div>
 
-                            {/* Active Filter Chips / Reset */}
-                            {(globalRestockSearch || globalRestockSupplier !== "all" || globalRestockStartDate || globalRestockEndDate) && (
-                                <div className="flex items-center justify-between text-xs text-slate-500 pt-1 border-t border-slate-100">
-                                    <span className="text-2xs">
-                                        Menampilkan <strong>{filteredGlobalRestockLogs.length}</strong> dari {globalRestockLogs.length} total entri log pengadaan
+                            {/* Migration Toggle & Active Filter Chips / Reset */}
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 pt-1.5 border-t border-slate-100">
+                                <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                                    <input
+                                        type="checkbox"
+                                        checked={globalRestockIncludeMigration}
+                                        onChange={(e) => setGlobalRestockIncludeMigration(e.target.checked)}
+                                        className="w-3.5 h-3.5 rounded accent-blue-600 cursor-pointer"
+                                    />
+                                    <span className="text-2xs font-semibold text-slate-600">
+                                        Sertakan saldo awal migrasi Excel (`MIG-*`)
                                     </span>
-                                    <button
-                                        onClick={() => {
-                                            setGlobalRestockSearch("");
-                                            setGlobalRestockSupplier("all");
-                                            setGlobalRestockStartDate("");
-                                            setGlobalRestockEndDate("");
-                                        }}
-                                        className="text-2xs font-bold text-red-600 hover:text-red-700 hover:underline"
-                                    >
-                                        Reset Semua Filter
-                                    </button>
+                                </label>
+                                <div className="flex items-center gap-3">
+                                    <span className="text-2xs">
+                                        Menampilkan <strong>{filteredGlobalRestockLogs.length.toLocaleString("id-ID")}</strong> dari {globalRestockLogs.length.toLocaleString("id-ID")} entri
+                                    </span>
+                                    {(globalRestockSearch || globalRestockSupplier !== "all" || globalRestockStartDate || globalRestockEndDate) && (
+                                        <button
+                                            onClick={() => {
+                                                setGlobalRestockSearch("");
+                                                setGlobalRestockSupplier("all");
+                                                setGlobalRestockStartDate("");
+                                                setGlobalRestockEndDate("");
+                                            }}
+                                            className="text-2xs font-bold text-red-600 hover:text-red-700 hover:underline cursor-pointer"
+                                        >
+                                            Reset Filter
+                                        </button>
+                                    )}
                                 </div>
-                            )}
+                            </div>
                         </div>
 
                         {/* Table / List */}
@@ -2006,7 +2104,7 @@ export default function SparepartList() {
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-slate-100 text-xs">
-                                            {filteredGlobalRestockLogs.map(log => (
+                                            {paginatedGlobalRestockLogs.map(log => (
                                                 <tr key={log.id} className="hover:bg-slate-50/80 transition-colors">
                                                     <td className="py-3 px-3.5 text-slate-600 font-medium">
                                                         {new Date(log.tanggal_beli || log.created_at).toLocaleDateString("id-ID", { day: 'numeric', month: 'short', year: 'numeric' })}
@@ -2068,6 +2166,33 @@ export default function SparepartList() {
                                             </tr>
                                         </tfoot>
                                     </table>
+                                </div>
+                            )}
+                            {filteredGlobalRestockLogs.length > GLOBAL_RESTOCK_PAGE_SIZE && (
+                                <div className="flex items-center justify-between gap-2 pt-3 text-xs text-slate-600">
+                                    <span>
+                                        Halaman <strong>{globalRestockPage}</strong> dari <strong>{globalRestockTotalPages}</strong> ({filteredGlobalRestockLogs.length.toLocaleString("id-ID")} transaksi)
+                                    </span>
+                                    <div className="flex items-center gap-1.5">
+                                        <button
+                                            type="button"
+                                            disabled={globalRestockPage <= 1}
+                                            onClick={() => setGlobalRestockPage(p => Math.max(1, p - 1))}
+                                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 font-semibold cursor-pointer inline-flex items-center gap-1"
+                                        >
+                                            <ChevronLeft className="w-3.5 h-3.5" />
+                                            <span>Sebelumnya</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={globalRestockPage >= globalRestockTotalPages}
+                                            onClick={() => setGlobalRestockPage(p => Math.min(globalRestockTotalPages, p + 1))}
+                                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 font-semibold cursor-pointer inline-flex items-center gap-1"
+                                        >
+                                            <span>Berikutnya</span>
+                                            <ChevronRight className="w-3.5 h-3.5" />
+                                        </button>
+                                    </div>
                                 </div>
                             )}
                         </div>
