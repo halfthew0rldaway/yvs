@@ -92,6 +92,7 @@ async function syncOwnerUsers() {
                         email: owner.email,
                         nama: existing.nama || owner.nama,
                         role: "pimpinan", // pastikan role pimpinan
+                        is_super_admin: true,
                         // Preserve existing passwords on routine deploys. Rotate only
                         // when an operator explicitly requests it.
                         ...(rotate
@@ -108,7 +109,8 @@ async function syncOwnerUsers() {
                         nama: owner.nama,
                         email: owner.email,
                         password: hashedPassword,
-                        role: owner.role
+                        role: owner.role,
+                        is_super_admin: true
                     }
                 });
                 console.log(`✨ [STAGING-OWNER] Akun '${owner.username}' (${created.email}) berhasil dibuat (Role: ${created.role}).`);

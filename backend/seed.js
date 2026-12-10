@@ -80,10 +80,10 @@ async function main() {
         data: { nama: "Siti Rahmawati (Service Advisor)", username: "siti", email: "siti.admin@workshop.com", password: defaultPassword, role: "admin" }
     });
     const pimpinan = await prisma.user.create({
-        data: { nama: "Ibu Arni (Owner / Pimpinan)", username: "arni", email: "arni@workshop.com", password: defaultPassword, role: "pimpinan" }
+        data: { nama: "Ibu Arni (Owner / Pimpinan)", username: "arni", email: "arni@workshop.com", password: defaultPassword, role: "pimpinan", is_super_admin: true }
     });
     const pimpinanVivero = await prisma.user.create({
-        data: { nama: "Bpk. Vivero (Owner / Pimpinan)", username: "vivero", email: "vivero@workshop.com", password: defaultPassword, role: "pimpinan" }
+        data: { nama: "Bpk. Vivero (Owner / Pimpinan)", username: "vivero", email: "vivero@workshop.com", password: defaultPassword, role: "pimpinan", is_super_admin: true }
     });
     const pimpinan2 = await prisma.user.create({
         data: { nama: "Ibu Hj. Maryam Yangversa (General Manager / Manajerial)", username: "manajer", email: "manajer@workshop.com", password: defaultPassword, role: "pimpinan" }
