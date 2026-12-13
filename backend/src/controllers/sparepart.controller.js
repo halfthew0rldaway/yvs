@@ -4,14 +4,23 @@ const { normalizeText, normalizeSparepartCategory, normalizePhone } = require(".
 const { hasPermission } = require("../services/authorization.service");
 const { calculatePromotionDiscount } = require("../utils/promotionMath");
 
+function canViewHpp(req) {
+    return Boolean(req.authorization?.is_super_admin || req.authorization?.permissions?.includes("inventory.manage"));
+}
+
 function computeSyncedInvoiceTotals(existingInvoice, biayaSparepart) {
     const subtotal = (existingInvoice.biaya_jasa || 0) + biayaSparepart;
     let diskon = existingInvoice.diskon || 0;
     if (existingInvoice.promotion_id && existingInvoice.promotion) {
-        diskon = calculatePromotionDiscount(existingInvoice.promotion, {
-            biaya_jasa: existingInvoice.biaya_jasa || 0,
-            biaya_sparepart: biayaSparepart,
-        }).discount;
+        const minTx = Number(existingInvoice.promotion.minimal_transaksi) || 0;
+        if (minTx > 0 && subtotal < minTx) {
+            diskon = 0;
+        } else {
+            diskon = calculatePromotionDiscount(existingInvoice.promotion, {
+                biaya_jasa: existingInvoice.biaya_jasa || 0,
+                biaya_sparepart: biayaSparepart,
+            }).discount;
+        }
     } else {
         diskon = Math.min(subtotal, Math.max(0, diskon));
     }
@@ -348,26 +357,32 @@ async function restock(req, res) {
             updateData.harga_beli = Number(harga_beli_baru);
         }
 
-        const updated = await prisma.sparepart.update({
-            where: { id },
-            data: updateData,
-            include: { brand: true }
-        });
-
-        // Simpan ke log audit pengadaan RestockLog
         const parsedTanggalBeli = tanggal_beli ? new Date(tanggal_beli) : new Date();
-        const restockLog = await prisma.restockLog.create({
-            data: {
-                sparepart_id: id,
-                supplier_nama: supplier_nama || null,
-                jumlah_masuk: qty,
-                harga_beli_pcs: hppPerPcs,
-                nomor_faktur: nomor_faktur || null,
-                tanggal_beli: isNaN(parsedTanggalBeli.getTime()) ? new Date() : parsedTanggalBeli,
-                catatan: catatan || null,
-                user_id: req.user.id,
-                user_nama: req.user.nama || "User",
-            }
+        const validTanggalBeli = isNaN(parsedTanggalBeli.getTime()) ? new Date() : parsedTanggalBeli;
+        updateData.tahun_masuk_terakhir = validTanggalBeli.getFullYear();
+
+        const { updated, restockLog } = await prisma.$transaction(async (tx) => {
+            const updatedSp = await tx.sparepart.update({
+                where: { id },
+                data: updateData,
+                include: { brand: true }
+            });
+
+            const createdLog = await tx.restockLog.create({
+                data: {
+                    sparepart_id: id,
+                    supplier_nama: supplier_nama || null,
+                    jumlah_masuk: qty,
+                    harga_beli_pcs: hppPerPcs,
+                    nomor_faktur: nomor_faktur || null,
+                    tanggal_beli: validTanggalBeli,
+                    catatan: catatan || null,
+                    user_id: req.user.id,
+                    user_nama: req.user.nama || "User",
+                }
+            });
+
+            return { updated: updatedSp, restockLog: createdLog };
         });
 
         // Catat activity log
@@ -404,7 +419,8 @@ async function getRestockHistory(req, res) {
             }
         });
 
-        return res.json(logs);
+        const hideHpp = !canViewHpp(req);
+        return res.json(hideHpp ? logs.map(({ harga_beli_pcs, ...rest }) => rest) : logs);
     } catch (error) {
         return res.status(500).json({ message: "Terjadi kesalahan saat mengambil riwayat restok", error: error.message });
     }
@@ -453,7 +469,8 @@ async function getAllRestockLogs(req, res) {
             take: 500
         });
 
-        return res.json(logs);
+        const hideHpp = !canViewHpp(req);
+        return res.json(hideHpp ? logs.map(({ harga_beli_pcs, ...rest }) => rest) : logs);
     } catch (error) {
         return res.status(500).json({ message: "Terjadi kesalahan saat mengambil log pengadaan", error: error.message });
     }
@@ -490,6 +507,7 @@ async function getUsageHistory(req, res) {
         }
 
         const totalTerpakai = sparepart.penggunaan_sparepart.reduce((sum, p) => sum + p.jumlah, 0);
+        const includeHpp = canViewHpp(req);
 
         return res.json({
             sparepart: {
@@ -498,7 +516,7 @@ async function getUsageHistory(req, res) {
                 kategori: sparepart.kategori,
                 stok: sparepart.stok,
                 harga: sparepart.harga,
-                harga_beli: sparepart.harga_beli,
+                ...(includeHpp ? { harga_beli: sparepart.harga_beli } : {}),
                 brand: sparepart.brand?.nama || "Umum",
                 totalTerpakai
             },
@@ -543,20 +561,21 @@ async function use(req, res) {
         }
 
         const result = await prisma.$transaction(async (tx) => {
-            // Cek stok terbaru di dalam transaksi untuk mencegah race condition
-            const currentSparepart = await tx.sparepart.findUnique({ where: { id: Number(sparepart_id) } });
-            if (!currentSparepart) {
-                throw new Error("Sparepart tidak ditemukan");
-            }
-            if (currentSparepart.stok < qty) {
-                throw new Error(`Stok sparepart tidak mencukupi (sisa ${currentSparepart.stok})`);
-            }
-
-            // Kurangi stok sparepart
-            await tx.sparepart.update({
-                where: { id: Number(sparepart_id) },
+            // Kurangi stok secara atomik (mencegah stok negatif saat 2 request bersamaan)
+            const decremented = await tx.sparepart.updateMany({
+                where: {
+                    id: Number(sparepart_id),
+                    stok: { gte: qty },
+                },
                 data: { stok: { decrement: qty } },
             });
+            if (decremented.count === 0) {
+                const currentSparepart = await tx.sparepart.findUnique({ where: { id: Number(sparepart_id) } });
+                if (!currentSparepart) {
+                    throw new Error("Sparepart tidak ditemukan");
+                }
+                throw new Error(`Stok sparepart tidak mencukupi (sisa ${currentSparepart.stok})`);
+            }
 
             // Upsert penggunaan: jika sudah pernah ditambahkan, tambahkan jumlahnya
             const penggunaan = await tx.penggunaanSparepart.upsert({
@@ -734,6 +753,7 @@ async function getRestockManifest(req, res) {
             if (item.stok === 0) urgency = "habis";
             if (demand.totalNeeded > 0) urgency = "urgent_tiket";
 
+            const includeHpp = canViewHpp(req);
             return {
                 id: item.id,
                 nama: item.nama,
@@ -744,14 +764,14 @@ async function getRestockManifest(req, res) {
                 lokasi_rak: item.lokasi_rak || "PUSAT",
                 tahun_masuk_terakhir: item.tahun_masuk_terakhir || null,
                 stok: item.stok,
-                harga_beli: item.harga_beli,
+                ...(includeHpp ? { harga_beli: item.harga_beli } : {}),
                 harga_jual: item.harga,
                 urgency,
                 demand_active: demand.totalNeeded,
                 demand_tickets: demand.ticketNumbers,
                 suggested_qty: suggestedQty,
                 last_supplier: lastLog?.supplier_nama || null,
-                last_buy_price: lastLog?.harga_beli_pcs || item.harga_beli,
+                ...(includeHpp ? { last_buy_price: lastLog?.harga_beli_pcs || item.harga_beli } : {}),
                 last_restock_at: lastLog?.created_at || null
             };
         });

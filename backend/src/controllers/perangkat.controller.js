@@ -15,7 +15,9 @@ async function getAll(req, res) {
         ] };
         const { isPaginated, page, limit, skip } = parsePagination(req.query);
 
-        const where = {};
+        const where = {
+            customer: { is_active: true }
+        };
         if (customer_id) where.customer_id = Number(customer_id);
         if (jenis_perangkat) where.jenis_perangkat = jenis_perangkat;
         if (search) {
@@ -106,7 +108,13 @@ async function getById(req, res) {
                     include: {
                         teknisi: { select: { id: true, nama: true } },
                         diagnosis: true,
-                        penggunaan_sparepart: { include: { sparepart: true } },
+                        penggunaan_sparepart: {
+                            include: {
+                                sparepart: {
+                                    select: { id: true, nama: true, kategori: true, harga: true, stok: true, brand: true }
+                                }
+                            }
+                        },
                         invoice: hasPermission(req.authorization, "invoices.view")
                     },
                     orderBy: { created_at: "desc" }
@@ -139,8 +147,8 @@ async function create(req, res) {
 
         const custId = Number(customer_id);
         const customer = await prisma.customer.findUnique({ where: { id: custId } });
-        if (!customer) {
-            return res.status(404).json({ message: "Customer tidak ditemukan" });
+        if (!customer || customer.is_active === false) {
+            return res.status(404).json({ message: "Customer tidak ditemukan atau sudah diarsipkan" });
         }
 
         const cleanMerek = normalizeBrand(merek);

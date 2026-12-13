@@ -314,13 +314,18 @@ async function update(req, res) {
                     ? (keterangan_diskon ? String(keterangan_diskon).trim().slice(0, 255) : "Penyesuaian Harga / Apresiasi")
                     : null;
             } else if (invoice.promotion_id && invoice.promotion) {
-                // Re-evaluate discount cleanly if biaya_jasa changed while promo remains linked
+                // Re-evaluate discount cleanly if biaya_jasa changed while promo remains linked (enforce minimal_transaksi)
                 if (biaya_jasa !== undefined) {
-                    const recalc = calculatePromotionDiscount(invoice.promotion, {
-                        biaya_jasa: jasa,
-                        biaya_sparepart: invoice.biaya_sparepart,
-                    });
-                    finalDisc = recalc.discount;
+                    const minTx = Number(invoice.promotion.minimal_transaksi) || 0;
+                    if (minTx > 0 && subtotal < minTx) {
+                        finalDisc = 0;
+                    } else {
+                        const recalc = calculatePromotionDiscount(invoice.promotion, {
+                            biaya_jasa: jasa,
+                            biaya_sparepart: invoice.biaya_sparepart,
+                        });
+                        finalDisc = recalc.discount;
+                    }
                 }
                 if (keterangan_diskon !== undefined) {
                     finalKeteranganDiskon = keterangan_diskon ? String(keterangan_diskon).trim().slice(0, 255) : invoice.keterangan_diskon;
@@ -458,7 +463,10 @@ async function getReport(req, res) {
             dateFilter.lte = end;
         }
 
-        const invoiceWhere = Object.keys(dateFilter).length > 0 ? { created_at: dateFilter } : {};
+        const invoiceWhere = {
+            tiket: { status: { not: "dibatalkan" } },
+            ...(Object.keys(dateFilter).length > 0 ? { created_at: dateFilter } : {}),
+        };
         const tiketWhere = Object.keys(dateFilter).length > 0 ? { created_at: dateFilter } : {};
 
         const [invoices, tikets] = await Promise.all([
@@ -506,9 +514,10 @@ async function getReport(req, res) {
 
         invoices.forEach(inv => {
             const nama = inv.tiket?.teknisi?.nama || "Belum Ditugaskan";
-            if (teknisiMap[nama]) {
-                teknisiMap[nama].totalOmset += inv.total_biaya;
+            if (!teknisiMap[nama]) {
+                teknisiMap[nama] = { nama, totalTiket: 0, tiketSelesai: 0, totalOmset: 0 };
             }
+            teknisiMap[nama].totalOmset += inv.total_biaya;
         });
 
         const ringkasanTeknisi = Object.values(teknisiMap);

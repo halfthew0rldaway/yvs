@@ -1169,7 +1169,7 @@ export default function LoanerList() {
                             </button>
                         </div>
 
-                        <form onSubmit={handleSubmitDevice} className="p-6 space-y-4">
+                        <form onSubmit={handleSubmitDevice} className="p-6 space-y-4 overflow-y-auto flex-1 min-h-0 custom-scrollbar">
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
                                     <label className="block text-xs font-bold text-slate-700 mb-1">Kode Unit *</label>
@@ -1323,7 +1323,7 @@ export default function LoanerList() {
                             </button>
                         </div>
 
-                        <form onSubmit={handleSubmitLoan} className="p-6 space-y-4">
+                        <form onSubmit={handleSubmitLoan} className="p-6 space-y-4 overflow-y-auto flex-1 min-h-0 custom-scrollbar">
                             <div>
                                 <label className="block text-xs font-bold text-slate-700 mb-1">Pilih Unit Cadangan Tersedia *</label>
                                 <select
@@ -1445,7 +1445,7 @@ export default function LoanerList() {
                             </button>
                         </div>
 
-                        <form onSubmit={handleSubmitReturn} className="p-6 space-y-4">
+                        <form onSubmit={handleSubmitReturn} className="p-6 space-y-4 overflow-y-auto flex-1 min-h-0 custom-scrollbar">
                             <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs space-y-1">
                                 <div className="flex justify-between">
                                     <span className="text-slate-500">Unit:</span>

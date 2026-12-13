@@ -215,11 +215,12 @@ async function create(req, res) {
         const initialStatus = resi_pengiriman ? "dikirim" : "diajukan";
         const qtyKlaim = parseInt(jumlah) || 1;
 
-        // Jika diajukan dari stok gudang (bukan dari tiket servis), pisahkan/kurangi part cacat dari stok aktif
+        // Hanya kurangi stok gudang secara atomik jika sumber klaim memang stok_toko (bukan retail_customer / tiket_user)
+        const resolvedTipeSumber = tipe_sumber || (tiket_id ? "tiket_user" : "stok_toko");
         const rma = await prisma.$transaction(async (tx) => {
-            if ((!tiket_id || tipe_sumber === "stok_toko") && sparepart.stok >= qtyKlaim) {
-                await tx.sparepart.update({
-                    where: { id: sparepart.id },
+            if (resolvedTipeSumber === "stok_toko") {
+                await tx.sparepart.updateMany({
+                    where: { id: sparepart.id, stok: { gte: qtyKlaim } },
                     data: { stok: { decrement: qtyKlaim } }
                 });
             }
@@ -229,7 +230,7 @@ async function create(req, res) {
                     nomor_rma,
                     sparepart_id: sparepart.id,
                     supplier_id: supplier_id ? parseInt(supplier_id) : (sparepart.supplier_id || null),
-                    tipe_sumber: tipe_sumber || (tiket_id ? "tiket_user" : "stok_toko"),
+                    tipe_sumber: resolvedTipeSumber,
                     customer_nama: resolvedCustomer,
                     customer_kontak: resolvedKontak ? normalizePhone(resolvedKontak) : null,
                     perangkat_nama: resolvedPerangkat,
@@ -277,6 +278,7 @@ async function create(req, res) {
         const managers = await prisma.user.findMany({
             where: {
                 id: { not: req.user.id },
+                is_active: true,
                 OR: [
                     { is_super_admin: true },
                     { user_roles: { some: { role: { permissions: { some: { permission: { code: "suppliers.manage" } } } } } } }

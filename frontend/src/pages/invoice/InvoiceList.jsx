@@ -112,11 +112,14 @@ export default function InvoiceList() {
     }
 
     function handleResetFilter() {
+        const onlySearchActive = Boolean(searchQuery) && !startDate && !endDate && currentPage === 1;
         setStartDate("");
         setEndDate("");
         setSearchQuery("");
         setCurrentPage(1);
-        fetchInvoices("", 1);
+        if (onlySearchActive) {
+            fetchInvoices("", 1);
+        }
     }
 
     function handlePrintReport() {

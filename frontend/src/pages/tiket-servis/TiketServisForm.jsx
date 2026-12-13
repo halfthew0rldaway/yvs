@@ -15,6 +15,7 @@ import DefectMapperModal from "../../components/DefectMapperModal";
 import { SLA_PENGECEKAN_PACKAGES } from "../../components/SlaBadge";
 import PhotoUploadSection from "../../components/PhotoUploadSection";
 import MediaProcessingModal from "../../components/MediaProcessingModal";
+import ConfirmModal from "../../components/ConfirmModal";
 import {
     getDeviceIcon,
     getDeviceCategory,
@@ -216,8 +217,16 @@ export default function TiketServisForm() {
         toast.success("Data pendaftaran dipilih. Periksa unit dan keluhan sebelum membuat tiket.");
     }
 
-    async function rejectRegistration(row) {
-        if (!window.confirm(`Tolak pendaftaran dari ${row.nama}? Data ini tidak akan masuk ke pelanggan atau perangkat.`)) return;
+    const [rejectRegTarget, setRejectRegTarget] = useState(null);
+
+    function rejectRegistration(row) {
+        setRejectRegTarget(row);
+    }
+
+    async function confirmRejectRegistration() {
+        const row = rejectRegTarget;
+        if (!row) return;
+        setRejectRegTarget(null);
         setReviewingRegistrationId(row.id);
         try {
             await api.post(`/customer-registration/pending/${row.id}/reject`);
@@ -315,7 +324,7 @@ export default function TiketServisForm() {
                 customerId = custRes.data?.data?.id;
                 customerData = custRes.data?.data;
                 if (custRes.data?.isExisting) {
-                    toast.info(`Pelanggan "${customerData.nama}" sudah terdaftar sebelumnya. Riwayat servis dikaitkan otomatis.`);
+                    toast(`Pelanggan "${customerData.nama}" sudah terdaftar sebelumnya. Riwayat servis dikaitkan otomatis.`);
                 }
                 if (customerData) {
                     setExistingCustomers(prev => {
@@ -343,7 +352,7 @@ export default function TiketServisForm() {
             });
 
             if (devRes.data?.isExisting) {
-                toast.info(`Perangkat "${devRes.data.data.merek} ${devRes.data.data.model}" milik customer ini sudah terdaftar. Riwayat unit tetap utuh.`);
+                toast(`Perangkat "${devRes.data.data.merek} ${devRes.data.data.model}" milik customer ini sudah terdaftar. Riwayat unit tetap utuh.`);
             }
 
             const newPerangkat = {
@@ -1791,6 +1800,16 @@ export default function TiketServisForm() {
 
             {/* Network Media Upload Loading Modal */}
             <MediaProcessingModal {...uploadModal} />
+
+            <ConfirmModal
+                isOpen={Boolean(rejectRegTarget)}
+                onClose={() => setRejectRegTarget(null)}
+                onConfirm={confirmRejectRegistration}
+                title="Tolak Pendaftaran Pelanggan"
+                message={`Tolak pendaftaran dari ${rejectRegTarget?.nama || ""}? Data ini tidak akan masuk ke pelanggan atau perangkat.`}
+                confirmText="Tolak Pendaftaran"
+                confirmColor="danger"
+            />
         </div>
     );
 }

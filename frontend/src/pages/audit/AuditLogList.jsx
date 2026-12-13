@@ -212,7 +212,8 @@ export default function AuditLogList() {
         setCurrentPage(1);
 
         const now = new Date();
-        const formatDate = (d) => d.toISOString().split("T")[0];
+        const formatDate = (d) =>
+            `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
         if (range === "all") {
             setStartDate("");

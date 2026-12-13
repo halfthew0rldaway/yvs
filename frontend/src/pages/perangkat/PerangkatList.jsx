@@ -119,10 +119,13 @@ export default function PerangkatList() {
     }
 
     function handleResetFilters() {
+        const onlySearchActive = Boolean(searchQuery) && !jenisFilter && currentPage === 1;
         setSearchQuery("");
         setJenisFilter("");
         setCurrentPage(1);
-        fetchPerangkats("", 1);
+        if (onlySearchActive) {
+            fetchPerangkats("", 1);
+        }
     }
 
     return (

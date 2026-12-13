@@ -158,7 +158,13 @@ async function getAll(req, res) {
             perangkat: { include: { customer: true } },
             teknisi: { select: { id: true, nama: true, foto_profile: true, spesialisasi: true } },
             invoice: canViewInvoices ? { select: { id: true, total_biaya: true } } : false,
-            penggunaan_sparepart: { include: { sparepart: { include: { brand: true } } } },
+            penggunaan_sparepart: {
+                include: {
+                    sparepart: {
+                        select: { id: true, nama: true, kategori: true, sub_kategori: true, lokasi_rak: true, harga: true, stok: true, brand: true }
+                    }
+                }
+            },
             parent_tiket: { select: { id: true, nomor_tiket: true, status: true } },
             child_claims: { select: { id: true, nomor_tiket: true, status: true } },
         };
@@ -317,7 +323,13 @@ async function getById(req, res) {
                 teknisi: { select: { id: true, nama: true, foto_profile: true, spesialisasi: true } },
                 diagnosis: true,
                 log_perbaikan: { orderBy: { created_at: "desc" } },
-                penggunaan_sparepart: { include: { sparepart: { include: { brand: true } } } },
+                penggunaan_sparepart: {
+                include: {
+                    sparepart: {
+                        select: { id: true, nama: true, kategori: true, sub_kategori: true, lokasi_rak: true, harga: true, stok: true, brand: true }
+                    }
+                }
+            },
                 invoice: canViewInvoices,
                 peminjaman_loaner: {
                     include: { loaner_device: true },
@@ -914,61 +926,79 @@ async function update(req, res) {
             }
         }
 
-        // Catat log pembatalan dan restorasi stok suku cadang jika tiket dibatalkan
+        // Catat log pembatalan dan restorasi stok suku cadang secara atomik jika tiket dibatalkan
         if (status === "dibatalkan" && tiket.status !== "dibatalkan") {
             const reason = alasan_batal || tiket.alasan_batal || "Dibatalkan";
             const note = catatan_batal || tiket.catatan_batal || "";
             const fee = biaya_pembatalan !== undefined ? Number(biaya_pembatalan) : (tiket.biaya_pembatalan || 0);
 
-            // Restorasi stok suku cadang yang pernah dialokasikan pada tiket ini kembali ke gudang
-            const usedParts = await prisma.penggunaanSparepart.findMany({
-                where: { tiket_id: id },
-                include: { sparepart: true }
-            });
+            let restoredPromoId = null;
+            await prisma.$transaction(async (tx) => {
+                // Restorasi stok suku cadang yang pernah dialokasikan pada tiket ini & hapus record alokasi agar tidak bisa dobel
+                const usedParts = await tx.penggunaanSparepart.findMany({
+                    where: { tiket_id: id },
+                    include: { sparepart: true }
+                });
 
-            if (usedParts.length > 0) {
-                for (const up of usedParts) {
-                    await prisma.sparepart.update({
-                        where: { id: up.sparepart_id },
-                        data: { stok: { increment: up.jumlah } }
+                if (usedParts.length > 0) {
+                    for (const up of usedParts) {
+                        await tx.sparepart.update({
+                            where: { id: up.sparepart_id },
+                            data: { stok: { increment: up.jumlah } }
+                        });
+                    }
+                    await tx.penggunaanSparepart.deleteMany({ where: { tiket_id: id } });
+                    await tx.logPerbaikan.create({
+                        data: {
+                            tiket_id: id,
+                            fase: "Pembatalan",
+                            catatan: `[Restorasi Suku Cadang] Pembatalan tiket mengembalikan ${usedParts.length} jenis suku cadang ke stok gudang: ${usedParts.map(p => `${p.sparepart?.nama || 'Part'} (${p.jumlah}x)`).join(', ')}.`
+                        }
                     });
                 }
-                await prisma.logPerbaikan.create({
+
+                // Kompensasi kuota promo & kosongkan promotion_id pada invoice agar tidak terpotong 2x
+                const linkedInvoice = await tx.invoice.findUnique({
+                    where: { tiket_id: id },
+                    include: { promotion: { select: { id: true, kode_promo: true, nama_promo: true } } },
+                });
+                if (linkedInvoice) {
+                    if (linkedInvoice.promotion_id) {
+                        await tx.promotion.updateMany({
+                            where: { id: linkedInvoice.promotion_id, kuota_terpakai: { gt: 0 } },
+                            data: { kuota_terpakai: { decrement: 1 } },
+                        });
+                        restoredPromoId = linkedInvoice.promotion_id;
+                        await tx.logPerbaikan.create({
+                            data: {
+                                tiket_id: id,
+                                fase: "Pembatalan",
+                                catatan: `[Restorasi Kuota Promo] Kuota promo ${linkedInvoice.promotion?.kode_promo || linkedInvoice.promotion_id} dikembalikan otomatis akibat pembatalan tiket.`
+                            }
+                        });
+                    }
+                    await tx.invoice.update({
+                        where: { id: linkedInvoice.id },
+                        data: {
+                            promotion_id: null,
+                            diskon: 0,
+                            status_pembayaran: "dibatalkan",
+                        }
+                    });
+                }
+
+                await tx.logPerbaikan.create({
                     data: {
                         tiket_id: id,
                         fase: "Pembatalan",
-                        catatan: `[Restorasi Suku Cadang] Pembatalan tiket mengembalikan ${usedParts.length} jenis suku cadang ke stok gudang: ${usedParts.map(p => `${p.sparepart?.nama || 'Part'} (${p.jumlah}x)`).join(', ')}.`
-                    }
+                        catatan: `[Tiket Dibatalkan] Alasan: ${reason}${note ? ' - ' + note : ''}${fee > 0 ? ` (Biaya Cek Batal: Rp ${fee.toLocaleString('id-ID')})` : ''}`,
+                    },
                 });
-            }
-
-            // Kompensasi kuota promo jika tiket yang dibatalkan sudah sempat memiliki invoice berpromo
-            const linkedInvoice = await prisma.invoice.findUnique({
-                where: { tiket_id: id },
-                include: { promotion: { select: { id: true, kode_promo: true, nama_promo: true } } },
             });
-            if (linkedInvoice?.promotion_id) {
-                await prisma.promotion.updateMany({
-                    where: { id: linkedInvoice.promotion_id, kuota_terpakai: { gt: 0 } },
-                    data: { kuota_terpakai: { decrement: 1 } },
-                });
-                broadcast("marketing:updated", { id: linkedInvoice.promotion_id });
-                await prisma.logPerbaikan.create({
-                    data: {
-                        tiket_id: id,
-                        fase: "Pembatalan",
-                        catatan: `[Restorasi Kuota Promo] Kuota promo ${linkedInvoice.promotion?.kode_promo || linkedInvoice.promotion_id} dikembalikan otomatis akibat pembatalan tiket.`
-                    }
-                });
-            }
 
-            await prisma.logPerbaikan.create({
-                data: {
-                    tiket_id: id,
-                    fase: "Pembatalan",
-                    catatan: `[Tiket Dibatalkan] Alasan: ${reason}${note ? ' - ' + note : ''}${fee > 0 ? ` (Biaya Cek Batal: Rp ${fee.toLocaleString('id-ID')})` : ''}`,
-                },
-            });
+            if (restoredPromoId) {
+                broadcast("marketing:updated", { id: restoredPromoId });
+            }
         }
 
         // Catat log serah terima jika status diubah menjadi diambil

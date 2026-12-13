@@ -515,6 +515,7 @@ export default function TiketServisList() {
     }
 
     function handleResetAllFilters() {
+        const onlySearchWasActive = Boolean(searchTerm) && !filter && !slaFilter && !teknisiFilter && scopeFilter === "all" && sortOrder === "desc" && currentPage === 1;
         setSearchTerm("");
         setFilter("");
         setSlaFilter("");
@@ -522,6 +523,9 @@ export default function TiketServisList() {
         setScopeFilter("all");
         setSortOrder("desc");
         setCurrentPage(1);
+        if (onlySearchWasActive) {
+            fetchTikets("", 1);
+        }
     }
 
     const activeFilterCount =

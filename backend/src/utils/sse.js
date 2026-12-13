@@ -18,7 +18,7 @@ async function sseHandler(req, res) {
         const decoded = verifySessionToken(token);
         tokenExpiresAt = decoded.exp;
         user = await getAuthorization(decoded.id);
-        if (!user) return res.status(401).json({ message: "User tidak ditemukan" });
+        if (!user || user.is_active === false) return res.status(401).json({ message: "Akun tidak ditemukan atau telah dinonaktifkan" });
     } catch (error) {
         if (error.name === "JsonWebTokenError" || error.name === "TokenExpiredError" || error.name === "NotBeforeError") {
             return res.status(401).json({ message: "Token tidak valid" });
@@ -85,7 +85,7 @@ async function broadcast(event, data = {}, filter = null) {
         try {
             if (client.tokenExpiresAt && Date.now() >= client.tokenExpiresAt * 1000) { clients.delete(client); client.res.end(); continue; }
             const auth = await getAuthorization(client.user.id);
-            if (!auth) { clients.delete(client); client.res.end(); continue; }
+            if (!auth || auth.is_active === false) { clients.delete(client); client.res.end(); continue; }
             if (filter) {
                 if (filter.userId && auth.id !== filter.userId) continue;
                 if (filter.role && !auth.roles.some(role => role.slug === filter.role)) continue;

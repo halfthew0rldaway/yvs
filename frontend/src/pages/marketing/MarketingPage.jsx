@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import toast from "react-hot-toast";
 import api from "../../services/api";
 import PageHeader from "../../components/common/PageHeader";
+import ConfirmModal from "../../components/ConfirmModal";
 import { useAuth } from "../../hooks/useAuth";
 import useRealtimeEvent from "../../hooks/useRealtime";
 import CustomSelect from "../../components/common/CustomSelect";
@@ -267,26 +268,33 @@ export default function MarketingPage() {
         }
     };
 
-    const handleDeletePromo = async (promo) => {
-        if (!window.confirm(`Hapus promo "${promo.nama_promo}" (${promo.kode_promo})?`)) return;
-        try {
-            await api.delete(`/marketing/promotions/${promo.id}`);
-            toast.success("Promo berhasil dihapus");
-            fetchPromotions();
-        } catch (err) {
-            toast.error(err.response?.data?.message || "Gagal menghapus promo");
-        }
+    const [deleteConfirmTarget, setDeleteConfirmTarget] = useState(null);
+
+    const handleDeletePromo = (promo) => {
+        setDeleteConfirmTarget({ type: "promo", item: promo });
     };
 
-    const handleDeleteCampaign = async (note) => {
-        if (!window.confirm(`Hapus catatan kampanye "${note.judul}"?`)) return;
+    const handleDeleteCampaign = (note) => {
+        setDeleteConfirmTarget({ type: "campaign", item: note });
+    };
+
+    const executeConfirmedDelete = async () => {
+        if (!deleteConfirmTarget) return;
+        const { type, item } = deleteConfirmTarget;
+        setDeleteConfirmTarget(null);
         try {
-            await api.delete(`/marketing/campaigns/${note.id}`);
-            toast.success("Catatan kampanye berhasil dihapus");
-            fetchCampaigns();
-            fetchPromotions();
+            if (type === "promo") {
+                await api.delete(`/marketing/promotions/${item.id}`);
+                toast.success("Promo berhasil dihapus");
+                fetchPromotions();
+            } else {
+                await api.delete(`/marketing/campaigns/${item.id}`);
+                toast.success("Catatan kampanye berhasil dihapus");
+                fetchCampaigns();
+                fetchPromotions();
+            }
         } catch (err) {
-            toast.error(err.response?.data?.message || "Gagal menghapus catatan kampanye");
+            toast.error(err.response?.data?.message || (type === "promo" ? "Gagal menghapus promo" : "Gagal menghapus catatan kampanye"));
         }
     };
 
@@ -1592,6 +1600,20 @@ export default function MarketingPage() {
                     fetchCampaigns();
                     fetchPromotions();
                 }}
+            />
+
+            <ConfirmModal
+                isOpen={Boolean(deleteConfirmTarget)}
+                onClose={() => setDeleteConfirmTarget(null)}
+                onConfirm={executeConfirmedDelete}
+                title={deleteConfirmTarget?.type === "promo" ? "Hapus Promo" : "Hapus Catatan Kampanye"}
+                message={
+                    deleteConfirmTarget?.type === "promo"
+                        ? `Hapus promo "${deleteConfirmTarget.item.nama_promo}" (${deleteConfirmTarget.item.kode_promo})?`
+                        : `Hapus catatan kampanye "${deleteConfirmTarget?.item?.judul || ""}"?`
+                }
+                confirmText="Hapus"
+                confirmColor="danger"
             />
         </div>
     );

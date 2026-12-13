@@ -123,7 +123,6 @@ export default function RmaList() {
         try {
             const params = {};
             if (statusFilter !== "all") params.status = statusFilter;
-            if (searchQuery.trim()) params.search = searchQuery.trim();
 
             const res = await api.get("/rma", { params });
             setRmaList(res.data || []);
@@ -146,7 +145,8 @@ export default function RmaList() {
     const filteredRma = rmaList.filter(item => {
         if (sumberFilter !== "all") {
             if (sumberFilter === "tiket_user" && item.tipe_sumber !== "tiket_user" && !item.tiket_id) return false;
-            if (sumberFilter === "stok_toko" && (item.tipe_sumber === "tiket_user" || item.tiket_id)) return false;
+            if (sumberFilter === "stok_toko" && item.tipe_sumber !== "stok_toko") return false;
+            if (sumberFilter === "retail_customer" && item.tipe_sumber !== "retail_customer") return false;
         }
 
         if (!searchQuery.trim()) return true;
@@ -620,7 +620,7 @@ export default function RmaList() {
                                                         {item.customer_nama || item.tiket?.perangkat?.customer?.nama || "Pelanggan Toko"}
                                                     </p>
                                                     <p className="text-2xs text-slate-500">
-                                                        {item.perangkat_nama || `${item.tiket?.perangkat?.tipe || ''} ${item.tiket?.perangkat?.model || ''}`}
+                                                        {item.perangkat_nama || `${item.tiket?.perangkat?.merek || item.tiket?.perangkat?.jenis_perangkat || ''} ${item.tiket?.perangkat?.model || ''}`.trim()}
                                                     </p>
                                                 </div>
                                             ) : item.tipe_sumber === "retail_customer" ? (
@@ -941,7 +941,7 @@ export default function RmaList() {
                                     <span className="font-bold text-slate-700">Sumber Klaim: </span>
                                     {printTarget.tipe_sumber === "tiket_user" || printTarget.tiket_id ? (
                                         <span>
-                                            Tiket Servis Pelanggan (Pelanggan: <strong>{printTarget.customer_nama || printTarget.tiket?.perangkat?.customer?.nama || "-"}</strong> | Unit: {printTarget.perangkat_nama || `${printTarget.tiket?.perangkat?.tipe || ''} ${printTarget.tiket?.perangkat?.model || ''}`})
+                                            Tiket Servis Pelanggan (Pelanggan: <strong>{printTarget.customer_nama || printTarget.tiket?.perangkat?.customer?.nama || "-"}</strong> | Unit: {printTarget.perangkat_nama || `${printTarget.tiket?.perangkat?.merek || printTarget.tiket?.perangkat?.jenis_perangkat || ''} ${printTarget.tiket?.perangkat?.model || ''}`.trim()})
                                         </span>
                                     ) : (
                                         <span>Stok Inventaris Bengkel / Gudang Toko</span>

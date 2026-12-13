@@ -1550,7 +1550,7 @@ export default function SparepartList() {
                             </button>
                         </div>
 
-                        <form onSubmit={handleSaveRestock} className="p-6 space-y-4 text-xs">
+                        <form onSubmit={handleSaveRestock} className="p-6 space-y-4 text-xs overflow-y-auto flex-1 min-h-0 custom-scrollbar">
                             <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex justify-between items-center text-xs">
                                 <div>
                                     <span className="text-slate-500">Stok Saat Ini:</span>

@@ -99,8 +99,8 @@ function matchesWhere(row, where) {
 function createStatefulPrismaMock() {
     const db = {
         users: [
-            { id: 1, nama: "Admin YVS", username: "admin", email: "admin@yvs.local", role: "admin", is_super_admin: true, foto_profile: null, created_at: new Date("2026-01-01T00:00:00Z") },
-            { id: 2, nama: "Budi Teknisi", username: "budi", email: "budi@yvs.local", role: "teknisi", is_super_admin: false, foto_profile: null, created_at: new Date("2026-01-01T00:00:00Z") },
+            { id: 1, nama: "Admin YVS", username: "admin", email: "admin@yvs.local", role: "admin", is_super_admin: true, is_active: true, foto_profile: null, created_at: new Date("2026-01-01T00:00:00Z") },
+            { id: 2, nama: "Budi Teknisi", username: "budi", email: "budi@yvs.local", role: "teknisi", is_super_admin: false, is_active: true, foto_profile: null, created_at: new Date("2026-01-01T00:00:00Z") },
         ],
         customers: [
             { id: 10, nama: "Rizka Elinda", nomor_telepon: "081234567890", alamat: "Pekayon Bekasi", tipe_kepribadian: "Ramah", is_active: true, deleted_at: null, created_at: new Date("2026-01-10T00:00:00Z") },
@@ -287,6 +287,17 @@ function createStatefulPrismaMock() {
                 }
                 return row;
             },
+            updateMany: async ({ where, data }) => {
+                const matched = db.spareparts.filter((s) => matchesWhere(s, where));
+                for (const row of matched) {
+                    for (const [k, v] of Object.entries(data)) {
+                        if (v && typeof v === "object" && "decrement" in v) row[k] -= v.decrement;
+                        else if (v && typeof v === "object" && "increment" in v) row[k] += v.increment;
+                        else if (v !== undefined) row[k] = v;
+                    }
+                }
+                return { count: matched.length };
+            },
         },
         penggunaanSparepart: {
             findUnique: async ({ where }) => {
@@ -315,6 +326,11 @@ function createStatefulPrismaMock() {
             delete: async ({ where }) => {
                 const idx = db.penggunaanSparepart.findIndex((u) => matchesWhere(u, where));
                 if (idx >= 0) db.penggunaanSparepart.splice(idx, 1);
+            },
+            deleteMany: async ({ where } = {}) => {
+                const before = db.penggunaanSparepart.length;
+                db.penggunaanSparepart = db.penggunaanSparepart.filter((u) => !matchesWhere(u, where));
+                return { count: before - db.penggunaanSparepart.length };
             },
         },
         invoice: {

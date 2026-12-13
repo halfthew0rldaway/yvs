@@ -149,7 +149,10 @@ async function getTechnicianPerformance(req, res) {
         }
 
         const teknisis = await prisma.user.findMany({
-            where: { user_roles: { some: { role: { permissions: { some: { permission: { code: "tickets.diagnosis" } } } } } } },
+            where: {
+                is_active: true,
+                user_roles: { some: { role: { permissions: { some: { permission: { code: "tickets.diagnosis" } } } } } }
+            },
             select: {
                 id: true,
                 nama: true,

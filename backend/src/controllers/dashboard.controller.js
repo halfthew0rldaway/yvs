@@ -26,7 +26,7 @@ async function adminDashboard(req, res) {
             activeTiketsForSla,
             totalWikis
         ] = await Promise.all([
-            prisma.customer.count(),
+            prisma.customer.count({ where: { is_active: true } }),
             prisma.perangkat.count(),
             prisma.tiketServis.count({
                 where: {
@@ -47,11 +47,15 @@ async function adminDashboard(req, res) {
                         { tahun_masuk_terakhir: null }
                     ]
                 },
+                select: { id: true, nama: true, kategori: true, sub_kategori: true, lokasi_rak: true, stok: true, harga: true },
                 orderBy: [{ stok: "asc" }, { tahun_masuk_terakhir: "desc" }, { nama: "asc" }],
                 take: 8,
             }),
             prisma.invoice.aggregate({
-                where: { created_at: { gte: startOfMonth } },
+                where: {
+                    created_at: { gte: startOfMonth },
+                    tiket: { status: { not: "dibatalkan" } },
+                },
                 _sum: { total_biaya: true },
             }),
             prisma.tiketServis.groupBy({
@@ -62,9 +66,12 @@ async function adminDashboard(req, res) {
                 orderBy: { created_at: "desc" },
                 take: 10,
             }),
-            // Revenue trend: all invoices from last 6 months
+            // Revenue trend: all non-cancelled invoices from last 6 months
             prisma.invoice.findMany({
-                where: { created_at: { gte: sixMonthsAgo } },
+                where: {
+                    created_at: { gte: sixMonthsAgo },
+                    tiket: { status: { not: "dibatalkan" } },
+                },
                 select: { total_biaya: true, created_at: true }
             }),
             // Average completion time: completed tickets with both dates
@@ -292,7 +299,7 @@ async function teknisiDashboard(req, res) {
                         { tahun_masuk_terakhir: null }
                     ]
                 },
-                include: { brand: true },
+                select: { id: true, nama: true, kategori: true, sub_kategori: true, lokasi_rak: true, stok: true, harga: true, brand: true },
                 orderBy: [{ stok: "asc" }, { tahun_masuk_terakhir: "desc" }, { nama: "asc" }],
                 take: 6,
             }),

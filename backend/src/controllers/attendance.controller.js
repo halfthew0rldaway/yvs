@@ -593,6 +593,7 @@ async function getDailyAll(req, res) {
         // Only staff without an explicit attendance exemption are monitored.
         const users = await prisma.user.findMany({
             where: {
+                is_active: true,
                 user_roles: { none: { role: { permissions: { some: { permission: { code: "attendance.exempt" } } } } } }
             },
             select: {
@@ -685,6 +686,7 @@ async function getMonthlyRecap(req, res) {
 
         const users = await prisma.user.findMany({
             where: {
+                is_active: true,
                 user_roles: { none: { role: { permissions: { some: { permission: { code: "attendance.exempt" } } } } } }
             },
             select: { id: true, nama: true, email: true, role: true, foto_profile: true },
@@ -759,7 +761,10 @@ async function getMonthlyRecap(req, res) {
 async function getAdjustmentStaff(req, res) {
     try {
         const staff = await prisma.user.findMany({
-            where: { user_roles: { none: { role: { permissions: { some: { permission: { code: "attendance.exempt" } } } } } } },
+            where: {
+                is_active: true,
+                user_roles: { none: { role: { permissions: { some: { permission: { code: "attendance.exempt" } } } } } }
+            },
             select: { id: true, nama: true },
             orderBy: { nama: "asc" }
         });

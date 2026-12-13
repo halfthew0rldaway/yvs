@@ -91,8 +91,8 @@ router.post("/", async (req, res, next) => {
   try {
     const other = idOf(req.body?.user_id);
     if (!other || other === req.user.id) return fail(res, 400, "Pilih pengguna lain yang valid");
-    const targetUser = await prisma.user.findUnique({ where: { id: other }, select: { id: true, nama: true } });
-    if (!targetUser) return fail(res, 404, "Pengguna tidak ditemukan");
+    const targetUser = await prisma.user.findUnique({ where: { id: other }, select: { id: true, nama: true, is_active: true } });
+    if (!targetUser || targetUser.is_active === false) return fail(res, 404, "Pengguna tidak ditemukan atau tidak aktif");
 
     const [first_user_id, second_user_id] = [req.user.id, other].sort((a, b) => a - b);
     const chat = await prisma.chat.upsert({
@@ -253,7 +253,7 @@ router.post("/:id/messages/:messageId/forward", async (req, res, next) => {
     if (!sourceMessage) return fail(res, 404, "Pesan sumber tidak ditemukan");
 
     const validUsers = await prisma.user.findMany({
-      where: { id: { in: targetIds } },
+      where: { id: { in: targetIds }, is_active: true },
       select: { id: true, nama: true }
     });
     const validUserIds = new Set(validUsers.map(u => u.id));

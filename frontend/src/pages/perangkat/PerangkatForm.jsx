@@ -277,7 +277,7 @@ export default function PerangkatForm() {
                         </label>
                         {!selectedCustomer && (
                             <Link
-                                to="/customer/new"
+                                to="/customer/tambah"
                                 target="_blank"
                                 className="text-xs text-blue-600 hover:text-blue-700 font-semibold flex items-center gap-1 hover:underline"
                             >
@@ -392,7 +392,7 @@ export default function PerangkatForm() {
                                     <div className="p-4 text-center text-xs text-slate-500 space-y-2">
                                         <p>Pelanggan dengan kata kunci "{customerSearch}" tidak ditemukan.</p>
                                         <Link
-                                            to="/customer/new"
+                                            to="/customer/tambah"
                                             target="_blank"
                                             className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-700 font-bold underline text-xs"
                                         >

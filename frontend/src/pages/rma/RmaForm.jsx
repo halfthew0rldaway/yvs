@@ -112,8 +112,8 @@ export default function RmaForm() {
                     const foundT = tktData.find(t => String(t.id) === String(paramTicketId));
                     if (foundT) {
                         const custName = foundT.perangkat?.customer?.nama || "";
-                        const custHp = foundT.perangkat?.customer?.no_hp || "";
-                        const deviceName = `${foundT.perangkat?.tipe || "Unit"} ${foundT.perangkat?.model || ""}`.trim();
+                        const custHp = foundT.perangkat?.customer?.nomor_telepon || "";
+                        const deviceName = `${foundT.perangkat?.merek || foundT.perangkat?.jenis_perangkat || "Unit"} ${foundT.perangkat?.model || ""}`.trim();
                         const tglJual = foundT.created_at ? new Date(foundT.created_at).toISOString().split("T")[0] : "";
 
                         setFormData(prev => ({
@@ -183,8 +183,8 @@ export default function RmaForm() {
         const found = tickets.find(t => String(t.id) === String(tiketId));
         if (found) {
             const custName = found.perangkat?.customer?.nama || "";
-            const custHp = found.perangkat?.customer?.no_hp || "";
-            const deviceName = `${found.perangkat?.tipe || "Unit"} ${found.perangkat?.model || ""}`.trim();
+            const custHp = found.perangkat?.customer?.nomor_telepon || "";
+            const deviceName = `${found.perangkat?.merek || found.perangkat?.jenis_perangkat || "Unit"} ${found.perangkat?.model || ""}`.trim();
             const tglJual = found.created_at ? new Date(found.created_at).toISOString().split("T")[0] : "";
 
             // Check if ticket used spareparts
@@ -272,7 +272,7 @@ export default function RmaForm() {
         return (
             t.nomor_tiket?.toLowerCase().includes(q) ||
             t.perangkat?.customer?.nama?.toLowerCase().includes(q) ||
-            t.perangkat?.customer?.no_hp?.toLowerCase().includes(q) ||
+            t.perangkat?.customer?.nomor_telepon?.toLowerCase().includes(q) ||
             t.perangkat?.model?.toLowerCase().includes(q)
         );
     });
@@ -470,27 +470,39 @@ export default function RmaForm() {
                                         </span>
                                     </label>
 
-                                    <div className="relative">
+                                    <div className="space-y-2">
+                                        <div className="relative">
+                                            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                            <input
+                                                type="text"
+                                                value={ticketSearch}
+                                                onChange={(e) => setTicketSearch(e.target.value)}
+                                                placeholder="Cari nomor tiket, nama pelanggan, HP, atau model perangkat..."
+                                                className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                            />
+                                        </div>
                                         <select
                                             value={formData.tiket_id}
                                             onChange={(e) => handleSelectTicket(e.target.value)}
                                             className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                                         >
-                                            <option value="">-- Pilih Tiket Servis (Diurutkan dari yang memakai sparepart) --</option>
-                                            <optgroup label="Tiket Servis Dengan Sparepart Terpasang">
-                                                {ticketsWithParts.map(t => {
-                                                    const partNames = t.penggunaan_sparepart.map(ps => ps.sparepart?.nama).filter(Boolean).join(", ");
-                                                    return (
-                                                        <option key={t.id} value={t.id}>
-                                                            #{t.nomor_tiket} - {t.perangkat?.customer?.nama || "Pelanggan"} ({t.perangkat?.tipe || "Unit"} {t.perangkat?.model || ""}) • Part: [{partNames}]
-                                                        </option>
-                                                    );
-                                                })}
-                                            </optgroup>
+                                            <option value="">-- Pilih Tiket Servis ({filteredTickets.length} cocok, tampil maks 50) --</option>
+                                            {ticketsWithParts.filter(t => filteredTickets.includes(t)).slice(0, 25).length > 0 && (
+                                                <optgroup label="Tiket Servis Dengan Sparepart Terpasang">
+                                                    {ticketsWithParts.filter(t => filteredTickets.includes(t)).slice(0, 25).map(t => {
+                                                        const partNames = t.penggunaan_sparepart.map(ps => ps.sparepart?.nama).filter(Boolean).join(", ");
+                                                        return (
+                                                            <option key={t.id} value={t.id}>
+                                                                #{t.nomor_tiket} - {t.perangkat?.customer?.nama || "Pelanggan"} ({t.perangkat?.merek || t.perangkat?.jenis_perangkat || "Unit"} {t.perangkat?.model || ""}) • Part: [{partNames}]
+                                                            </option>
+                                                        );
+                                                    })}
+                                                </optgroup>
+                                            )}
                                             <optgroup label="Tiket Servis Lainnya (Jasa / Tanpa Part)">
-                                                {ticketsWithoutParts.map(t => (
+                                                {ticketsWithoutParts.filter(t => filteredTickets.includes(t)).slice(0, 25).map(t => (
                                                     <option key={t.id} value={t.id}>
-                                                        #{t.nomor_tiket} - {t.perangkat?.customer?.nama || "Pelanggan"} ({t.perangkat?.tipe || "Unit"} {t.perangkat?.model || ""})
+                                                        #{t.nomor_tiket} - {t.perangkat?.customer?.nama || "Pelanggan"} ({t.perangkat?.merek || t.perangkat?.jenis_perangkat || "Unit"} {t.perangkat?.model || ""})
                                                     </option>
                                                 ))}
                                             </optgroup>
@@ -504,12 +516,12 @@ export default function RmaForm() {
                                             <div className="bg-white p-3 rounded-xl border border-slate-200">
                                                 <span className="text-3xs text-slate-400 font-bold uppercase block tracking-wider">Identitas Pelanggan</span>
                                                 <p className="font-bold text-slate-900 text-xs sm:text-sm mt-0.5">{currentSelectedTicket.perangkat?.customer?.nama || "-"}</p>
-                                                <p className="text-xs text-blue-600 font-mono mt-0.5">{currentSelectedTicket.perangkat?.customer?.no_hp || "-"}</p>
+                                                <p className="text-xs text-blue-600 font-mono mt-0.5">{currentSelectedTicket.perangkat?.customer?.nomor_telepon || "-"}</p>
                                             </div>
 
                                             <div className="bg-white p-3 rounded-xl border border-slate-200">
                                                 <span className="text-3xs text-slate-400 font-bold uppercase block tracking-wider">Unit & Perangkat</span>
-                                                <p className="font-bold text-slate-900 text-xs sm:text-sm mt-0.5 truncate">{currentSelectedTicket.perangkat?.tipe || "Unit"} {currentSelectedTicket.perangkat?.model || ""}</p>
+                                                <p className="font-bold text-slate-900 text-xs sm:text-sm mt-0.5 truncate">{currentSelectedTicket.perangkat?.merek || currentSelectedTicket.perangkat?.jenis_perangkat || "Unit"} {currentSelectedTicket.perangkat?.model || ""}</p>
                                                 <p className="text-xs text-slate-500 mt-0.5">Status: <strong className="text-slate-800">{currentSelectedTicket.status}</strong></p>
                                             </div>
 
