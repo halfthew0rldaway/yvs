@@ -86,11 +86,21 @@ export default function InvoiceForm() {
     }, [partSearch, invoiceMode]);
 
     function handleAddPartToRetail(part) {
+        const maxStock = Number(part.stok) || 0;
+        if (maxStock <= 0) {
+            toast.error(`Stok "${part.nama}" sedang habis.`);
+            return;
+        }
         setRetailItems((prev) => {
             const existingIdx = prev.findIndex((it) => it.sparepart_id === part.id);
             if (existingIdx >= 0) {
+                const currentQty = Number(prev[existingIdx].jumlah || 1);
+                if (currentQty >= maxStock) {
+                    toast.error(`Maksimal stok tersedia untuk "${part.nama}" adalah ${maxStock}.`);
+                    return prev;
+                }
                 const next = [...prev];
-                next[existingIdx] = { ...next[existingIdx], jumlah: Number(next[existingIdx].jumlah || 1) + 1 };
+                next[existingIdx] = { ...next[existingIdx], jumlah: currentQty + 1, stok_tersedia: maxStock };
                 return next;
             }
             const cleaned = prev.filter((it) => it.nama_item.trim() !== "" || it.sparepart_id);
@@ -102,7 +112,7 @@ export default function InvoiceForm() {
                     kategori: part.sub_kategori || part.kategori || "SPAREPART",
                     jumlah: 1,
                     harga_satuan: Number(part.harga) || 0,
-                    stok_tersedia: part.stok,
+                    stok_tersedia: maxStock,
                 },
             ];
         });
@@ -531,15 +541,26 @@ export default function InvoiceForm() {
                                         <input
                                             type="number"
                                             min="1"
+                                            max={it.stok_tersedia || undefined}
                                             value={it.jumlah}
                                             onChange={(e) => {
                                                 const next = [...retailItems];
-                                                next[idx] = { ...next[idx], jumlah: Math.max(1, parseInt(e.target.value, 10) || 1) };
+                                                let val = Math.max(1, parseInt(e.target.value, 10) || 1);
+                                                if (it.stok_tersedia && val > it.stok_tersedia) {
+                                                    val = it.stok_tersedia;
+                                                    toast.error(`Maksimal stok tersedia: ${it.stok_tersedia}`);
+                                                }
+                                                next[idx] = { ...next[idx], jumlah: val };
                                                 setRetailItems(next);
                                             }}
                                             className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-mono text-center"
                                             placeholder="Qty"
                                         />
+                                        {it.sparepart_id && it.stok_tersedia !== undefined && (
+                                            <p className="text-[10px] text-emerald-600 font-semibold text-center mt-0.5">
+                                                Stok: {it.stok_tersedia}
+                                            </p>
+                                        )}
                                     </div>
                                     <div className="sm:col-span-3">
                                         <input

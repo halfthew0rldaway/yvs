@@ -8,6 +8,7 @@ const {
 } = require("../utils/promotionMath");
 const { hasCustomerRedeemedPromo } = require("./marketing.controller");
 const { hasPermission } = require("../services/authorization.service");
+const { normalizePhone } = require("../utils/normalize");
 
 const PROMO_SELECT = {
     id: true,
@@ -179,6 +180,21 @@ async function create(req, res) {
                     resolvedCustomerId = cust.id;
                     resolvedCustomerName = cust.nama;
                     resolvedCustomerPhone = cust.nomor_telepon;
+                } else if (resolvedCustomerPhone) {
+                    const normalizedPhone = normalizePhone(resolvedCustomerPhone);
+                    if (normalizedPhone) {
+                        const matchedCustomer = await tx.customer.findFirst({
+                            where: { nomor_telepon: normalizedPhone, is_active: true },
+                            select: { id: true, nama: true, nomor_telepon: true },
+                        });
+                        if (matchedCustomer) {
+                            resolvedCustomerId = matchedCustomer.id;
+                            resolvedCustomerPhone = matchedCustomer.nomor_telepon;
+                            if (!customer_nama || resolvedCustomerName.toLowerCase() === "walk-in cash") {
+                                resolvedCustomerName = matchedCustomer.nama;
+                            }
+                        }
+                    }
                 }
 
                 const preparedItems = [];
