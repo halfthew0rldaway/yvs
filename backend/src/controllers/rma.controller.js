@@ -331,8 +331,11 @@ async function create(req, res) {
             }))
         });
 
-        res.status(201).json(rma);
+        res.status(201).json(stripRmaHpp(rma, req));
     } catch (err) {
+        if (err.statusCode) {
+            return res.status(err.statusCode).json({ message: err.message });
+        }
         console.error("Gagal mengajukan klaim RMA:", err);
         res.status(500).json({ message: "Gagal mengajukan klaim RMA" });
     }
