@@ -17,16 +17,19 @@ import {
     SlidersHorizontal
 } from "lucide-react";
 import QRCode from "qrcode";
+import toast from "react-hot-toast";
 import { DocumentPrintService } from "../services/documentPrintService";
 import { isNativePlatform } from "../services/nativeServices";
+import NiimbotPrinterService from "../services/niimbotPrinterService";
+import NiimbotPrinterBar, { useNiimbotPrinter } from "./NiimbotPrinterBar";
 
 // Label size specifications tailored for direct thermal label printers & continuous POS
 export const LABEL_SIZES = [
     {
         id: "50x30",
         label: "50 x 30 mm",
-        tag: "Mini / Charger",
-        desc: "Ideal untuk charger, adaptor, baterai, atau bezel laptop",
+        tag: "NIIMBOT B1 Pro",
+        desc: "Ukuran default NIIMBOT B1 Pro (300 DPI) untuk unit, charger, atau bezel",
         widthMm: 50,
         heightMm: 30,
         pageCssSize: "50mm 30mm",
@@ -77,7 +80,10 @@ export const LABEL_SIZES = [
 export default function TicketQrModal({ isOpen, onClose, tiket }) {
     if (!isOpen || !tiket) return null;
 
-    const [selectedSizeId, setSelectedSizeId] = useState("80x50");
+    const niimbot = useNiimbotPrinter({ autoReconnect: true });
+    const [selectedSizeId, setSelectedSizeId] = useState(() =>
+        niimbot.connected || niimbot.preferredMode === "niimbot" ? "50x30" : "80x50"
+    );
     const [qrTarget, setQrTarget] = useState("erp"); // "erp" (Buka di ERP Teknisi) | "tracking" (Portal Publik Pelanggan) | "text" (Nomor Tiket Saja)
     const [printCount, setPrintCount] = useState(1);
     const [showPhone, setShowPhone] = useState(true);
@@ -123,7 +129,7 @@ export default function TicketQrModal({ isOpen, onClose, tiket }) {
         return () => { active = false; };
     }, [qrData]);
 
-    const handlePrint = () => {
+    const handleSystemPrint = () => {
         DocumentPrintService.printOrShareDocument("printable-ticket-qr-container", {
             filename: `Label-${tiket.nomor_tiket}-${selectedSize.id}.pdf`,
             title: `Label Tiket #${tiket.nomor_tiket} - Yangversa Computer`,
@@ -132,6 +138,28 @@ export default function TicketQrModal({ isOpen, onClose, tiket }) {
             widthMm: selectedSize.widthMm,
             heightMm: selectedSize.heightMm
         });
+    };
+
+    const handleNiimbotPrint = async () => {
+        const toastId = toast.loading(`Mencetak ${printCount}x label ke ${niimbot.deviceName || "NIIMBOT B1 Pro"}...`);
+        try {
+            await NiimbotPrinterService.printElement("printable-ticket-qr-container", {
+                widthMm: selectedSize.widthMm,
+                heightMm: selectedSize.heightMm,
+                copies: printCount
+            });
+            toast.success(`Berhasil mencetak ${printCount}x label di NIIMBOT B1 Pro`, { id: toastId });
+        } catch (err) {
+            toast.error(err?.message || "Gagal mencetak ke NIIMBOT B1 Pro", { id: toastId });
+        }
+    };
+
+    const handlePrint = () => {
+        if (niimbot.connected) {
+            handleNiimbotPrint();
+        } else {
+            handleSystemPrint();
+        }
     };
 
     const handleDownloadPdf = () => {
@@ -348,6 +376,14 @@ export default function TicketQrModal({ isOpen, onClose, tiket }) {
                     >
                         <X className="w-5 h-5" />
                     </button>
+                </div>
+
+                {/* Toolbar 0: NIIMBOT B1 Pro Smart Printer Auto-Detect Bar */}
+                <div className="px-4 sm:px-5 pt-2.5 pb-1 bg-slate-50/90 no-print shrink-0">
+                    <NiimbotPrinterBar
+                        state={niimbot}
+                        onConnected={() => setSelectedSizeId("50x30")}
+                    />
                 </div>
 
                 {/* Toolbar 1: Pilihan Ukuran Label Kertas */}
@@ -917,14 +953,36 @@ export default function TicketQrModal({ isOpen, onClose, tiket }) {
                         >
                             Tutup
                         </button>
+                        {niimbot.connected && (
+                            <button
+                                type="button"
+                                onClick={handleSystemPrint}
+                                disabled={niimbot.printing}
+                                className="flex-1 sm:flex-none px-3.5 py-2 bg-slate-50 border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-semibold transition-all cursor-pointer disabled:opacity-50"
+                                title="Cetak menggunakan spooler/driver OS standar"
+                            >
+                                Print OS
+                            </button>
+                        )}
                         <button
                             type="button"
                             onClick={handlePrint}
-                            className="flex-1 sm:flex-none px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 cursor-pointer"
-                            title="Cetak stiker ke printer thermal label (Spooler OS / Direct)"
+                            disabled={niimbot.printing}
+                            className={`flex-1 sm:flex-none px-5 py-2.5 text-white rounded-xl text-xs font-bold transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 ${
+                                niimbot.connected
+                                    ? "bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20"
+                                    : "bg-blue-600 hover:bg-blue-700 shadow-blue-600/20"
+                            }`}
+                            title={niimbot.connected ? "Cetak langsung ke NIIMBOT B1 Pro (300 DPI)" : "Cetak stiker ke printer thermal label (Spooler OS / Direct)"}
                         >
                             <Printer className="w-4 h-4" />
-                            <span>Cetak Stiker ({printCount}x)</span>
+                            <span>
+                                {niimbot.printing
+                                    ? `Mencetak ${niimbot.printProgress}%...`
+                                    : niimbot.connected
+                                        ? `Cetak NIIMBOT (${printCount}x)`
+                                        : `Cetak Stiker (${printCount}x)`}
+                            </span>
                         </button>
                     </div>
                 </div>

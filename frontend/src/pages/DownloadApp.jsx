@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Download, ExternalLink, Smartphone, RefreshCw } from "lucide-react";
+import { Download, ExternalLink, Smartphone, RefreshCw, Printer, CheckCircle2 } from "lucide-react";
 import AppConfig from "../services/config";
 
 const manifestUrl = "/downloads/servio-staging.json";
 const apkUrl = "/downloads/servio-staging.apk";
-const APP_VERSION = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "1.1.1";
+const APP_VERSION = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "1.1.2";
 
 export default function DownloadApp() {
     const [release, setRelease] = useState(null);
@@ -83,6 +83,23 @@ export default function DownloadApp() {
                         ) : (
                             <Link to="/login" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-700">Buka web staging <ExternalLink size={15} /></Link>
                         )}
+                    </section>
+
+                    <section className="mt-4 rounded-xl border border-blue-100 bg-blue-50/50 p-4 sm:p-5">
+                        <div className="flex items-center gap-2">
+                            <Printer size={16} className="text-blue-600 shrink-0" />
+                            <h2 className="text-sm font-semibold text-slate-900">Pembaruan Terbaru · v{APP_VERSION}</h2>
+                        </div>
+                        <ul className="mt-2.5 space-y-1.5 text-xs leading-5 text-slate-600">
+                            <li className="flex items-start gap-2">
+                                <CheckCircle2 size={14} className="mt-0.5 text-emerald-600 shrink-0" />
+                                <span><strong>Dukungan Langsung NIIMBOT B1 Pro (300 DPI):</strong> deteksi otomatis & cetak stiker QR tiket/sparepart langsung via Bluetooth BLE (HP/PWA/APK) atau USB-C (Desktop Chrome/Edge) tanpa install driver, lengkap dengan indikator baterai, kepekatan thermal (1–5), dan auto-reconnect.</span>
+                            </li>
+                            <li className="flex items-start gap-2">
+                                <CheckCircle2 size={14} className="mt-0.5 text-emerald-600 shrink-0" />
+                                <span><strong>Keamanan & Stabilitas ERP:</strong> proteksi HPP, transaksi atomik stok/RMA/loaner/pembatalan tiket, filter persisten per sesi, serta konsistensi header & grafik dashboard.</span>
+                            </li>
+                        </ul>
                     </section>
                 </div>
             </div>

@@ -12,6 +12,23 @@ This project follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PA
 
 ---
 
+## [1.1.2] - 2026-12-15
+
+### Added
+- **NIIMBOT B1 Pro (300 DPI) Smart Label Printer Integration (`niimbotPrinterService.js`, `NiimbotPrinterBar.jsx`, `TicketQrModal.jsx`, `SparepartQrModal.jsx`, `BluetoothModal.jsx`)**:
+  - Added zero-driver direct printing for **NIIMBOT B1 Pro** (and B1/B21/D110 family) via `@mmote/niimbluelib` (`D110M_V4` 300 DPI protocol) across **Web Bluetooth** (Desktop & Android Chrome PWA), **Web Serial USB-C** (Desktop Chrome/Edge), and a custom **`NiimbotCapacitorBleClient`** over `@capacitor-community/bluetooth-le` for the native Android APK.
+  - Auto-detects printer model, DPI (300 DPI / 576px printhead), live battery level, cover-open & paper-out safety checks, and supports silent auto-reconnect to the last paired printer with automatic `50 × 30 mm` default label selection.
+  - Added 1-bit monochrome thermal canvas binarization for razor-sharp QR codes & small text, adjustable thermal density (`1–5`), live print progress, OS/PDF fallback button, and a **Tes Cetak Label 50x30mm** diagnostic button in `BluetoothModal`.
+- **Legacy Stock Migration & Persistent Session Filters**:
+  - Migrated 31,445 legacy `ADA` stock units into 7,198 normalized SKUs, 81 brands, and 492 canonical suppliers, with `sub_kategori`, `lokasi_rak`, `tahun_masuk_terakhir`, paginated `SupplierList`, and session-scoped `filterPersistence.js`.
+
+### Fixed
+- **Full-Stack Security & Reliability Hardening (Rounds 1 & 2)**:
+  - Patched profile photo path traversal, `/uploads/%61ttendance` percent-encoding auth bypass, attendance/leave `user` password hash leak, public tracking `password_perangkat` & unmasked signer leak, RMA `serial_number_baru` 500 crash, `auth_version` session revocation, HPP (`harga_beli`) masking across 6 controllers, IDOR ticket-scope checks, atomic stock/RMA/loaner/cancel transactions, and frontend modal `z-index`, `UserAvatar`, and `UserList` server-search bugs.
+  - Aligned both owners (`Ibu Arni` & `Bpk. Vivero`) as `is_super_admin = true` and unified `PageHeader` icons & Dashboard chart heights.
+
+---
+
 ## [1.1.1] - 2026-11-27
 
 ### Added

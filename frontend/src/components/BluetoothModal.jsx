@@ -1,9 +1,12 @@
 import { useState, useEffect } from "react";
 import { Bluetooth, RefreshCw, X, CheckCircle2, AlertCircle, Signal, Printer, Radio, ChevronRight, Check } from "lucide-react";
 import { BluetoothService, isNativePlatform } from "../services/nativeServices";
+import NiimbotPrinterService, { isNiimbotDeviceName } from "../services/niimbotPrinterService";
+import NiimbotPrinterBar, { useNiimbotPrinter } from "./NiimbotPrinterBar";
 import toast from "react-hot-toast";
 
 export default function BluetoothModal({ isOpen, onClose }) {
+    const niimbot = useNiimbotPrinter({ autoReconnect: isOpen });
     const [isEnabled, setIsEnabled] = useState(false);
     const [scanning, setScanning] = useState(false);
     const [devices, setDevices] = useState([]);
@@ -124,7 +127,33 @@ export default function BluetoothModal({ isOpen, onClose }) {
 
                 {/* Body */}
                 <div className="p-5 overflow-y-auto space-y-4 custom-scrollbar flex-1">
-                    
+
+                    {/* Dedicated NIIMBOT B1 Pro Smart Label Card */}
+                    <div className="space-y-2">
+                        <NiimbotPrinterBar state={niimbot} />
+                        {niimbot.connected && (
+                            <div className="flex justify-end">
+                                <button
+                                    type="button"
+                                    disabled={niimbot.printing}
+                                    onClick={async () => {
+                                        const tid = toast.loading("Mengirim label tes ke NIIMBOT B1 Pro...");
+                                        try {
+                                            await NiimbotPrinterService.printTestLabel();
+                                            toast.success("Tes cetak NIIMBOT B1 Pro berhasil!", { id: tid });
+                                        } catch (err) {
+                                            toast.error(err?.message || "Tes cetak gagal", { id: tid });
+                                        }
+                                    }}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+                                >
+                                    <Printer className="w-3.5 h-3.5" />
+                                    <span>{niimbot.printing ? `Mencetak ${niimbot.printProgress}%...` : "Tes Cetak Label 50x30mm"}</span>
+                                </button>
+                            </div>
+                        )}
+                    </div>
+
                     {/* Status Card */}
                     <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
@@ -182,7 +211,8 @@ export default function BluetoothModal({ isOpen, onClose }) {
                         {devices.map((device, idx) => {
                             const isConnected = connectedDeviceId === device.deviceId;
                             const isConnecting = connectingId === device.deviceId;
-                            const isPrinter = (device.name || "").toLowerCase().includes("printer") || 
+                            const isPrinter = isNiimbotDeviceName(device.name) ||
+                                              (device.name || "").toLowerCase().includes("printer") || 
                                               (device.name || "").toLowerCase().includes("pos") ||
                                               (device.name || "").toLowerCase().includes("rpp") ||
                                               (device.name || "").toLowerCase().includes("mpt");
