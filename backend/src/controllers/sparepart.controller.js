@@ -267,6 +267,16 @@ async function update(req, res) {
         } = req.body;
         const id = Number(req.params.id);
 
+        if (stok !== undefined && (Number.isNaN(Number(stok)) || Number(stok) < 0)) {
+            return res.status(400).json({ message: "Stok harus berupa angka >= 0" });
+        }
+        if (harga !== undefined && (Number.isNaN(Number(harga)) || Number(harga) < 0)) {
+            return res.status(400).json({ message: "Harga jual harus berupa angka >= 0" });
+        }
+        if (harga_beli !== undefined && (Number.isNaN(Number(harga_beli)) || Number(harga_beli) < 0)) {
+            return res.status(400).json({ message: "Harga beli (HPP) harus berupa angka >= 0" });
+        }
+
         const existing = await prisma.sparepart.findUnique({ where: { id } });
         if (!existing) {
             return res.status(404).json({ message: "Sparepart tidak ditemukan" });
@@ -626,41 +636,53 @@ async function use(req, res) {
 async function removeUsage(req, res) {
     try {
         const id = Number(req.params.id);
-        const penggunaan = await prisma.penggunaanSparepart.findUnique({
-            where: { id },
-            include: { tiket: true, sparepart: true }
-        });
-
-        if (!penggunaan) {
-            return res.status(404).json({ message: "Catatan penggunaan sparepart tidak ditemukan" });
+        if (!Number.isInteger(id) || id < 1) {
+            return res.status(400).json({ message: "ID penggunaan sparepart tidak valid" });
         }
 
-        if (penggunaan.tiket.status !== "dalam_perbaikan") {
-            return res.status(400).json({ message: "Penggunaan suku cadang hanya dapat dibatalkan saat tiket dalam status 'Dalam Perbaikan'" });
-        }
-
-        if (!hasPermission(req.authorization, "tickets.view_all") && penggunaan.tiket.teknisi_id !== req.user.id) {
-            return res.status(403).json({ message: "Akses ditolak: Ini bukan tiket Anda." });
-        }
-
-        await prisma.$transaction(async (tx) => {
-            // Kembalikan stok sparepart
-            await tx.sparepart.update({
-                where: { id: penggunaan.sparepart_id },
-                data: { stok: { increment: penggunaan.jumlah } }
+        const penggunaan = await prisma.$transaction(async (tx) => {
+            const row = await tx.penggunaanSparepart.findUnique({
+                where: { id },
+                include: { tiket: true, sparepart: true }
             });
+            if (!row) {
+                const err = new Error("Catatan penggunaan sparepart tidak ditemukan");
+                err.statusCode = 404;
+                throw err;
+            }
+            if (row.tiket.status !== "dalam_perbaikan") {
+                const err = new Error("Penggunaan suku cadang hanya dapat dibatalkan saat tiket dalam status 'Dalam Perbaikan'");
+                err.statusCode = 400;
+                throw err;
+            }
+            if (!hasPermission(req.authorization, "tickets.view_all") && row.tiket.teknisi_id !== req.user.id) {
+                const err = new Error("Akses ditolak: Ini bukan tiket Anda.");
+                err.statusCode = 403;
+                throw err;
+            }
 
-            // Hapus penggunaan
-            await tx.penggunaanSparepart.delete({ where: { id } });
+            // Hapus dulu secara atomik agar tidak bisa dikembalikan 2x oleh request paralel
+            const deleted = await tx.penggunaanSparepart.deleteMany({ where: { id } });
+            if (deleted.count === 0) {
+                const err = new Error("Catatan penggunaan sparepart sudah dihapus sebelumnya");
+                err.statusCode = 409;
+                throw err;
+            }
+
+            // Kembalikan stok sparepart sesuai jumlah terakhir di dalam transaksi
+            await tx.sparepart.update({
+                where: { id: row.sparepart_id },
+                data: { stok: { increment: row.jumlah } }
+            });
 
             // Update invoice jika sudah terbit
             const existingInvoice = await tx.invoice.findUnique({
-                where: { tiket_id: penggunaan.tiket_id },
+                where: { tiket_id: row.tiket_id },
                 include: { promotion: true },
             });
             if (existingInvoice) {
                 const remainingPenggunaan = await tx.penggunaanSparepart.findMany({
-                    where: { tiket_id: penggunaan.tiket_id },
+                    where: { tiket_id: row.tiket_id },
                     include: { sparepart: true }
                 });
                 const biaya_sparepart = remainingPenggunaan.reduce((sum, p) => sum + (p.sparepart.harga * p.jumlah), 0);
@@ -670,6 +692,8 @@ async function removeUsage(req, res) {
                     data: synced
                 });
             }
+
+            return row;
         });
 
         await prisma.activityLog.create({
@@ -683,6 +707,9 @@ async function removeUsage(req, res) {
 
         return res.json({ message: "Penggunaan sparepart berhasil dibatalkan dan stok dikembalikan" });
     } catch (error) {
+        if (error.statusCode) {
+            return res.status(error.statusCode).json({ message: error.message });
+        }
         return res.status(500).json({ message: "Terjadi kesalahan saat membatalkan sparepart", error: error.message });
     }
 }

@@ -67,8 +67,8 @@ async function getOrCreatePolicy() {
                 is_selfie_required: true
             }
         });
-    } else if (policy.latitude < -6.265 || policy.latitude > -6.255 || policy.longitude < 106.980 || policy.radius_meter < 500) {
-        // Auto-migrate legacy coordinates (e.g. Jakasetia -6.274323) to real Pekayon workshop (-6.26064, 106.98744, 500m)
+    } else if (Math.abs(policy.latitude - (-6.274323)) < 0.0005 && Math.abs(policy.longitude - 106.973361) < 0.0005) {
+        // One-time migration only for the exact legacy Jakasetia placeholder coordinates; never overwrite intentional admin updates
         policy = await prisma.attendancePolicy.update({
             where: { id: policy.id },
             data: {
@@ -407,6 +407,10 @@ async function checkOut(req, res) {
                 }
             }
             isInRadius = distanceMeters <= effectiveRadiusOut;
+        } else if (policy.is_geofence_active && !isTugasLuar) {
+            return res.status(400).json({
+                message: "Check-Out memerlukan koordinat GPS yang valid saat geofence aktif."
+            });
         }
 
         // 3. Foto Selfie Check-Out
@@ -558,6 +562,7 @@ async function getMyHistory(req, res) {
         let totalMenitKerja = 0;
 
         records.forEach(r => {
+            if (r.status_review === "ditolak") return;
             if (r.status === "hadir" || r.status === "pulang_cepat") totalHadir++;
             if (r.status === "terlambat") {
                 totalHadir++;
@@ -681,8 +686,8 @@ async function getMonthlyRecap(req, res) {
         const currentYear = tahun ? parseInt(tahun) : new Date().getFullYear();
         const currentMonth = bulan ? parseInt(bulan) : new Date().getMonth() + 1;
 
-        const startDate = new Date(currentYear, currentMonth - 1, 1);
-        const endDate = new Date(currentYear, currentMonth, 0, 23, 59, 59);
+        const startDate = new Date(Date.UTC(currentYear, currentMonth - 1, 1, 0, 0, 0));
+        const endDate = new Date(Date.UTC(currentYear, currentMonth, 0, 23, 59, 59, 999));
 
         const users = await prisma.user.findMany({
             where: {
@@ -717,6 +722,7 @@ async function getMonthlyRecap(req, res) {
             let totalMenitKerja = 0;
 
             userRecords.forEach(r => {
+                if (r.status_review === "ditolak") return;
                 if (r.status === "hadir" || r.status === "pulang_cepat") hadirCount++;
                 if (r.status === "terlambat") {
                     hadirCount++;
@@ -731,9 +737,17 @@ async function getMonthlyRecap(req, res) {
             let izinCount = 0;
 
             userLeaves.forEach(l => {
-                if (l.tipe === "cuti") cutiCount += l.jumlah_hari;
-                else if (l.tipe === "sakit") sakitCount += l.jumlah_hari;
-                else izinCount += l.jumlah_hari;
+                // Clip multi-month leaves to the queried month boundaries so days aren't double-counted across months
+                const lStart = new Date(Math.max(new Date(l.tgl_mulai).getTime(), startDate.getTime()));
+                const lEnd = new Date(Math.min(new Date(l.tgl_selesai).getTime(), endDate.getTime()));
+                const clippedDays = Math.max(
+                    1,
+                    Math.floor((Date.UTC(lEnd.getUTCFullYear(), lEnd.getUTCMonth(), lEnd.getUTCDate()) - Date.UTC(lStart.getUTCFullYear(), lStart.getUTCMonth(), lStart.getUTCDate())) / (1000 * 60 * 60 * 24)) + 1
+                );
+                const daysInMonth = Math.min(l.jumlah_hari || clippedDays, clippedDays);
+                if (l.tipe === "cuti") cutiCount += daysInMonth;
+                else if (l.tipe === "sakit") sakitCount += daysInMonth;
+                else izinCount += daysInMonth;
             });
 
             return {
@@ -835,7 +849,7 @@ async function adjustAttendance(req, res) {
                     adjusted_by_id: req.user.id,
                     alasan_adjustment: cleanAlasan
                 },
-                include: { user: true }
+                include: { user: { select: { id: true, nama: true, username: true, email: true, role: true, foto_profile: true } } }
             });
         } else if (user_id && targetDate) {
             record = await prisma.attendanceRecord.upsert({
@@ -866,7 +880,7 @@ async function adjustAttendance(req, res) {
                     adjusted_by_id: req.user.id,
                     alasan_adjustment: cleanAlasan
                 },
-                include: { user: true }
+                include: { user: { select: { id: true, nama: true, username: true, email: true, role: true, foto_profile: true } } }
             });
         } else {
             return res.status(400).json({ message: "Parameter koreksi tidak lengkap." });
@@ -1063,7 +1077,7 @@ async function createLeave(req, res) {
                 lampiran_url: lampiranUrl,
                 status: "menunggu"
             },
-            include: { user: true }
+            include: { user: { select: { id: true, nama: true, username: true, email: true, role: true, foto_profile: true } } }
         });
 
         await recordActivity({

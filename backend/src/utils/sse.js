@@ -19,6 +19,13 @@ async function sseHandler(req, res) {
         tokenExpiresAt = decoded.exp;
         user = await getAuthorization(decoded.id);
         if (!user || user.is_active === false) return res.status(401).json({ message: "Akun tidak ditemukan atau telah dinonaktifkan" });
+        if (
+            decoded.auth_version !== undefined &&
+            user.auth_version !== undefined &&
+            Number(decoded.auth_version) !== Number(user.auth_version)
+        ) {
+            return res.status(401).json({ message: "Sesi login telah dicabut. Silakan login kembali." });
+        }
     } catch (error) {
         if (error.name === "JsonWebTokenError" || error.name === "TokenExpiredError" || error.name === "NotBeforeError") {
             return res.status(401).json({ message: "Token tidak valid" });

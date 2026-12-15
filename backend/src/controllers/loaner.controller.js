@@ -369,18 +369,30 @@ async function createRecord(req, res) {
         }
         const nomor_peminjaman = `LNR-${yearMonth}-${String(nextNum).padStart(4, "0")}`;
 
-        // Transaksi interaktif: verifikasi status unit secara atomik & update status
+        // Transaksi interaktif: verifikasi & klaim unit secara atomik via updateMany
         const record = await prisma.$transaction(async (tx) => {
-            const targetDev = await tx.loanerDevice.findUnique({
-                where: { id: device.id }
+            const existingActive = await tx.loanerRecord.findFirst({
+                where: { tiket_id: tiket.id, status: "aktif" }
             });
-            if (!targetDev || targetDev.status !== "tersedia") {
-                throw new Error(`Unit ${device.kode_unit} sudah tidak tersedia untuk dipinjam.`);
+            if (existingActive) {
+                const err = new Error("Tiket ini sudah memiliki unit pinjaman yang masih aktif. Kembalikan unit sebelumnya terlebih dahulu.");
+                err.statusCode = 400;
+                throw err;
             }
 
-            const created = await tx.loanerRecord.create({
+            const claimed = await tx.loanerDevice.updateMany({
+                where: { id: device.id, status: "tersedia" },
+                data: { status: "dipinjam" }
+            });
+            if (claimed.count === 0) {
+                const err = new Error(`Unit ${device.kode_unit} sudah tidak tersedia untuk dipinjam.`);
+                err.statusCode = 409;
+                throw err;
+            }
+
+            return tx.loanerRecord.create({
                 data: {
-                    loaner_device_id: targetDev.id,
+                    loaner_device_id: device.id,
                     tiket_id: tiket.id,
                     customer_id: tiket.perangkat.customer_id,
                     nomor_peminjaman,
@@ -389,7 +401,7 @@ async function createRecord(req, res) {
                     status: "aktif",
                     deposit_uang: parseFloat(deposit_uang || 0),
                     deposit_dikembalikan: false,
-                    catatan_kondisi_pinjam: catatan_kondisi_pinjam || targetDev.kondisi_fisik || "Normal / Mulus",
+                    catatan_kondisi_pinjam: catatan_kondisi_pinjam || device.kondisi_fisik || "Normal / Mulus",
                     syarat_ketentuan_acc: syarat_ketentuan_acc !== false,
                     created_by_nama: req.user.nama
                 },
@@ -399,13 +411,6 @@ async function createRecord(req, res) {
                     tiket: true
                 }
             });
-
-            await tx.loanerDevice.update({
-                where: { id: targetDev.id },
-                data: { status: "dipinjam" }
-            });
-
-            return created;
         });
 
         // Audit Log
@@ -420,6 +425,9 @@ async function createRecord(req, res) {
 
         res.status(201).json(record);
     } catch (err) {
+        if (err.statusCode) {
+            return res.status(err.statusCode).json({ message: err.message });
+        }
         console.error("Gagal membuat peminjaman unit:", err);
         res.status(500).json({ message: err.message || "Gagal membuat peminjaman unit" });
     }
@@ -455,27 +463,37 @@ async function returnRecord(req, res) {
         const now = new Date();
         const targetDeviceStatus = kondisi_unit_akhir === "dalam_perawatan" ? "dalam_perawatan" : "tersedia";
 
-        const [updatedRecord] = await prisma.$transaction([
-            prisma.loanerRecord.update({
-                where: { id: record.id },
+        const updatedRecord = await prisma.$transaction(async (tx) => {
+            const claimed = await tx.loanerRecord.updateMany({
+                where: { id: record.id, status: "aktif" },
                 data: {
                     status: "dikembalikan",
                     tanggal_kembali: now,
                     deposit_dikembalikan: deposit_dikembalikan !== false,
                     catatan_kondisi_kembali: catatan_kondisi_kembali || "Dikembalikan dalam kondisi baik & lengkap",
                     diterima_kembali_nama: req.user.nama
-                },
+                }
+            });
+            if (claimed.count === 0) {
+                const err = new Error("Unit pinjaman ini sudah tercatat dikembalikan.");
+                err.statusCode = 409;
+                throw err;
+            }
+
+            await tx.loanerDevice.update({
+                where: { id: record.loaner_device_id },
+                data: { status: targetDeviceStatus }
+            });
+
+            return tx.loanerRecord.findUnique({
+                where: { id: record.id },
                 include: {
                     loaner_device: true,
                     customer: true,
                     tiket: true
                 }
-            }),
-            prisma.loanerDevice.update({
-                where: { id: record.loaner_device_id },
-                data: { status: targetDeviceStatus }
-            })
-        ]);
+            });
+        });
 
         // Audit Log
         await prisma.activityLog.create({

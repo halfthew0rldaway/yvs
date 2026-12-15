@@ -68,12 +68,14 @@ async function ensureSeedSuppliers() {
 
 ensureSeedSuppliers();
 
+const { hasPermission } = require("../services/authorization.service");
+
 // GET all suppliers
 async function getAll(req, res) {
     try {
         const { search, kategori } = req.query;
 
-        const where = {};
+        const where = { is_active: true };
         if (search) {
             where.OR = [
                 { nama: { contains: search } },
@@ -112,12 +114,26 @@ async function getAll(req, res) {
 // GET single supplier by ID
 async function getById(req, res) {
     try {
-        const id = parseInt(req.params.id);
+        const id = parseInt(req.params.id, 10);
+        if (Number.isNaN(id) || id < 1) {
+            return res.status(400).json({ success: false, message: "ID supplier tidak valid" });
+        }
+        const canViewHpp = Boolean(req.authorization?.is_super_admin || hasPermission(req.authorization, "inventory.manage"));
         const supplier = await prisma.supplier.findUnique({
             where: { id },
             include: {
                 spareparts: {
-                    include: { brand: true },
+                    select: {
+                        id: true,
+                        nama: true,
+                        kategori: true,
+                        sub_kategori: true,
+                        lokasi_rak: true,
+                        stok: true,
+                        harga: true,
+                        ...(canViewHpp ? { harga_beli: true } : {}),
+                        brand: true
+                    },
                     take: 50
                 },
                 supplier_rma: {

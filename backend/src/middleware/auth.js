@@ -28,6 +28,16 @@ async function authenticate(req, res, next) {
                 code: "ACCOUNT_DEACTIVATED"
             });
         }
+        if (
+            decoded.auth_version !== undefined &&
+            authorization.auth_version !== undefined &&
+            Number(decoded.auth_version) !== Number(authorization.auth_version)
+        ) {
+            return res.status(401).json({
+                message: "Sesi login telah dicabut karena perubahan keamanan akun. Silakan login kembali.",
+                code: "SESSION_REVOKED"
+            });
+        }
         req.authorization = authorization;
         req.user = {
             ...decoded,

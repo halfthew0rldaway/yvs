@@ -675,24 +675,36 @@ async function togglePromotion(req, res) {
 async function deletePromotion(req, res) {
     try {
         const id = Number(req.params.id);
-        const existing = await prisma.promotion.findUnique({
-            where: { id },
-            include: { _count: { select: { invoices: true } } },
-        });
-        if (!existing) {
-            return res.status(404).json({ message: "Promo tidak ditemukan" });
+        if (!Number.isInteger(id) || id < 1) {
+            return res.status(400).json({ message: "ID promo tidak valid" });
         }
 
-        if (existing._count.invoices > 0) {
-            return res.status(400).json({
-                message: `Promo "${existing.nama_promo}" sudah digunakan pada ${existing._count.invoices} invoice. Nonaktifkan promo ini agar riwayat keuangan tetap utuh.`,
+        await prisma.$transaction(async (tx) => {
+            const existing = await tx.promotion.findUnique({
+                where: { id },
+                include: { _count: { select: { invoices: true } } },
             });
-        }
+            if (!existing) {
+                const err = new Error("Promo tidak ditemukan");
+                err.statusCode = 404;
+                throw err;
+            }
+            if (existing._count.invoices > 0) {
+                const err = new Error(
+                    `Promo "${existing.nama_promo}" sudah digunakan pada ${existing._count.invoices} invoice. Nonaktifkan promo ini agar riwayat keuangan tetap utuh.`
+                );
+                err.statusCode = 400;
+                throw err;
+            }
+            await tx.promotion.delete({ where: { id } });
+        });
 
-        await prisma.promotion.delete({ where: { id } });
         broadcast("marketing:updated", { id });
         return res.json({ message: "Promo berhasil dihapus" });
     } catch (error) {
+        if (error.statusCode) {
+            return res.status(error.statusCode).json({ message: error.message });
+        }
         return res.status(500).json({ message: "Gagal menghapus promo", error: error.message });
     }
 }

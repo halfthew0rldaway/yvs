@@ -84,7 +84,7 @@ app.use(cors({
         if (!origin) return callback(null, true);
         if (
             allowedOrigins.includes(origin) || 
-            origin.endsWith(".sslip.io") || 
+            origin.endsWith(".101.32.127.55.sslip.io") || 
             origin.endsWith(".komputerawet.com") ||
             /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
         ) {
@@ -106,12 +106,27 @@ app.use(sanitizeRequest);
 app.use("/api", generalApiLimiter);
 
 // 8. Static & Protected Media Uploads
-// Sensitive employee data (attendance selfies, doctor notes / leave evidence) require authentication
-app.use('/uploads/attendance', authenticate, express.static(require('path').join(__dirname, '../uploads/attendance')));
-app.use('/uploads/leaves', authenticate, express.static(require('path').join(__dirname, '../uploads/leaves')));
-
-// Public uploads (ticket condition/diagnosis photos, device defect maps, avatars, branding)
-app.use('/uploads', express.static(require('path').join(__dirname, '../uploads')));
+// Sensitive employee data (attendance selfies, doctor notes / leave evidence) require authentication.
+// Decode percent-encoded paths first to prevent /uploads/%61ttendance/... bypasses.
+const uploadsRoot = require("path").join(__dirname, "../uploads");
+app.use("/uploads", (req, res, next) => {
+    let decodedPath;
+    try {
+        decodedPath = decodeURIComponent(req.path || "");
+    } catch {
+        return res.status(400).json({ message: "Path tidak valid" });
+    }
+    const normalized = require("path").posix.normalize(decodedPath).toLowerCase();
+    if (
+        normalized === "/attendance" ||
+        normalized.startsWith("/attendance/") ||
+        normalized === "/leaves" ||
+        normalized.startsWith("/leaves/")
+    ) {
+        return authenticate(req, res, next);
+    }
+    return next();
+}, express.static(uploadsRoot));
 
 // 9. Activity Logger
 app.use(activityLogger);

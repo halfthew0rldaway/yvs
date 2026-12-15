@@ -313,7 +313,13 @@ async function getById(req, res) {
                             include: {
                                 teknisi: { select: { id: true, nama: true, foto_profile: true, spesialisasi: true } },
                                 diagnosis: true,
-                                penggunaan_sparepart: { include: { sparepart: true } },
+                                penggunaan_sparepart: {
+                                    include: {
+                                        sparepart: {
+                                            select: { id: true, nama: true, kategori: true, sub_kategori: true, lokasi_rak: true, harga: true, stok: true, brand: true }
+                                        }
+                                    }
+                                },
                                 invoice: canViewInvoices
                             },
                             orderBy: { created_at: "desc" }
@@ -336,7 +342,11 @@ async function getById(req, res) {
                     orderBy: { created_at: "desc" }
                 },
                 supplier_rma: {
-                    include: { sparepart: true },
+                    include: {
+                        sparepart: {
+                            select: { id: true, nama: true, kategori: true, sub_kategori: true, lokasi_rak: true, harga: true, stok: true, brand: true }
+                        }
+                    },
                     orderBy: { created_at: "desc" }
                 },
                 parent_tiket: {
@@ -409,7 +419,7 @@ async function getById(req, res) {
                         (p.tiket_servis || []).forEach(t => {
                             if (t) {
                                 allCustomerTikets.push(t);
-                                if (t.invoice?.total_biaya) totalBelanja += Number(t.invoice.total_biaya) || 0;
+                                if (t.status !== "dibatalkan" && t.invoice?.total_biaya) totalBelanja += Number(t.invoice.total_biaya) || 0;
                             }
                         });
                     });
@@ -472,13 +482,28 @@ async function create(req, res) {
             target_selesai_at
         } = req.body;
 
-        const perangkat = await prisma.perangkat.findUnique({ where: { id: Number(perangkat_id) } });
+        const perangkat = await prisma.perangkat.findUnique({
+            where: { id: Number(perangkat_id) },
+            include: { customer: { select: { id: true, is_active: true } } }
+        });
         if (!perangkat) {
             return res.status(404).json({ message: "Perangkat tidak ditemukan" });
+        }
+        if (perangkat.customer && perangkat.customer.is_active === false) {
+            return res.status(400).json({ message: "Pelanggan pemilik perangkat ini sudah dinonaktifkan/diarsipkan" });
         }
 
         if (teknisi_id && !hasPermission(req.authorization, "tickets.assign")) {
             return res.status(403).json({ message: "Tidak memiliki hak untuk menugaskan teknisi" });
+        }
+        if (teknisi_id) {
+            const tech = await prisma.user.findUnique({
+                where: { id: Number(teknisi_id) },
+                select: { id: true, is_active: true }
+            });
+            if (!tech || tech.is_active === false) {
+                return res.status(400).json({ message: "Teknisi yang dipilih tidak ditemukan atau sudah nonaktif" });
+            }
         }
 
         if (req.body.registration_id && !/^\d+$/.test(String(req.body.registration_id))) {
@@ -786,6 +811,16 @@ async function update(req, res) {
             nextHarapan = trimmedHarapan || null;
         }
 
+        if (teknisi_id !== undefined && teknisi_id) {
+            const tech = await prisma.user.findUnique({
+                where: { id: Number(teknisi_id) },
+                select: { id: true, is_active: true }
+            });
+            if (!tech || tech.is_active === false) {
+                return res.status(400).json({ message: "Teknisi yang dipilih tidak ditemukan atau sudah nonaktif" });
+            }
+        }
+
         const updateData = {
             status: status || undefined,
             teknisi_id: teknisi_id !== undefined ? (teknisi_id ? Number(teknisi_id) : null) : undefined,
@@ -927,13 +962,14 @@ async function update(req, res) {
         }
 
         // Catat log pembatalan dan restorasi stok suku cadang secara atomik jika tiket dibatalkan
+        let updated = null;
         if (status === "dibatalkan" && tiket.status !== "dibatalkan") {
             const reason = alasan_batal || tiket.alasan_batal || "Dibatalkan";
             const note = catatan_batal || tiket.catatan_batal || "";
             const fee = biaya_pembatalan !== undefined ? Number(biaya_pembatalan) : (tiket.biaya_pembatalan || 0);
 
             let restoredPromoId = null;
-            await prisma.$transaction(async (tx) => {
+            updated = await prisma.$transaction(async (tx) => {
                 // Restorasi stok suku cadang yang pernah dialokasikan pada tiket ini & hapus record alokasi agar tidak bisa dobel
                 const usedParts = await tx.penggunaanSparepart.findMany({
                     where: { tiket_id: id },
@@ -994,6 +1030,15 @@ async function update(req, res) {
                         catatan: `[Tiket Dibatalkan] Alasan: ${reason}${note ? ' - ' + note : ''}${fee > 0 ? ` (Biaya Cek Batal: Rp ${fee.toLocaleString('id-ID')})` : ''}`,
                     },
                 });
+
+                return tx.tiketServis.update({
+                    where: { id },
+                    data: updateData,
+                    include: {
+                        perangkat: { include: { customer: true } },
+                        teknisi: { select: { id: true, nama: true, foto_profile: true, spesialisasi: true } },
+                    },
+                });
             });
 
             if (restoredPromoId) {
@@ -1039,14 +1084,16 @@ async function update(req, res) {
             updateData.garansi_berakhir_at = calculateWarrantyExpiry(pickupDate, durasi_garansi);
         }
 
-        const updated = await prisma.tiketServis.update({
-            where: { id },
-            data: updateData,
-            include: {
-                perangkat: { include: { customer: true } },
-                teknisi: { select: { id: true, nama: true, foto_profile: true, spesialisasi: true } },
-            },
-        });
+        if (!updated) {
+            updated = await prisma.tiketServis.update({
+                where: { id },
+                data: updateData,
+                include: {
+                    perangkat: { include: { customer: true } },
+                    teknisi: { select: { id: true, nama: true, foto_profile: true, spesialisasi: true } },
+                },
+            });
+        }
 
         // Catat jejak audit bila data intake (keluhan / kelengkapan / harapan) diubah
         const intakeChanges = [];
@@ -1645,9 +1692,18 @@ async function markUnclaimedFollowUp(req, res) {
 async function uploadFotoSelesai(req, res) {
     try {
         const id = Number(req.params.id);
+        if (!Number.isInteger(id) || id < 1) {
+            return res.status(400).json({ message: "ID tiket tidak valid" });
+        }
         const tiket = await prisma.tiketServis.findUnique({ where: { id } });
         if (!tiket) {
             return res.status(404).json({ message: "Tiket tidak ditemukan" });
+        }
+        if (!hasPermission(req.authorization, "tickets.view_all") && tiket.teknisi_id !== req.user.id) {
+            return res.status(403).json({ message: "Anda tidak memiliki akses untuk mengubah foto tiket ini" });
+        }
+        if (["diambil", "dibatalkan"].includes(tiket.status)) {
+            return res.status(400).json({ message: "Foto selesai tidak dapat diubah karena tiket sudah ditutup" });
         }
 
         let newUrls = [];
@@ -1688,9 +1744,18 @@ async function uploadFotoSelesai(req, res) {
 async function uploadFotoHandover(req, res) {
     try {
         const id = Number(req.params.id);
+        if (!Number.isInteger(id) || id < 1) {
+            return res.status(400).json({ message: "ID tiket tidak valid" });
+        }
         const tiket = await prisma.tiketServis.findUnique({ where: { id } });
         if (!tiket) {
             return res.status(404).json({ message: "Tiket tidak ditemukan" });
+        }
+        if (!hasPermission(req.authorization, "tickets.view_all") && !hasPermission(req.authorization, "tickets.handover") && tiket.teknisi_id !== req.user.id) {
+            return res.status(403).json({ message: "Anda tidak memiliki akses untuk mengubah foto handover tiket ini" });
+        }
+        if (tiket.status === "dibatalkan") {
+            return res.status(400).json({ message: "Foto handover tidak dapat diunggah pada tiket yang dibatalkan" });
         }
 
         let newUrls = [];
@@ -1745,9 +1810,18 @@ async function uploadFotoHandover(req, res) {
 async function uploadFotoDiagnosis(req, res) {
     try {
         const id = Number(req.params.id);
+        if (!Number.isInteger(id) || id < 1) {
+            return res.status(400).json({ message: "ID tiket tidak valid" });
+        }
         const tiket = await prisma.tiketServis.findUnique({ where: { id }, include: { diagnosis: true } });
         if (!tiket) {
             return res.status(404).json({ message: "Tiket tidak ditemukan" });
+        }
+        if (!hasPermission(req.authorization, "tickets.view_all") && tiket.teknisi_id !== req.user.id) {
+            return res.status(403).json({ message: "Anda tidak memiliki akses untuk mengubah foto diagnosis tiket ini" });
+        }
+        if (["diambil", "dibatalkan"].includes(tiket.status)) {
+            return res.status(400).json({ message: "Foto diagnosis tidak dapat diubah karena tiket sudah ditutup" });
         }
 
         let newUrls = [];
@@ -1849,24 +1923,33 @@ async function revisiAcc(req, res) {
 
         const alasanBersih = alasan_revisi.trim();
 
-        // 5. Eksekusi pengembalian tiket ke status menunggu_persetujuan
-        const updatedTiket = await prisma.tiketServis.update({
-            where: { id },
+        // 5. Eksekusi pengembalian tiket ke status menunggu_persetujuan secara atomik
+        const claimed = await prisma.tiketServis.updateMany({
+            where: { id, status: "selesai", is_revisi_acc: false },
             data: {
                 status: "menunggu_persetujuan",
                 is_revisi_acc: true,
-                jml_revisi_acc: (tiket.jml_revisi_acc || 0) + 1,
+                jml_revisi_acc: { increment: 1 },
                 alasan_revisi_acc: alasanBersih,
                 tgl_revisi_acc: new Date(),
-                completed_at: null, // Reset selesai
-                disetujui_at: null, // Reset approval awal agar SLA servis dihitung ulang jika disetujui kembali
+                completed_at: null,
+                disetujui_at: null,
                 last_reminder_sent: 0
-            },
+            }
+        });
+        if (claimed.count === 0) {
+            return res.status(409).json({
+                message: "Revisi ACC gagal: status tiket telah berubah atau kuota revisi sudah digunakan."
+            });
+        }
+        const canViewInvoices = hasPermission(req.authorization, "invoices.view");
+        const updatedTiket = await prisma.tiketServis.findUnique({
+            where: { id },
             include: {
                 perangkat: { include: { customer: true } },
                 teknisi: { select: { id: true, nama: true, foto_profile: true, spesialisasi: true } },
                 diagnosis: true,
-                invoice: true
+                invoice: canViewInvoices
             }
         });
 

@@ -91,7 +91,7 @@ export default function ManageCustomerBadgesModal({
 
     const modalContent = (
         <div 
-            className="modal-shell z-50 overflow-x-hidden whitespace-normal"
+            className="modal-shell z-[110] overflow-x-hidden whitespace-normal"
             onClick={(e) => {
                 e.stopPropagation();
             }}

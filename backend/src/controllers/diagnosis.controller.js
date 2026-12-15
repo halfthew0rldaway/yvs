@@ -184,13 +184,34 @@ async function update(req, res) {
 // Mengambil diagnosis berdasarkan tiket ID
 async function getByTiketId(req, res) {
     try {
+        const tiketId = Number(req.params.id);
+        if (!Number.isInteger(tiketId) || tiketId < 1) {
+            return res.status(400).json({ message: "ID tiket tidak valid" });
+        }
+
         const diagnosis = await prisma.diagnosis.findUnique({
-            where: { tiket_id: Number(req.params.id) },
-            include: { tiket: true },
+            where: { tiket_id: tiketId },
+            include: {
+                tiket: {
+                    select: {
+                        id: true,
+                        nomor_tiket: true,
+                        status: true,
+                        teknisi_id: true,
+                        keluhan: true,
+                        created_at: true,
+                        updated_at: true
+                    }
+                }
+            },
         });
 
         if (!diagnosis) {
             return res.status(404).json({ message: "Diagnosis tidak ditemukan" });
+        }
+
+        if (!hasPermission(req.authorization, "tickets.view_all") && diagnosis.tiket?.teknisi_id !== req.user.id) {
+            return res.status(403).json({ message: "Anda tidak memiliki akses ke diagnosis tiket ini" });
         }
 
         return res.json(diagnosis);

@@ -166,7 +166,7 @@ async function track(req, res) {
                         metode_pembayaran: t.invoice.metode_pembayaran || "Tunai",
                         ttd_customer: t.invoice.ttd_customer,
                         ttd_customer_at: t.invoice.ttd_customer_at,
-                        ttd_customer_nama: t.invoice.ttd_customer_nama,
+                        ttd_customer_nama: t.invoice.ttd_customer_nama ? maskName(t.invoice.ttd_customer_nama) : null,
                         ttd_admin: t.invoice.ttd_admin,
                         ttd_admin_at: t.invoice.ttd_admin_at,
                         ttd_admin_nama: t.invoice.ttd_admin_nama,
@@ -353,7 +353,13 @@ async function respondDiagnosisApproval(req, res) {
             return res.json({
                 message: "Terima kasih! Persetujuan Anda telah diterima. Teknisi kami akan segera memproses perbaikan unit Anda.",
                 status: "disetujui",
-                tiket: updated
+                tiket: {
+                    id: updated.id,
+                    nomor_tiket: updated.nomor_tiket,
+                    status: updated.status,
+                    disetujui_at: updated.disetujui_at,
+                    target_selesai_at: updated.target_selesai_at
+                }
             });
         } else {
             // Reject / Batal
@@ -394,7 +400,13 @@ async function respondDiagnosisApproval(req, res) {
             return res.json({
                 message: "Pembatalan perbaikan telah dicatat. Anda dapat mengambil kembali unit Anda di toko kami.",
                 status: "dibatalkan",
-                tiket: updated
+                tiket: {
+                    id: updated.id,
+                    nomor_tiket: updated.nomor_tiket,
+                    status: updated.status,
+                    alasan_batal: updated.alasan_batal,
+                    catatan_batal: updated.catatan_batal
+                }
             });
         }
     } catch (error) {

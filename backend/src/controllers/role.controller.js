@@ -61,6 +61,11 @@ async function create(req, res) {
         if (!name || !slug) return res.status(400).json({ message: "Nama peran wajib diisi" });
         const normalizedCodes = normalizePermissionCodes(permissionCodes);
         if (!normalizedCodes) return res.status(400).json({ message: "permissionCodes harus berupa array" });
+        const reservedSet = new Set(RESERVED_ROLE_PERMISSIONS);
+        const forbiddenCodes = normalizedCodes.filter(code => reservedSet.has(code));
+        if (forbiddenCodes.length) {
+            return res.status(400).json({ message: `Permission khusus Super Admin tidak dapat diberikan ke peran biasa: ${forbiddenCodes.join(", ")}` });
+        }
         if (icon !== undefined && !ALLOWED_ICONS.has(icon)) return res.status(400).json({ message: "Ikon peran tidak valid" });
         const existing = await prisma.role.findFirst({ where: { OR: [{ slug }, { name: { equals: cleanName } }] } });
         if (existing) return res.status(409).json({ message: `Peran “${existing.name}” sudah ada. Gunakan nama yang berbeda.` });
@@ -90,6 +95,13 @@ async function update(req, res) {
         const { name, description, permissionCodes, icon } = req.body;
         const normalizedCodes = permissionCodes === undefined ? undefined : normalizePermissionCodes(permissionCodes);
         if (normalizedCodes === null) return res.status(400).json({ message: "permissionCodes harus berupa array" });
+        if (normalizedCodes !== undefined) {
+            const reservedSet = new Set(RESERVED_ROLE_PERMISSIONS);
+            const forbiddenCodes = normalizedCodes.filter(code => reservedSet.has(code));
+            if (forbiddenCodes.length) {
+                return res.status(400).json({ message: `Permission khusus Super Admin tidak dapat diberikan ke peran biasa: ${forbiddenCodes.join(", ")}` });
+            }
+        }
         if (icon !== undefined && !ALLOWED_ICONS.has(icon)) return res.status(400).json({ message: "Ikon peran tidak valid" });
         const cleanName = name === undefined ? role.name : normalizeName(name);
         if (!cleanName) return res.status(400).json({ message: "Nama peran wajib diisi" });

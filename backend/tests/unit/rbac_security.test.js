@@ -101,9 +101,11 @@ describe("RBAC security boundary regression", () => {
     test("assign grant can delegate an unclaimed ticket without view_all", async () => {
         const originalFind = prisma.tiketServis.findUnique;
         const originalUpdate = prisma.tiketServis.update;
+        const originalUserFind = prisma.user.findUnique;
         const ticket = { id: 17, nomor_tiket: "T-17", status: "diterima", teknisi_id: null, created_at: new Date() };
         let updatedAssignee = null;
         prisma.tiketServis.findUnique = async () => ticket;
+        prisma.user.findUnique = async ({ where }) => ({ id: where.id, is_active: true });
         prisma.tiketServis.update = async ({ data }) => {
             updatedAssignee = data.teknisi_id;
             return { ...ticket, ...data };
@@ -118,6 +120,7 @@ describe("RBAC security boundary regression", () => {
         } finally {
             prisma.tiketServis.findUnique = originalFind;
             prisma.tiketServis.update = originalUpdate;
+            prisma.user.findUnique = originalUserFind;
         }
     });
 });

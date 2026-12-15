@@ -1,6 +1,30 @@
 const prisma = require("../config/database");
 const { broadcast } = require("../utils/sse");
 const { normalizeSerialNumber, normalizePhone, normalizeCourier, normalizeText } = require("../utils/normalize");
+const { hasPermission } = require("../services/authorization.service");
+
+function stripRmaHpp(rma, req) {
+    if (!rma || req?.authorization?.is_super_admin || hasPermission(req?.authorization, "inventory.manage")) {
+        return rma;
+    }
+    const cleanPart = (p) => {
+        if (!p || typeof p !== "object") return p;
+        const { harga_beli, ...rest } = p;
+        return rest;
+    };
+    return {
+        ...rma,
+        sparepart: cleanPart(rma.sparepart),
+        tiket: rma.tiket
+            ? {
+                  ...rma.tiket,
+                  penggunaan_sparepart: Array.isArray(rma.tiket.penggunaan_sparepart)
+                      ? rma.tiket.penggunaan_sparepart.map((u) => ({ ...u, sparepart: cleanPart(u.sparepart) }))
+                      : rma.tiket.penggunaan_sparepart
+              }
+            : rma.tiket
+    };
+}
 
 // Mengambil seluruh klaim RMA garansi distributor
 async function getAll(req, res) {
@@ -54,7 +78,7 @@ async function getAll(req, res) {
             orderBy: { created_at: "desc" }
         });
 
-        res.json(rmaList);
+        res.json(rmaList.map((r) => stripRmaHpp(r, req)));
     } catch (err) {
         console.error("Gagal mengambil data klaim RMA:", err);
         res.status(500).json({ message: "Gagal mengambil data klaim RMA" });
@@ -98,9 +122,12 @@ async function getStats(req, res) {
 // Ambil detail RMA spesifik
 async function getById(req, res) {
     try {
-        const { id } = req.params;
+        const rmaId = parseInt(req.params.id, 10);
+        if (Number.isNaN(rmaId) || rmaId < 1) {
+            return res.status(400).json({ message: "ID RMA tidak valid" });
+        }
         const rma = await prisma.supplierRma.findUnique({
-            where: { id: parseInt(id) },
+            where: { id: rmaId },
             include: {
                 sparepart: { include: { brand: true, supplier: true } },
                 supplier: true,
@@ -118,7 +145,7 @@ async function getById(req, res) {
             return res.status(404).json({ message: "Data klaim RMA tidak ditemukan" });
         }
 
-        res.json(rma);
+        res.json(stripRmaHpp(rma, req));
     } catch (err) {
         console.error("Gagal mengambil detail RMA:", err);
         res.status(500).json({ message: "Gagal mengambil detail RMA" });
@@ -138,6 +165,7 @@ async function create(req, res) {
             supplier_nama,
             nomor_faktur,
             serial_number_lama,
+            serial_number_baru,
             kebijakan_garansi,
             tgl_pembelian_distri,
             tgl_penjualan_customer,
@@ -185,11 +213,11 @@ async function create(req, res) {
                 if (!resolvedCustomer && ticket.perangkat?.customer?.nama) {
                     resolvedCustomer = ticket.perangkat.customer.nama;
                 }
-                if (!resolvedKontak && ticket.perangkat?.customer?.no_hp) {
-                    resolvedKontak = ticket.perangkat.customer.no_hp;
+                if (!resolvedKontak && ticket.perangkat?.customer?.nomor_telepon) {
+                    resolvedKontak = ticket.perangkat.customer.nomor_telepon;
                 }
                 if (!resolvedPerangkat && ticket.perangkat) {
-                    resolvedPerangkat = `${ticket.perangkat.tipe || 'Unit'} ${ticket.perangkat.model || ''}`.trim();
+                    resolvedPerangkat = `${ticket.perangkat.merek || ticket.perangkat.jenis_perangkat || 'Unit'} ${ticket.perangkat.model || ''}`.trim();
                 }
                 if (!resolvedTglJual) {
                     resolvedTglJual = ticket.created_at;
@@ -219,10 +247,15 @@ async function create(req, res) {
         const resolvedTipeSumber = tipe_sumber || (tiket_id ? "tiket_user" : "stok_toko");
         const rma = await prisma.$transaction(async (tx) => {
             if (resolvedTipeSumber === "stok_toko") {
-                await tx.sparepart.updateMany({
+                const deducted = await tx.sparepart.updateMany({
                     where: { id: sparepart.id, stok: { gte: qtyKlaim } },
                     data: { stok: { decrement: qtyKlaim } }
                 });
+                if (deducted.count === 0) {
+                    const err = new Error(`Stok sparepart tidak mencukupi untuk klaim RMA (butuh ${qtyKlaim})`);
+                    err.statusCode = 400;
+                    throw err;
+                }
             }
 
             return await tx.supplierRma.create({
@@ -334,86 +367,90 @@ async function update(req, res) {
             restock_otomatis
         } = req.body;
 
-        const rma = await prisma.supplierRma.findUnique({
-            where: { id: parseInt(id) },
+        const rmaId = parseInt(id, 10);
+        if (Number.isNaN(rmaId) || rmaId < 1) {
+            return res.status(400).json({ message: "ID RMA tidak valid" });
+        }
+
+        const existingRma = await prisma.supplierRma.findUnique({
+            where: { id: rmaId },
             include: { sparepart: true }
         });
 
-        if (!rma) {
+        if (!existingRma) {
             return res.status(404).json({ message: "Data klaim RMA tidak ditemukan" });
         }
 
         const isFinishing = ["disetujui_ganti", "disetujui_refund", "ditolak"].includes(status);
-        const tgl_selesai = isFinishing ? (rma.tgl_selesai || new Date()) : null;
+        const tgl_selesai = isFinishing ? (existingRma.tgl_selesai || new Date()) : null;
 
-        // Jika disetujui ganti unit baru dan restock_otomatis dicentang, tambahkan stok & buat audit log
-        let updateStokPromise = null;
-        let createRestockLogPromise = null;
+        const updated = await prisma.$transaction(async (tx) => {
+            let shouldRestock = false;
+            if (status === "disetujui_ganti" && restock_otomatis) {
+                const claimed = await tx.supplierRma.updateMany({
+                    where: { id: rmaId, status: { not: "disetujui_ganti" } },
+                    data: { status: "disetujui_ganti", tgl_selesai }
+                });
+                shouldRestock = claimed.count > 0;
+            }
 
-        if (status === "disetujui_ganti" && rma.status !== "disetujui_ganti" && restock_otomatis) {
-            updateStokPromise = prisma.sparepart.update({
-                where: { id: rma.sparepart_id },
+            const updatedRma = await tx.supplierRma.update({
+                where: { id: rmaId },
                 data: {
-                    stok: { increment: rma.jumlah }
-                }
-            });
-
-            createRestockLogPromise = prisma.restockLog.create({
-                data: {
-                    sparepart_id: rma.sparepart_id,
-                    supplier_nama: supplier_nama || rma.supplier_nama,
-                    jumlah_masuk: rma.jumlah,
-                    harga_beli_pcs: rma.sparepart?.harga_beli || 0,
-                    nomor_faktur: rma.nomor_rma,
-                    catatan: `Penggantian garansi distributor (Klaim RMA: ${rma.nomor_rma}${serial_number_baru ? ` | SN Baru: ${serial_number_baru}` : ''})`,
-                    user_id: req.user.id,
-                    user_nama: req.user.nama
-                }
-            });
-        }
-
-        const updateRmaPromise = prisma.supplierRma.update({
-            where: { id: parseInt(id) },
-            data: {
-                ...(supplier_nama && { supplier_nama: supplier_nama.trim() }),
-                nomor_faktur: nomor_faktur !== undefined ? nomor_faktur : undefined,
-                serial_number_lama: serial_number_lama !== undefined ? serial_number_lama : undefined,
-                serial_number_baru: serial_number_baru !== undefined ? serial_number_baru : undefined,
-                kebijakan_garansi: kebijakan_garansi !== undefined ? kebijakan_garansi : undefined,
-                tgl_pembelian_distri: tgl_pembelian_distri !== undefined ? (tgl_pembelian_distri ? new Date(tgl_pembelian_distri) : null) : undefined,
-                tgl_penjualan_customer: tgl_penjualan_customer !== undefined ? (tgl_penjualan_customer ? new Date(tgl_penjualan_customer) : null) : undefined,
-                kondisi_fisik_valid: kondisi_fisik_valid !== undefined ? Boolean(kondisi_fisik_valid) : undefined,
-                bantuan_klaim_toko: bantuan_klaim_toko !== undefined ? Boolean(bantuan_klaim_toko) : undefined,
-                biaya_ongkir_ditanggung: biaya_ongkir_ditanggung !== undefined ? biaya_ongkir_ditanggung : undefined,
-                customer_nama: customer_nama !== undefined ? customer_nama : undefined,
-                customer_kontak: customer_kontak !== undefined ? customer_kontak : undefined,
-                perangkat_nama: perangkat_nama !== undefined ? perangkat_nama : undefined,
-                jumlah: jumlah ? parseInt(jumlah) : undefined,
-                alasan_rusak: alasan_rusak !== undefined ? alasan_rusak : undefined,
-                status: status !== undefined ? status : undefined,
-                resi_pengiriman: resi_pengiriman !== undefined ? resi_pengiriman : undefined,
-                kurir_pengiriman: kurir_pengiriman !== undefined ? kurir_pengiriman : undefined,
-                ongkir: ongkir !== undefined ? parseFloat(ongkir) : undefined,
-                solusi_distributor: solusi_distributor !== undefined ? solusi_distributor : undefined,
-                catatan_distributor: catatan_distributor !== undefined ? catatan_distributor : undefined,
-                tgl_selesai
-            },
-            include: {
-                sparepart: { include: { brand: true } },
-                tiket: {
-                    include: {
-                        perangkat: { include: { customer: true } }
+                    ...(supplier_nama && { supplier_nama: supplier_nama.trim() }),
+                    nomor_faktur: nomor_faktur !== undefined ? nomor_faktur : undefined,
+                    serial_number_lama: serial_number_lama !== undefined ? serial_number_lama : undefined,
+                    serial_number_baru: serial_number_baru !== undefined ? serial_number_baru : undefined,
+                    kebijakan_garansi: kebijakan_garansi !== undefined ? kebijakan_garansi : undefined,
+                    tgl_pembelian_distri: tgl_pembelian_distri !== undefined ? (tgl_pembelian_distri ? new Date(tgl_pembelian_distri) : null) : undefined,
+                    tgl_penjualan_customer: tgl_penjualan_customer !== undefined ? (tgl_penjualan_customer ? new Date(tgl_penjualan_customer) : null) : undefined,
+                    kondisi_fisik_valid: kondisi_fisik_valid !== undefined ? Boolean(kondisi_fisik_valid) : undefined,
+                    bantuan_klaim_toko: bantuan_klaim_toko !== undefined ? Boolean(bantuan_klaim_toko) : undefined,
+                    biaya_ongkir_ditanggung: biaya_ongkir_ditanggung !== undefined ? biaya_ongkir_ditanggung : undefined,
+                    customer_nama: customer_nama !== undefined ? customer_nama : undefined,
+                    customer_kontak: customer_kontak !== undefined ? customer_kontak : undefined,
+                    perangkat_nama: perangkat_nama !== undefined ? perangkat_nama : undefined,
+                    jumlah: jumlah ? parseInt(jumlah) : undefined,
+                    alasan_rusak: alasan_rusak !== undefined ? alasan_rusak : undefined,
+                    status: status !== undefined ? status : undefined,
+                    resi_pengiriman: resi_pengiriman !== undefined ? resi_pengiriman : undefined,
+                    kurir_pengiriman: kurir_pengiriman !== undefined ? kurir_pengiriman : undefined,
+                    ongkir: ongkir !== undefined ? parseFloat(ongkir) : undefined,
+                    solusi_distributor: solusi_distributor !== undefined ? solusi_distributor : undefined,
+                    catatan_distributor: catatan_distributor !== undefined ? catatan_distributor : undefined,
+                    tgl_selesai
+                },
+                include: {
+                    sparepart: { include: { brand: true } },
+                    tiket: {
+                        include: {
+                            perangkat: { include: { customer: true } }
+                        }
                     }
                 }
+            });
+
+            if (shouldRestock) {
+                await tx.sparepart.update({
+                    where: { id: existingRma.sparepart_id },
+                    data: { stok: { increment: existingRma.jumlah } }
+                });
+                await tx.restockLog.create({
+                    data: {
+                        sparepart_id: existingRma.sparepart_id,
+                        supplier_nama: supplier_nama || existingRma.supplier_nama,
+                        jumlah_masuk: existingRma.jumlah,
+                        harga_beli_pcs: existingRma.sparepart?.harga_beli || 0,
+                        nomor_faktur: existingRma.nomor_rma,
+                        catatan: `Penggantian garansi distributor (Klaim RMA: ${existingRma.nomor_rma}${serial_number_baru ? ` | SN Baru: ${serial_number_baru}` : ''})`,
+                        user_id: req.user.id,
+                        user_nama: req.user.nama
+                    }
+                });
             }
+
+            return updatedRma;
         });
-
-        const txPromises = [updateRmaPromise];
-        if (updateStokPromise) txPromises.push(updateStokPromise);
-        if (createRestockLogPromise) txPromises.push(createRestockLogPromise);
-
-        const results = await prisma.$transaction(txPromises);
-        const updated = results[0];
 
         // Audit Log
         await prisma.activityLog.create({
@@ -421,11 +458,11 @@ async function update(req, res) {
                 user_id: req.user.id,
                 user_nama: req.user.nama,
                 action: "Update Klaim RMA Distributor",
-                entity: `No: ${rma.nomor_rma} | Status Baru: ${status || rma.status} | Solusi: ${solusi_distributor || "-"} | SN Pengganti: ${serial_number_baru || "-"}`
+                entity: `No: ${existingRma.nomor_rma} | Status Baru: ${status || existingRma.status} | Solusi: ${solusi_distributor || "-"} | SN Pengganti: ${serial_number_baru || "-"}`
             }
         });
 
-        res.json(updated);
+        res.json(stripRmaHpp(updated, req));
     } catch (err) {
         console.error("Gagal memperbarui klaim RMA:", err);
         res.status(500).json({ message: "Gagal memperbarui klaim RMA" });
@@ -435,34 +472,57 @@ async function update(req, res) {
 // Hapus klaim RMA jika masih draft/diajukan
 async function remove(req, res) {
     try {
-        const { id } = req.params;
-        const rma = await prisma.supplierRma.findUnique({
-            where: { id: parseInt(id) }
-        });
-
-        if (!rma) {
-            return res.status(404).json({ message: "Data klaim RMA tidak ditemukan" });
+        const rmaId = parseInt(req.params.id, 10);
+        if (Number.isNaN(rmaId) || rmaId < 1) {
+            return res.status(400).json({ message: "ID RMA tidak valid" });
         }
 
-        if (rma.status !== "diajukan") {
-            return res.status(400).json({
-                message: "Hanya klaim RMA berstatus 'diajukan' yang dapat dibatalkan/dihapus."
+        const deletedRma = await prisma.$transaction(async (tx) => {
+            const rma = await tx.supplierRma.findUnique({ where: { id: rmaId } });
+            if (!rma) {
+                const err = new Error("Data klaim RMA tidak ditemukan");
+                err.statusCode = 404;
+                throw err;
+            }
+            if (rma.status !== "diajukan") {
+                const err = new Error("Hanya klaim RMA berstatus 'diajukan' yang dapat dibatalkan/dihapus.");
+                err.statusCode = 400;
+                throw err;
+            }
+
+            const removed = await tx.supplierRma.deleteMany({
+                where: { id: rmaId, status: "diajukan" }
             });
-        }
+            if (removed.count === 0) {
+                const err = new Error("Klaim RMA tidak dapat dihapus karena statusnya telah berubah.");
+                err.statusCode = 409;
+                throw err;
+            }
 
-        await prisma.supplierRma.delete({ where: { id: parseInt(id) } });
+            if (rma.tipe_sumber === "stok_toko" && rma.sparepart_id && rma.jumlah > 0) {
+                await tx.sparepart.update({
+                    where: { id: rma.sparepart_id },
+                    data: { stok: { increment: rma.jumlah } }
+                });
+            }
+
+            return rma;
+        });
 
         await prisma.activityLog.create({
             data: {
                 user_id: req.user.id,
                 user_nama: req.user.nama,
                 action: "Hapus Klaim RMA",
-                entity: `No: ${rma.nomor_rma}`
+                entity: `No: ${deletedRma.nomor_rma}`
             }
         });
 
         res.json({ message: "Klaim RMA berhasil dihapus" });
     } catch (err) {
+        if (err.statusCode) {
+            return res.status(err.statusCode).json({ message: err.message });
+        }
         console.error("Gagal menghapus klaim RMA:", err);
         res.status(500).json({ message: "Gagal menghapus klaim RMA" });
     }

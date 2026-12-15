@@ -22,7 +22,7 @@ function validateRequestedCustomerBadges(customerWithHistory, requestedBadges) {
         (p.tiket_servis || []).forEach(t => {
             if (t) {
                 allTikets.push(t);
-                if (t.invoice?.total_biaya) {
+                if (t.status !== "dibatalkan" && t.invoice?.total_biaya) {
                     totalBelanja += Number(t.invoice.total_biaya) || 0;
                 }
             }
@@ -262,7 +262,7 @@ async function getById(req, res) {
                     perangkat_sn: p.serial_number,
                     jenis_perangkat: p.jenis_perangkat
                 });
-                if (t.invoice?.total_biaya) {
+                if (t.status !== "dibatalkan" && t.invoice?.total_biaya) {
                     totalBelanja += t.invoice.total_biaya;
                 }
             });
@@ -302,9 +302,9 @@ async function create(req, res) {
             return res.status(400).json({ message: "Nama dan nomor telepon wajib diisi" });
         }
 
-        // Cek proteksi duplikasi: apakah nomor telepon sudah terdaftar
+        // Cek proteksi duplikasi: apakah nomor telepon sudah terdaftar (hanya customer aktif)
         const existing = await prisma.customer.findFirst({
-            where: { nomor_telepon: cleanPhone },
+            where: { nomor_telepon: cleanPhone, is_active: true },
             include: { perangkat: true }
         });
 

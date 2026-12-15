@@ -114,7 +114,7 @@ async function accept(req, res) {
             if (!row.nama || !row.nomor_telepon || !row.alamat || !row.merek || !row.model || !row.keluhan) {
                 throw Object.assign(new Error("Data pendaftaran tidak lengkap"), { status: 400 });
             }
-            let customer = await tx.customer.findFirst({ where: { nomor_telepon: row.nomor_telepon } });
+            let customer = await tx.customer.findFirst({ where: { nomor_telepon: row.nomor_telepon, is_active: true } });
             if (!customer) {
                 customer = await tx.customer.create({
                     data: { nama: row.nama, nomor_telepon: row.nomor_telepon, alamat: row.alamat }

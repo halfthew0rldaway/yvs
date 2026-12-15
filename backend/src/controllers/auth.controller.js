@@ -10,6 +10,26 @@ const { getAuthorization } = require("../services/authorization.service");
 const { isStaging, isPublicDemoPassword, allowsStagingDemoLogin, stagingSessionClaims } = require("../utils/stagingAccess");
 const { normalizeSpecialties } = require("../utils/technicianSpecialties");
 
+const AVATARS_DIR = path.resolve(__dirname, "../../uploads/avatars");
+
+function isSafeAvatarPath(val) {
+    if (val === null || val === "") return true;
+    if (typeof val !== "string" || !val.startsWith("/uploads/avatars/")) return false;
+    const filename = val.slice("/uploads/avatars/".length);
+    if (!filename || filename.includes("/") || filename.includes("\\") || filename.includes("..")) return false;
+    const resolved = path.resolve(AVATARS_DIR, filename);
+    return resolved.startsWith(AVATARS_DIR + path.sep);
+}
+
+function safeUnlinkAvatar(fotoProfile) {
+    if (!fotoProfile || !isSafeAvatarPath(fotoProfile)) return;
+    const filename = fotoProfile.slice("/uploads/avatars/".length);
+    const oldFilePath = path.resolve(AVATARS_DIR, filename);
+    if (oldFilePath.startsWith(AVATARS_DIR + path.sep) && fs.existsSync(oldFilePath)) {
+        try { fs.unlinkSync(oldFilePath); } catch (_) {}
+    }
+}
+
 async function serializeAuthUser(user) {
     const authorization = await getAuthorization(user.id);
     return {
@@ -122,7 +142,7 @@ async function login(req, res) {
         const resolvedUsername = user.username || (user.email ? user.email.split("@")[0] : `user${user.id}`);
 
         const token = jwt.sign(
-            { id: user.id, nama: user.nama, username: resolvedUsername, email: user.email, role: user.role, ...stagingSessionClaims(demoSession) },
+            { id: user.id, nama: user.nama, username: resolvedUsername, email: user.email, role: user.role, auth_version: user.auth_version ?? 0, ...stagingSessionClaims(demoSession) },
             process.env.JWT_SECRET,
             { expiresIn }
         );
@@ -152,7 +172,7 @@ async function refreshSession(req, res) {
     try {
         const user = await prisma.user.findUnique({
             where: { id: req.user.id },
-            select: { id: true, nama: true, username: true, email: true, role: true, foto_profile: true },
+            select: { id: true, nama: true, username: true, email: true, role: true, foto_profile: true, auth_version: true },
         });
 
         if (!user) {
@@ -164,7 +184,7 @@ async function refreshSession(req, res) {
         const resolvedUsername = user.username || (user.email ? user.email.split("@")[0] : `user${user.id}`);
 
         const token = jwt.sign(
-            { id: user.id, nama: user.nama, username: resolvedUsername, email: user.email, role: user.role, ...stagingSessionClaims(req.user.stagingDemoSession === true) },
+            { id: user.id, nama: user.nama, username: resolvedUsername, email: user.email, role: user.role, auth_version: user.auth_version ?? 0, ...stagingSessionClaims(req.user.stagingDemoSession === true) },
             process.env.JWT_SECRET,
             { expiresIn }
         );
@@ -240,7 +260,12 @@ async function updateProfile(req, res) {
         }
 
         if (nama) dataToUpdate.nama = normalizeName(nama);
-        if (foto_profile !== undefined) dataToUpdate.foto_profile = foto_profile;
+        if (foto_profile !== undefined) {
+            if (!isSafeAvatarPath(foto_profile)) {
+                return res.status(400).json({ message: "Path foto profil tidak valid" });
+            }
+            dataToUpdate.foto_profile = foto_profile || null;
+        }
 
         // Ubah password jika form diisi
         if (newPassword && !currentPassword) {
@@ -258,6 +283,7 @@ async function updateProfile(req, res) {
             if (newPassword.length < 6) return res.status(400).json({ message: "Password baru minimal 6 karakter" });
             
             dataToUpdate.password = await bcrypt.hash(newPassword, 10);
+            dataToUpdate.auth_version = { increment: 1 };
         }
 
         const updatedUser = await prisma.user.update({
@@ -291,12 +317,7 @@ async function uploadProfilePhoto(req, res) {
         if (!user) return res.status(404).json({ message: "User tidak ditemukan" });
 
         // Hapus avatar lama jika ada dan file berada di local uploads/avatars/
-        if (user.foto_profile && user.foto_profile.startsWith("/uploads/avatars/")) {
-            const oldFilePath = path.join(__dirname, "../../", user.foto_profile);
-            if (fs.existsSync(oldFilePath)) {
-                try { fs.unlinkSync(oldFilePath); } catch (_) {}
-            }
-        }
+        safeUnlinkAvatar(user.foto_profile);
 
         const newAvatarUrl = `/uploads/avatars/${req.file.filename}`;
 
@@ -330,12 +351,7 @@ async function removeProfilePhoto(req, res) {
         const user = await prisma.user.findUnique({ where: { id: userId } });
         if (!user) return res.status(404).json({ message: "User tidak ditemukan" });
 
-        if (user.foto_profile && user.foto_profile.startsWith("/uploads/avatars/")) {
-            const oldFilePath = path.join(__dirname, "../../", user.foto_profile);
-            if (fs.existsSync(oldFilePath)) {
-                try { fs.unlinkSync(oldFilePath); } catch (_) {}
-            }
-        }
+        safeUnlinkAvatar(user.foto_profile);
 
         const updatedUser = await prisma.user.update({
             where: { id: userId },

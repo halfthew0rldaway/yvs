@@ -350,8 +350,20 @@ export default function InvoiceList() {
                                 ? "Tidak ada invoice yang sesuai dengan rentang tanggal atau kata kunci pencarian."
                                 : "Belum ada transaksi invoice yang tercatat di sistem bengkel."
                         }
-                        actionLabel={searchQuery || startDate || endDate ? "Reset Filter" : "Buat Invoice Pertama"}
-                        onAction={searchQuery || startDate || endDate ? handleResetFilter : () => navigate("/invoice/tambah")}
+                        actionLabel={
+                            searchQuery || startDate || endDate
+                                ? "Reset Filter"
+                                : canManage
+                                    ? "Buat Invoice Pertama"
+                                    : undefined
+                        }
+                        onAction={
+                            searchQuery || startDate || endDate
+                                ? handleResetFilter
+                                : canManage
+                                    ? () => navigate("/invoice/tambah")
+                                    : undefined
+                        }
                     />
                 ) : (
                     <>

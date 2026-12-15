@@ -89,8 +89,11 @@ export default function UserList() {
     const [uploadingUserPhoto, setUploadingUserPhoto] = useState(false);
 
     useEffect(() => {
-        fetchData();
-    }, [currentPage, pageSize, roleFilter, specialtyFilter]);
+        const timer = setTimeout(() => {
+            fetchData(searchTerm, currentPage);
+        }, searchTerm ? 300 : 0);
+        return () => clearTimeout(timer);
+    }, [currentPage, pageSize, roleFilter, specialtyFilter, searchTerm]);
 
     async function fetchData(targetSearch = searchTerm, page = currentPage) {
         setLoading(true);
@@ -437,14 +440,17 @@ export default function UserList() {
                                 type="text"
                                 placeholder="Cari nama atau email..."
                                 value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
+                                onChange={(e) => {
+                                    setSearchTerm(e.target.value);
+                                    setCurrentPage(1);
+                                }}
                                 className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                             />
                         </div>
 
                         <div className="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto overflow-x-auto no-scrollbar py-0.5">
                             <button
-                                onClick={() => setRoleFilter("")}
+                                onClick={() => { setRoleFilter(""); setCurrentPage(1); }}
                                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors shrink-0 whitespace-nowrap cursor-pointer ${
                                     !roleFilter ? "bg-blue-600 text-white border-blue-600 shadow-xs" : "bg-white text-slate-600 border-slate-200"
                                 }`}
@@ -1154,7 +1160,7 @@ export default function UserList() {
 
             {/* RESET PASSWORD MODAL */}
             {isResetModalOpen && (
-                <div className="modal-shell z-50 bg-slate-900/40 backdrop-blur-sm">
+                <div className="modal-shell bg-slate-900/40 backdrop-blur-sm">
                     <div className="modal-panel max-w-sm border-slate-200">
                         <div className="modal-grabber" />
                         <div className="modal-body-tight">

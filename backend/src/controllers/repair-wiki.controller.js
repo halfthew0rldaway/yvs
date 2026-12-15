@@ -303,6 +303,9 @@ async function create(req, res) {
 async function createFromTicket(req, res) {
     try {
         const tiketId = Number(req.params.tiketId);
+        if (!Number.isInteger(tiketId) || tiketId < 1) {
+            return res.status(400).json({ message: "ID tiket tidak valid" });
+        }
         const { judul, tingkat_kesulitan, komponen_terkait } = req.body;
 
         const tiket = await prisma.tiketServis.findUnique({
@@ -316,6 +319,10 @@ async function createFromTicket(req, res) {
 
         if (!tiket) {
             return res.status(404).json({ message: "Tiket servis tidak ditemukan" });
+        }
+
+        if (!hasPermission(req.authorization, "tickets.view_all") && tiket.teknisi_id !== req.user.id) {
+            return res.status(403).json({ message: "Anda hanya dapat menyalin solusi dari tiket yang ditugaskan kepada Anda" });
         }
 
         if (!tiket.diagnosis && (!tiket.log_perbaikan || tiket.log_perbaikan.length === 0)) {

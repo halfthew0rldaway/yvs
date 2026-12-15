@@ -403,7 +403,13 @@ export default function RmaList() {
                                 ? "Tidak ada klaim RMA yang cocok dengan filter atau kata kunci pencarian Anda."
                                 : "Tidak ada suku cadang cacat/rusak yang sedang diajukan retur ke distributor."
                         }
-                        actionLabel={statusFilter !== "all" || sumberFilter !== "all" || searchQuery ? "Reset Filter" : "Ajukan Klaim RMA Baru"}
+                        actionLabel={
+                            statusFilter !== "all" || sumberFilter !== "all" || searchQuery
+                                ? "Reset Filter"
+                                : isAdmin
+                                    ? "Ajukan Klaim RMA Baru"
+                                    : undefined
+                        }
                         onAction={
                             statusFilter !== "all" || sumberFilter !== "all" || searchQuery
                                 ? () => {
@@ -412,7 +418,9 @@ export default function RmaList() {
                                       setSearchQuery("");
                                       setCurrentPage(1);
                                   }
-                                : () => navigate("/rma/tambah")
+                                : isAdmin
+                                    ? () => navigate("/rma/tambah")
+                                    : undefined
                         }
                     />
                 ) : (

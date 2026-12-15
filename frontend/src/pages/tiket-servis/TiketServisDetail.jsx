@@ -210,9 +210,9 @@ function TicketStageStepperCompact({ status, tiket }) {
             </div>
             <div className="flex items-start justify-between relative px-2 sm:px-6 pt-2 pb-1">
                 {/* Connecting Line Track */}
-                <div className="absolute left-6 right-6 sm:left-12 sm:right-12 top-5 sm:top-5.5 h-1 bg-slate-100 rounded-full z-0"></div>
+                <div className="absolute left-6 right-6 sm:left-12 sm:right-12 top-5 sm:top-6 h-1 bg-slate-100 rounded-full z-0"></div>
                 <div 
-                    className="absolute left-6 sm:left-12 top-5 sm:top-5.5 h-1 bg-gradient-to-r from-blue-500 via-indigo-500 to-emerald-500 rounded-full z-0 transition-all duration-500 ease-out"
+                    className="absolute left-6 sm:left-12 top-5 sm:top-6 h-1 bg-gradient-to-r from-blue-500 via-indigo-500 to-emerald-500 rounded-full z-0 transition-all duration-500 ease-out"
                     style={{ width: `calc(${(currentIdx / (stages.length - 1)) * 100}% - 1.5rem)` }}
                 ></div>
 

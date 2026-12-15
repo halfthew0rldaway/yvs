@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getMediaUrl } from "../../utils/mediaUtils";
 
 /**
  * Reusable UserAvatar component for Admin & Teknisi with automatic image error fallback
@@ -11,12 +12,13 @@ export default function UserAvatar({
     className = "" 
 }) {
     const [imgError, setImgError] = useState(false);
-    const hasPhoto = Boolean(user?.foto_profile) && !imgError;
-    const photoUrl = user?.foto_profile?.startsWith("http")
-        ? user.foto_profile
-        : user?.foto_profile
-            ? `/${user.foto_profile.replace(/^\/+/, "")}`
-            : "";
+
+    useEffect(() => {
+        setImgError(false);
+    }, [user?.foto_profile]);
+
+    const photoUrl = user?.foto_profile ? getMediaUrl(user.foto_profile) : "";
+    const hasPhoto = Boolean(photoUrl) && !imgError;
 
     if (hasPhoto) {
         return (
@@ -30,7 +32,7 @@ export default function UserAvatar({
     }
 
     const initial = (user?.nama?.trim()?.charAt(0) || "U").toUpperCase();
-    const isAdmin = user?.role === "admin";
+    const isAdmin = Boolean(user?.is_super_admin) || user?.role === "admin";
 
     return (
         <div 

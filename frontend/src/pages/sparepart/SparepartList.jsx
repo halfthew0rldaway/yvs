@@ -1530,7 +1530,7 @@ export default function SparepartList() {
 
                     <div className="modal-panel max-w-md z-10">
                         <div className="modal-grabber" />
-                        <div className="px-4 sm:px-6 py-3.5 sm:py-4.5 bg-white text-slate-900 border-b border-slate-200 flex items-center justify-between gap-2">
+                        <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-white text-slate-900 border-b border-slate-200 flex items-center justify-between gap-2">
                             <div className="flex items-center gap-3">
                                 <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
                                     <PackagePlus className="w-5 h-5" />
@@ -1693,7 +1693,7 @@ export default function SparepartList() {
 
                     <div className="modal-panel max-w-2xl z-10">
                         <div className="modal-grabber" />
-                        <div className="px-4 sm:px-6 py-3.5 sm:py-4.5 bg-white text-slate-900 border-b border-slate-200 flex items-center justify-between gap-2">
+                        <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-white text-slate-900 border-b border-slate-200 flex items-center justify-between gap-2">
                             <div className="flex items-center gap-3">
                                 <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
                                     <History className="w-5 h-5" />
@@ -1897,7 +1897,7 @@ export default function SparepartList() {
                     <div className="modal-panel max-w-5xl z-10">
                         <div className="modal-grabber" />
                         {/* Modal Header */}
-                        <div className="px-4 sm:px-6 py-3.5 sm:py-4.5 bg-white text-slate-900 flex items-center justify-between border-b border-slate-200 gap-2">
+                        <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-white text-slate-900 flex items-center justify-between border-b border-slate-200 gap-2">
                             <div className="flex items-center gap-3">
                                 <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center border border-blue-100 text-blue-600">
                                     <History className="w-5 h-5" />

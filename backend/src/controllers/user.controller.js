@@ -7,6 +7,26 @@ const { normalizeEmail, normalizeName } = require("../utils/normalize");
 const { normalizeSpecialties, parseSpecialtiesInput } = require("../utils/technicianSpecialties");
 const { recordActivity } = require("../services/activityLog.service");
 
+const AVATARS_DIR = path.resolve(__dirname, "../../uploads/avatars");
+
+function isSafeAvatarPath(val) {
+    if (val === null || val === "") return true;
+    if (typeof val !== "string" || !val.startsWith("/uploads/avatars/")) return false;
+    const filename = val.slice("/uploads/avatars/".length);
+    if (!filename || filename.includes("/") || filename.includes("\\") || filename.includes("..")) return false;
+    const resolved = path.resolve(AVATARS_DIR, filename);
+    return resolved.startsWith(AVATARS_DIR + path.sep);
+}
+
+function safeUnlinkAvatar(fotoProfile) {
+    if (!fotoProfile || !isSafeAvatarPath(fotoProfile)) return;
+    const filename = fotoProfile.slice("/uploads/avatars/".length);
+    const oldFilePath = path.resolve(AVATARS_DIR, filename);
+    if (oldFilePath.startsWith(AVATARS_DIR + path.sep) && fs.existsSync(oldFilePath)) {
+        try { fs.unlinkSync(oldFilePath); } catch (_) {}
+    }
+}
+
 function formatUsersWithStats(users) {
     return users.map(user => {
         const totalAssigned = user.tiket_servis.length;
@@ -499,13 +519,17 @@ async function updateUser(req, res) {
             }
         }
 
+        if (foto_profile !== undefined && !isSafeAvatarPath(foto_profile)) {
+            return res.status(400).json({ message: "Path foto profil tidak valid" });
+        }
+
         const updateData = {
             nama: cleanNama || user.nama,
             username: cleanUsername || user.username,
             email: cleanEmail || user.email,
             role: user.role,
             ...(parsedSpec.provided && { spesialisasi: parsedSpec.value.length ? parsedSpec.value : null }),
-            ...(foto_profile !== undefined && { foto_profile })
+            ...(foto_profile !== undefined && { foto_profile: foto_profile || null })
         };
 
         if (password && password.trim() !== "") {
@@ -677,12 +701,7 @@ async function uploadUserPhoto(req, res) {
         const user = await prisma.user.findUnique({ where: { id } });
         if (!user) return res.status(404).json({ message: "User tidak ditemukan" });
 
-        if (user.foto_profile && user.foto_profile.startsWith("/uploads/avatars/")) {
-            const oldFilePath = path.join(__dirname, "../../", user.foto_profile);
-            if (fs.existsSync(oldFilePath)) {
-                try { fs.unlinkSync(oldFilePath); } catch (_) {}
-            }
-        }
+        safeUnlinkAvatar(user.foto_profile);
 
         const newAvatarUrl = `/uploads/avatars/${req.file.filename}`;
         const updated = await prisma.user.update({
@@ -704,54 +723,70 @@ async function toggleUserStatus(req, res) {
             return res.status(400).json({ message: "ID user tidak valid" });
         }
 
-        const target = await prisma.user.findUnique({
-            where: { id },
-            select: { id: true, nama: true, username: true, is_super_admin: true, is_active: true }
-        });
-        if (!target) {
-            return res.status(404).json({ message: "User tidak ditemukan" });
-        }
+        const result = await prisma.$transaction(async (tx) => {
+            if (typeof tx.$queryRaw === "function") {
+                await tx.$queryRaw`SELECT id FROM User WHERE is_super_admin = true FOR UPDATE`;
+            }
 
-        const nextActive = typeof req.body?.is_active === "boolean" ? req.body.is_active : !target.is_active;
-
-        if (!nextActive && target.id === req.user.id) {
-            return res.status(400).json({ message: "Anda tidak dapat menonaktifkan akun Anda sendiri" });
-        }
-
-        if (!nextActive && target.is_super_admin) {
-            const activeSuperAdmins = await prisma.user.count({
-                where: { is_super_admin: true, is_active: true, id: { not: id } }
+            const target = await tx.user.findUnique({
+                where: { id },
+                select: { id: true, nama: true, username: true, is_super_admin: true, is_active: true }
             });
-            if (activeSuperAdmins === 0) {
-                return res.status(400).json({ message: "Tidak dapat menonaktifkan Super Admin aktif terakhir" });
+            if (!target) {
+                const err = new Error("User tidak ditemukan");
+                err.statusCode = 404;
+                throw err;
             }
-        }
 
-        const updated = await prisma.user.update({
-            where: { id },
-            data: {
-                is_active: nextActive,
-                deactivated_at: nextActive ? null : new Date(),
-                ...(!nextActive ? { auth_version: { increment: 1 } } : {})
-            },
-            select: {
-                id: true,
-                nama: true,
-                username: true,
-                email: true,
-                role: true,
-                is_super_admin: true,
-                is_active: true,
-                deactivated_at: true
+            const nextActive = typeof req.body?.is_active === "boolean" ? req.body.is_active : !target.is_active;
+
+            if (!nextActive && target.id === req.user.id) {
+                const err = new Error("Anda tidak dapat menonaktifkan akun Anda sendiri");
+                err.statusCode = 400;
+                throw err;
             }
+
+            if (!nextActive && target.is_super_admin) {
+                const activeSuperAdmins = await tx.user.count({
+                    where: { is_super_admin: true, is_active: true, id: { not: id } }
+                });
+                if (activeSuperAdmins === 0) {
+                    const err = new Error("Tidak dapat menonaktifkan Super Admin aktif terakhir");
+                    err.statusCode = 400;
+                    throw err;
+                }
+            }
+
+            const updated = await tx.user.update({
+                where: { id },
+                data: {
+                    is_active: nextActive,
+                    deactivated_at: nextActive ? null : new Date(),
+                    ...(!nextActive ? { auth_version: { increment: 1 } } : {})
+                },
+                select: {
+                    id: true,
+                    nama: true,
+                    username: true,
+                    email: true,
+                    role: true,
+                    is_super_admin: true,
+                    is_active: true,
+                    deactivated_at: true
+                }
+            });
+
+            return { target, nextActive, updated };
         });
+
+        const { target, nextActive, updated } = result;
 
         await recordActivity({
-            user_id: req.user.id,
-            aksi: nextActive ? "AKTIFKAN_USER" : "NONAKTIFKAN_USER",
-            entitas: "User",
-            entitas_id: id,
-            deskripsi: `${nextActive ? "Mengaktifkan kembali" : "Menonaktifkan"} akun staf ${target.nama} (@${target.username || id})`
+            userId: req.user.id,
+            userNama: req.user.nama,
+            action: `${nextActive ? "Mengaktifkan kembali" : "Menonaktifkan"} akun staf ${target.nama} (@${target.username || id})`,
+            entity: "user",
+            req
         }).catch(() => {});
 
         return res.json({
@@ -761,6 +796,9 @@ async function toggleUserStatus(req, res) {
             data: updated
         });
     } catch (error) {
+        if (error.statusCode) {
+            return res.status(error.statusCode).json({ message: error.message });
+        }
         return res.status(500).json({ message: "Gagal mengubah status akun", error: error.message });
     }
 }

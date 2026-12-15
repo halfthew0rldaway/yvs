@@ -18,6 +18,18 @@ const PROMO_SELECT = {
     saluran_promosi: true,
 };
 
+const SPAREPART_SAFE_SELECT = {
+    id: true,
+    nama: true,
+    kategori: true,
+    sub_kategori: true,
+    lokasi_rak: true,
+    stok: true,
+    harga: true,
+    brand_id: true,
+    supplier_id: true,
+};
+
 function createHttpError(status, message, code) {
     const err = new Error(message);
     err.status = status;
@@ -118,7 +130,7 @@ async function create(req, res) {
                 include: {
                     invoice: true,
                     perangkat: { include: { customer: true } },
-                    penggunaan_sparepart: { include: { sparepart: true } },
+                    penggunaan_sparepart: { include: { sparepart: { select: SPAREPART_SAFE_SELECT } } },
                 },
             });
 
@@ -244,7 +256,7 @@ async function create(req, res) {
                     tiket: {
                         include: {
                             perangkat: { include: { customer: true } },
-                            penggunaan_sparepart: { include: { sparepart: true } },
+                            penggunaan_sparepart: { include: { sparepart: { select: SPAREPART_SAFE_SELECT } } },
                         },
                     },
                 },
@@ -303,11 +315,17 @@ async function update(req, res) {
             let touchedPromo = null;
 
             if (remove_promotion && invoice.promotion_id) {
-                await tx.promotion.updateMany({
-                    where: { id: invoice.promotion_id, kuota_terpakai: { gt: 0 } },
-                    data: { kuota_terpakai: { decrement: 1 } },
+                const detached = await tx.invoice.updateMany({
+                    where: { id: invoice.id, promotion_id: invoice.promotion_id },
+                    data: { promotion_id: null },
                 });
-                touchedPromo = invoice.promotion_id;
+                if (detached.count > 0) {
+                    await tx.promotion.updateMany({
+                        where: { id: invoice.promotion_id, kuota_terpakai: { gt: 0 } },
+                        data: { kuota_terpakai: { decrement: 1 } },
+                    });
+                    touchedPromo = invoice.promotion_id;
+                }
                 finalPromotionId = null;
                 finalDisc = diskon !== undefined ? Math.min(subtotal, Math.max(0, Number(diskon) || 0)) : 0;
                 finalKeteranganDiskon = finalDisc > 0
@@ -375,7 +393,7 @@ async function update(req, res) {
                     tiket: {
                         include: {
                             perangkat: { include: { customer: true } },
-                            penggunaan_sparepart: { include: { sparepart: true } },
+                            penggunaan_sparepart: { include: { sparepart: { select: SPAREPART_SAFE_SELECT } } },
                             teknisi: { select: { nama: true } },
                             diagnosis: true
                         },
@@ -405,6 +423,9 @@ async function update(req, res) {
 async function getById(req, res) {
     try {
         const paramId = Number(req.params.id);
+        if (!Number.isInteger(paramId) || paramId < 1) {
+            return res.status(400).json({ message: "ID invoice tidak valid" });
+        }
         let invoice = await prisma.invoice.findUnique({
             where: { id: paramId },
             include: {
@@ -412,7 +433,7 @@ async function getById(req, res) {
                 tiket: {
                     include: {
                         perangkat: { include: { customer: true } },
-                        penggunaan_sparepart: { include: { sparepart: true } },
+                        penggunaan_sparepart: { include: { sparepart: { select: SPAREPART_SAFE_SELECT } } },
                         teknisi: { select: { nama: true } },
                         diagnosis: true
                     },
@@ -429,7 +450,7 @@ async function getById(req, res) {
                     tiket: {
                         include: {
                             perangkat: { include: { customer: true } },
-                            penggunaan_sparepart: { include: { sparepart: true } },
+                            penggunaan_sparepart: { include: { sparepart: { select: SPAREPART_SAFE_SELECT } } },
                             teknisi: { select: { nama: true } },
                             diagnosis: true
                         },
@@ -575,7 +596,7 @@ async function saveCustomerSignature(req, res) {
                 tiket: {
                     include: {
                         perangkat: { include: { customer: true } },
-                        penggunaan_sparepart: { include: { sparepart: true } },
+                        penggunaan_sparepart: { include: { sparepart: { select: SPAREPART_SAFE_SELECT } } },
                         teknisi: { select: { nama: true } },
                         diagnosis: true
                     }
@@ -639,7 +660,7 @@ async function saveAdminSignature(req, res) {
                 tiket: {
                     include: {
                         perangkat: { include: { customer: true } },
-                        penggunaan_sparepart: { include: { sparepart: true } },
+                        penggunaan_sparepart: { include: { sparepart: { select: SPAREPART_SAFE_SELECT } } },
                         teknisi: { select: { nama: true } },
                         diagnosis: true
                     }
