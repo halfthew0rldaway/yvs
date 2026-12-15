@@ -180,7 +180,12 @@ export default function InvoiceList() {
                             </div>
                         </div>
                         <h3 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">{formatRupiah(reportData.summary.totalPendapatan)}</h3>
-                        <p className="text-xs text-slate-500 mt-1">{reportData.summary.totalInvoices} invoice tercatat</p>
+                        <p className="text-xs text-slate-500 mt-1">
+                            {reportData.summary.totalInvoices} nota
+                            {reportData.summary.jumlahTransaksiRetail > 0
+                                ? ` (${reportData.summary.jumlahTransaksiServis || 0} servis · ${reportData.summary.jumlahTransaksiRetail} retail)`
+                                : " tercatat"}
+                        </p>
                     </div>
 
                     <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
@@ -614,8 +619,8 @@ export default function InvoiceList() {
                             {/* Kop Laporan Resmi */}
                             <div className="border-b border-slate-200 pb-4 flex justify-between items-start">
                                 <div>
-                                    <h2 className="text-xl font-bold text-slate-900">SERV.IO IT REPAIR WORKSHOP</h2>
-                                    <p className="text-xs text-slate-500 mt-0.5">Laporan Rekapitulasi Operasional & Omset Perbaikan</p>
+                                    <h2 className="text-xl font-bold text-slate-900">YANGVERSA COMPUTER (KOMPUTERAWET.COM)</h2>
+                                    <p className="text-xs text-slate-500 mt-0.5">Laporan Rekapitulasi Operasional, Servis &amp; Penjualan Retail POS</p>
                                     <p className="text-xs text-slate-400 mt-1">Dicetak pada: {new Date().toLocaleDateString("id-ID", { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
                                 </div>
                                 <div className="text-right">

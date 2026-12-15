@@ -72,11 +72,17 @@ function enrichCustomerWithBadges(c) {
             (p.tiket_servis || []).forEach(t => {
                 if (t) {
                     allTikets.push(t);
-                    if (t.invoice?.total_biaya) {
+                    if (t.status !== "dibatalkan" && t.invoice?.total_biaya) {
                         totalBelanja += Number(t.invoice.total_biaya) || 0;
                     }
                 }
             });
+        });
+        // Include direct retail / standalone invoices (tiket_id: null) so customer spend & VIP badges stay 100% in sync
+        (c.invoices || []).forEach(inv => {
+            if (inv && inv.status_pembayaran !== "dibatalkan" && inv.total_biaya) {
+                totalBelanja += Number(inv.total_biaya) || 0;
+            }
         });
 
         const { stats, badges } = computeCustomerStatsAndBadges({
@@ -163,17 +169,24 @@ async function getAll(req, res) {
             orderBy = [{ perangkat: { _count: "asc" } }, { id: "desc" }];
         }
 
+        const canViewInvoices = hasPermission(req.authorization, "invoices.view");
         const includeCustomerRelations = {
             perangkat: {
                 include: {
                     tiket_servis: canViewTickets ? {
                         where: visibleTicketScope(req),
                         include: {
-                            invoice: hasPermission(req.authorization, "invoices.view") ? { select: { total_biaya: true } } : false
+                            invoice: canViewInvoices ? { select: { total_biaya: true } } : false
                         }
                     } : false
                 }
-            }
+            },
+            ...(canViewInvoices ? {
+                invoices: {
+                    where: { tiket_id: null, status_pembayaran: { not: "dibatalkan" } },
+                    select: { id: true, total_biaya: true, tipe_invoice: true, nomor_bon: true, status_pembayaran: true, created_at: true }
+                }
+            } : {})
         };
 
         if (!isPaginated) {
@@ -239,6 +252,13 @@ async function getById(req, res) {
                     },
                     orderBy: { created_at: "desc" }
                 },
+                ...(hasPermission(req.authorization, "invoices.view") ? {
+                    invoices: {
+                        where: { tiket_id: null, status_pembayaran: { not: "dibatalkan" } },
+                        select: { id: true, nomor_bon: true, tipe_invoice: true, total_biaya: true, status_pembayaran: true, created_at: true },
+                        orderBy: { created_at: "desc" }
+                    }
+                } : {})
             },
         });
 
@@ -266,6 +286,11 @@ async function getById(req, res) {
                     totalBelanja += t.invoice.total_biaya;
                 }
             });
+        });
+        (customer.invoices || []).forEach(inv => {
+            if (inv && inv.status_pembayaran !== "dibatalkan" && inv.total_biaya) {
+                totalBelanja += Number(inv.total_biaya) || 0;
+            }
         });
 
         allTikets.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
