@@ -36,11 +36,11 @@ export function useNiimbotPrinter({ autoReconnect = true } = {}) {
 export default function NiimbotPrinterBar({ state, onConnected }) {
     const caps = state?.capabilities || {};
 
-    const handleConnect = async (mode) => {
+    const handleConnect = async (mode, options = {}) => {
         const label = mode === "serial" ? "USB-C NIIMBOT B1 Pro" : "Bluetooth NIIMBOT B1 Pro";
         const toastId = toast.loading(`Menghubungkan ${label}...`);
         try {
-            const next = await NiimbotPrinterService.connect(mode);
+            const next = await NiimbotPrinterService.connect(mode, options);
             toast.success(
                 `Terhubung ke ${next.deviceName || "NIIMBOT B1 Pro"} (${next.dpi} DPI)`,
                 { id: toastId }
@@ -172,27 +172,38 @@ export default function NiimbotPrinterBar({ state, onConnected }) {
                     </p>
                     <p className="text-2xs text-slate-600 truncate">
                         {state.deviceName
-                            ? `Terakhir: ${state.deviceName} · Klik hubungkan untuk cetak langsung tanpa driver`
-                            : "Hubungkan via Bluetooth (HP/PWA/Desktop) atau USB-C tanpa install driver"}
+                            ? `Terakhir: ${state.deviceName} · Pastikan tidak sedang terhubung di app NIIMBOT`
+                            : "Putuskan dari app NIIMBOT dulu (BLE 1 koneksi), lalu hubungkan BLE / USB-C"}
                     </p>
                 </div>
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
                 {caps.canUseBluetooth && (
-                    <button
-                        type="button"
-                        onClick={() => handleConnect("auto")}
-                        disabled={state.connecting}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
-                    >
-                        {state.connecting ? (
-                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                            <Bluetooth className="w-3.5 h-3.5" />
-                        )}
-                        <span>{state.connecting ? "Menghubungkan..." : "Hubungkan BLE"}</span>
-                    </button>
+                    <>
+                        <button
+                            type="button"
+                            onClick={() => handleConnect("auto")}
+                            disabled={state.connecting}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+                        >
+                            {state.connecting ? (
+                                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                                <Bluetooth className="w-3.5 h-3.5" />
+                            )}
+                            <span>{state.connecting ? "Menghubungkan..." : "Hubungkan BLE"}</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => handleConnect("auto", { showAllDevices: true })}
+                            disabled={state.connecting}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 text-xs font-semibold transition-colors cursor-pointer"
+                            title="Tampilkan semua perangkat Bluetooth jika printer belum muncul di filter B1"
+                        >
+                            <span>Semua BT</span>
+                        </button>
+                    </>
                 )}
                 {caps.canUseUsbSerial && (
                     <button

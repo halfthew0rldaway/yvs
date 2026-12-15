@@ -72,10 +72,20 @@ class NiimbotCapacitorBleClient extends NiimbotAbstractClient {
         let deviceName = options.deviceName || null;
 
         if (!deviceId) {
-            const device = await BleClient.requestDevice({
-                services: [NIIMBOT_SERVICE_UUID],
-                optionalServices: [NIIMBOT_SERVICE_UUID],
-            });
+            // NIIMBOT B1 Pro advertises by name (e.g. "B1 Pro-I916030619") and does NOT include
+            // the 128-bit GATT service UUID in its advertising packet. Filtering by `services`
+            // hides it on Android BLE; use `namePrefix` (or unrestricted scan) + `optionalServices`.
+            const requestOptions = options.showAllDevices
+                ? {
+                      optionalServices: [NIIMBOT_SERVICE_UUID],
+                      scanMode: 2, // SCAN_MODE_LOW_LATENCY
+                  }
+                : {
+                      namePrefix: "B1",
+                      optionalServices: [NIIMBOT_SERVICE_UUID],
+                      scanMode: 2, // SCAN_MODE_LOW_LATENCY
+                  };
+            const device = await BleClient.requestDevice(requestOptions);
             deviceId = device.deviceId;
             deviceName = device.name || "NIIMBOT B1 Pro";
         }
@@ -415,6 +425,7 @@ class NiimbotPrinterManager {
             await this.disconnect();
 
             let client;
+            let connectOptions = { ...options };
             if (targetMode === "capacitor-ble") {
                 client = new NiimbotCapacitorBleClient();
             } else if (targetMode === "serial") {
@@ -422,12 +433,33 @@ class NiimbotPrinterManager {
             } else {
                 client = new NiimbotBluetoothClient();
                 client.setServiceUuidFilter([NIIMBOT_SERVICE_UUID]);
+                // Always supply optionalServices on Web Bluetooth because NIIMBOT B1 Pro
+                // advertises by name ("B1 Pro-...") rather than advertising the GATT service UUID.
+                if (!connectOptions.authorizedDevice && typeof navigator !== "undefined" && navigator.bluetooth?.requestDevice) {
+                    const btReqOpts = connectOptions.showAllDevices
+                        ? {
+                              acceptAllDevices: true,
+                              optionalServices: [NIIMBOT_SERVICE_UUID],
+                          }
+                        : {
+                              filters: [
+                                  { namePrefix: "B1" },
+                                  { namePrefix: "B21" },
+                                  { namePrefix: "B3S" },
+                                  { namePrefix: "D11" },
+                                  { namePrefix: "NIIMBOT" },
+                                  { services: [NIIMBOT_SERVICE_UUID] },
+                              ],
+                              optionalServices: [NIIMBOT_SERVICE_UUID],
+                          };
+                    connectOptions.authorizedDevice = await navigator.bluetooth.requestDevice(btReqOpts);
+                }
             }
 
             client.setPacketInterval(10);
             this._bindClientEvents(client);
 
-            const connectionInfo = await client.connect(options);
+            const connectionInfo = await client.connect(connectOptions);
             this.client = client;
             await this._syncMetadata(client, connectionInfo);
             return this.getState();

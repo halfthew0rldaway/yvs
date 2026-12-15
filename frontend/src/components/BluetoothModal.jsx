@@ -73,6 +73,23 @@ export default function BluetoothModal({ isOpen, onClose }) {
     const handleConnect = async (device) => {
         setConnectingId(device.deviceId);
         try {
+            // If this is a NIIMBOT smart label printer (e.g. "B1 Pro-I916030619"), connect via the full NIIMBOT protocol
+            if (isNiimbotDeviceName(device.name)) {
+                if (niimbot.connected && niimbot.deviceId === device.deviceId) {
+                    await NiimbotPrinterService.disconnect();
+                    setConnectedDeviceId(null);
+                    toast.success(`Terputus dari ${device.name}`);
+                } else {
+                    const next = await NiimbotPrinterService.connect(
+                        isNativePlatform() ? "capacitor-ble" : "auto",
+                        { deviceId: device.deviceId, deviceName: device.name }
+                    );
+                    setConnectedDeviceId(device.deviceId);
+                    toast.success(`Terhubung ke ${next.deviceName} (${next.dpi} DPI)`);
+                }
+                return;
+            }
+
             if (connectedDeviceId === device.deviceId) {
                 await BluetoothService.disconnect(device.deviceId);
                 setConnectedDeviceId(null);
