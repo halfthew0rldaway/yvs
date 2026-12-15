@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import api from "../services/api";
 import toast from "react-hot-toast";
+import CustomSelect from "./common/CustomSelect";
 import { 
     ShoppingCart, X, Search, Check, Copy, Send, Printer, 
     AlertCircle, Zap, Clock, Package, DollarSign, Filter, RefreshCw, ChevronLeft, ChevronRight
@@ -318,26 +319,28 @@ export default function RestockManifestModal({ isOpen, onClose }) {
                             </div>
 
                             <div className="flex items-center gap-1.5 flex-wrap">
-                                <select
-                                    value={locationFilter}
-                                    onChange={(e) => setLocationFilter(e.target.value)}
-                                    className="px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 outline-none focus:border-emerald-500 cursor-pointer"
-                                    title="Filter Lokasi Gudang"
-                                >
-                                    <option value="all">Semua Lokasi</option>
-                                    {availableLocations.map(loc => (
-                                        <option key={loc} value={loc}>{loc}</option>
-                                    ))}
-                                </select>
-                                <select
-                                    value={periodFilter}
-                                    onChange={(e) => setPeriodFilter(e.target.value)}
-                                    className="px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 outline-none focus:border-emerald-500 cursor-pointer"
-                                    title="Filter Periode Masuk"
-                                >
-                                    <option value="active_2024">Aktif (2024–2026)</option>
-                                    <option value="all">Semua Tahun</option>
-                                </select>
+                                <div className="w-36 sm:w-40">
+                                    <CustomSelect
+                                        value={locationFilter}
+                                        onChange={(e) => setLocationFilter(e.target.value)}
+                                        label="Lokasi Gudang"
+                                    >
+                                        <option value="all">Semua Lokasi</option>
+                                        {availableLocations.map(loc => (
+                                            <option key={loc} value={loc}>{loc}</option>
+                                        ))}
+                                    </CustomSelect>
+                                </div>
+                                <div className="w-36 sm:w-40">
+                                    <CustomSelect
+                                        value={periodFilter}
+                                        onChange={(e) => setPeriodFilter(e.target.value)}
+                                        label="Periode Masuk"
+                                    >
+                                        <option value="active_2024">Aktif (2024–2026)</option>
+                                        <option value="all">Semua Tahun</option>
+                                    </CustomSelect>
+                                </div>
                                 <button
                                     type="button"
                                     onClick={() => setUrgencyFilter("all")}

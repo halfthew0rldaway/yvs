@@ -145,31 +145,8 @@ export default function BluetoothModal({ isOpen, onClose }) {
                 {/* Body */}
                 <div className="p-5 overflow-y-auto space-y-4 custom-scrollbar flex-1">
 
-                    {/* Dedicated NIIMBOT B1 Pro Smart Label Card */}
-                    <div className="space-y-2">
-                        <NiimbotPrinterBar state={niimbot} />
-                        {niimbot.connected && (
-                            <div className="flex justify-end">
-                                <button
-                                    type="button"
-                                    disabled={niimbot.printing}
-                                    onClick={async () => {
-                                        const tid = toast.loading("Mengirim label tes ke NIIMBOT B1 Pro...");
-                                        try {
-                                            await NiimbotPrinterService.printTestLabel();
-                                            toast.success("Tes cetak NIIMBOT B1 Pro berhasil!", { id: tid });
-                                        } catch (err) {
-                                            toast.error(err?.message || "Tes cetak gagal", { id: tid });
-                                        }
-                                    }}
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
-                                >
-                                    <Printer className="w-3.5 h-3.5" />
-                                    <span>{niimbot.printing ? `Mencetak ${niimbot.printProgress}%...` : "Tes Cetak Label 50x30mm"}</span>
-                                </button>
-                            </div>
-                        )}
-                    </div>
+                    {/* Dedicated NIIMBOT B1 Pro Smart Label Card (with built-in Test Print & RFID Paper Info) */}
+                    <NiimbotPrinterBar state={niimbot} showTestPrint={true} />
 
                     {/* Status Card */}
                     <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
@@ -192,15 +169,15 @@ export default function BluetoothModal({ isOpen, onClose }) {
                     </div>
 
                     {/* Scan Action */}
-                    <div className="flex items-center justify-between gap-2 pt-1">
-                        <div>
+                    <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-2.5 pt-1">
+                        <div className="min-w-0">
                             <span className="text-xs font-bold text-slate-900">Perangkat Terdeteksi ({devices.length})</span>
-                            <p className="text-3xs text-slate-500">Printer Thermal ESC/POS, Barcode Scanner, dll</p>
+                            <p className="text-2xs text-slate-500">Printer Thermal ESC/POS, Barcode Scanner, dll</p>
                         </div>
                         <button
                             onClick={handleScan}
                             disabled={scanning}
-                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white text-xs font-semibold transition-all shadow-xs cursor-pointer disabled:cursor-not-allowed"
+                            className="w-full xs:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white text-xs font-semibold transition-all shadow-xs cursor-pointer disabled:cursor-not-allowed shrink-0"
                         >
                             <RefreshCw className={`w-3.5 h-3.5 ${scanning ? "animate-spin" : ""}`} />
                             <span>{scanning ? "Memindai..." : "Pindai Perangkat"}</span>

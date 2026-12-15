@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import api from "../services/api";
 import toast from "react-hot-toast";
+import CustomSelect from "./common/CustomSelect";
 import { 
     Calendar, Clock, ShieldCheck, CheckCircle2, AlertTriangle, 
     Send, Copy, Check, MessageCircle, X, Search, Filter, 
@@ -463,17 +464,17 @@ export default function MaintenanceRecallModal({ isOpen, onClose, initialSelecte
                                             <label className="block text-2xs font-semibold text-slate-700 mb-1">
                                                 Gaya Bahasa Pesan
                                             </label>
-                                            <select
+                                            <CustomSelect
                                                 value={personalityTone}
                                                 onChange={(e) => setPersonalityTone(e.target.value)}
-                                                className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-800 outline-none focus:border-blue-500 transition-all"
+                                                label="Gaya Bahasa Pesan"
                                             >
                                                 <option value="Netral">Netral (Standar Bisnis Sopan)</option>
                                                 <option value="Koleris">Koleris (To The Point & Efisien)</option>
                                                 <option value="Sanguinis">Sanguinis (Ramah & Hangat)</option>
                                                 <option value="Melankolis">Melankolis (Rinci & Spesifikasi)</option>
                                                 <option value="Plegmatis">Plegmatis (Tenang & Santai)</option>
-                                            </select>
+                                            </CustomSelect>
                                         </div>
 
                                         <div className="sm:pt-5">

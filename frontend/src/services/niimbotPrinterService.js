@@ -21,6 +21,68 @@ export const NIIMBOT_NAME_PREFIXES = ["B1", "B21", "B3S", "B18", "D11", "D110", 
 
 const PREFS_KEY = "yvs_niimbot_prefs_v1";
 
+const LABEL_TYPE_NAMES = {
+    [LabelType.WithGaps]: "Stiker Gap",
+    [LabelType.Black]: "Black Mark",
+    [LabelType.Continuous]: "Roll Kontinu",
+    [LabelType.Perforated]: "Perforasi",
+    [LabelType.Transparent]: "Transparan",
+    [LabelType.PvcTag]: "Tag PVC",
+};
+
+/**
+ * Common NIIMBOT B1 / B1 Pro roll barcodes & dimension patterns.
+ * NIIMBOT RFID tags report `barCode`, `allPaper`, `usedPaper`, and `consumablesType`.
+ * When `barCode` contains explicit WxH (e.g. "50*30" or "50x30") or matches known roll patterns,
+ * we map it to { widthMm, heightMm }.
+ */
+function inferPaperSizeFromRfid(labelRfid) {
+    if (!labelRfid || !labelRfid.tagPresent) return null;
+
+    const barcode = String(labelRfid.barCode || "").trim();
+    const consumablesType = labelRfid.consumablesType ?? LabelType.WithGaps;
+    const typeLabel = LABEL_TYPE_NAMES[consumablesType] || "Stiker Gap";
+    const total = Number(labelRfid.allPaper) || 0;
+    const used = Number(labelRfid.usedPaper) || 0;
+    const remaining = total > 0 ? Math.max(0, total - used) : null;
+
+    // 1. Check explicit WxH or W*H inside barcode string (e.g., "50x30", "50*30", "40-30")
+    let widthMm = null;
+    let heightMm = null;
+    const dimMatch = barcode.match(/(\d{2})\s*[xX*×-]\s*(\d{2})/);
+    if (dimMatch) {
+        const w = Number(dimMatch[1]);
+        const h = Number(dimMatch[2]);
+        if (w >= 20 && w <= 55 && h >= 12 && h <= 80) {
+            widthMm = w;
+            heightMm = h;
+        }
+    }
+
+    // 2. Known NIIMBOT B1/B21 roll capacity heuristics when barcode is opaque serial
+    if (!widthMm && total > 0) {
+        if (total === 230) { widthMm = 50; heightMm = 30; }
+        else if (total === 180) { widthMm = 50; heightMm = 40; }
+        else if (total === 150) { widthMm = 50; heightMm = 50; }
+        else if (total === 320) { widthMm = 40; heightMm = 20; }
+        else if (total === 260) { widthMm = 40; heightMm = 30; }
+    }
+
+    return {
+        tagPresent: true,
+        barCode: barcode || null,
+        serialNumber: labelRfid.serialNumber || null,
+        consumablesType,
+        typeLabel,
+        allPaper: total || null,
+        usedPaper: used,
+        remaining,
+        widthMm,
+        heightMm,
+        sizeLabel: widthMm && heightMm ? `${widthMm}×${heightMm} mm` : null,
+    };
+}
+
 function loadPrefs() {
     try {
         const raw = localStorage.getItem(PREFS_KEY);
@@ -40,9 +102,6 @@ function savePrefs(patch) {
     }
 }
 
-/**
- * Checks if a Bluetooth device name looks like a NIIMBOT smart label printer.
- */
 export function isNiimbotDeviceName(name = "") {
     const upper = String(name || "").trim().toUpperCase();
     if (!upper) return false;
@@ -51,8 +110,7 @@ export function isNiimbotDeviceName(name = "") {
 
 /**
  * Native Capacitor BLE transport for NIIMBOT printers (B1 Pro, B1, B21, D110, etc.)
- * Subclasses NiimbotAbstractClient so the full NIIMBOT protocol, RFID detection,
- * heartbeat, and v4 (B1 Pro 300 DPI) print tasks work identically on Android APK.
+ * Connects directly by `deviceId` (chosen from our custom YVS picker modal via `requestLEScan`).
  */
 class NiimbotCapacitorBleClient extends NiimbotAbstractClient {
     constructor() {
@@ -72,19 +130,9 @@ class NiimbotCapacitorBleClient extends NiimbotAbstractClient {
         let deviceName = options.deviceName || null;
 
         if (!deviceId) {
-            // NIIMBOT B1 Pro advertises by name (e.g. "B1 Pro-I916030619") and does NOT include
-            // the 128-bit GATT service UUID in its advertising packet. Filtering by `services`
-            // hides it on Android BLE; use `namePrefix` (or unrestricted scan) + `optionalServices`.
             const requestOptions = options.showAllDevices
-                ? {
-                      optionalServices: [NIIMBOT_SERVICE_UUID],
-                      scanMode: 2, // SCAN_MODE_LOW_LATENCY
-                  }
-                : {
-                      namePrefix: "B1",
-                      optionalServices: [NIIMBOT_SERVICE_UUID],
-                      scanMode: 2, // SCAN_MODE_LOW_LATENCY
-                  };
+                ? { optionalServices: [NIIMBOT_SERVICE_UUID], scanMode: 2 }
+                : { namePrefix: "B1", optionalServices: [NIIMBOT_SERVICE_UUID], scanMode: 2 };
             const device = await BleClient.requestDevice(requestOptions);
             deviceId = device.deviceId;
             deviceName = device.name || "NIIMBOT B1 Pro";
@@ -121,7 +169,6 @@ class NiimbotCapacitorBleClient extends NiimbotAbstractClient {
                 this.characteristicUuid = foundChar;
             }
         } catch {
-            // Keep default NIIMBOT UUIDs if service discovery is restricted
             this.serviceUuid = NIIMBOT_SERVICE_UUID;
             this.characteristicUuid = NIIMBOT_CHAR_UUID;
         }
@@ -201,12 +248,10 @@ class NiimbotCapacitorBleClient extends NiimbotAbstractClient {
     }
 }
 
-/**
- * Determine optimal printhead pixel width for a given NIIMBOT model & DPI.
- * NIIMBOT B1 Pro: 300 DPI, 48mm effective printhead = 576 px (divisible by 8).
- * NIIMBOT B1 / B21: 203 DPI, 48mm effective printhead = 384 px (divisible by 8).
- */
-function getMaxPrintheadPixels(model, dpi) {
+function getMaxPrintheadPixels(model, dpi, reportedPrintheadWidth) {
+    if (reportedPrintheadWidth && reportedPrintheadWidth >= 96 && reportedPrintheadWidth <= 1024) {
+        return Math.floor(reportedPrintheadWidth / 8) * 8;
+    }
     const upper = String(model || "").toUpperCase();
     if (upper.includes("B1_PRO") || dpi >= 280) return 576;
     if (upper.includes("B1") || upper.includes("B21") || upper.includes("B3S")) return 384;
@@ -214,18 +259,13 @@ function getMaxPrintheadPixels(model, dpi) {
     return dpi >= 280 ? 576 : 384;
 }
 
-/**
- * Convert an HTMLCanvasElement to crisp 1-bit monochrome (pure #000000 / #FFFFFF)
- * so QR codes and small thermal label typography scan reliably on 300 DPI printheads.
- */
-function binarizeCanvasForThermal(canvas, threshold = 175) {
+function binarizeCanvasForThermal(canvas, threshold = 178) {
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) return canvas;
     const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
     const data = imgData.data;
     for (let i = 0; i < data.length; i += 4) {
         const a = data[i + 3];
-        // Blend alpha onto white background
         const r = a < 255 ? data[i] * (a / 255) + 255 * (1 - a / 255) : data[i];
         const g = a < 255 ? data[i + 1] * (a / 255) + 255 * (1 - a / 255) : data[i + 1];
         const b = a < 255 ? data[i + 2] * (a / 255) + 255 * (1 - a / 255) : data[i + 2];
@@ -240,29 +280,46 @@ function binarizeCanvasForThermal(canvas, threshold = 175) {
     return canvas;
 }
 
+/**
+ * Compute the largest font size <= maxPx such that `text` fits inside `maxWidth` with crisp padding.
+ */
+function fitFontToWidth(ctx, text, { weight = "bold", family = "sans-serif", maxPx = 40, minPx = 12, maxWidth }) {
+    let px = maxPx;
+    while (px > minPx) {
+        ctx.font = `${weight} ${px}px ${family}`;
+        if (ctx.measureText(text).width <= maxWidth) break;
+        px -= 1;
+    }
+    ctx.font = `${weight} ${px}px ${family}`;
+    return px;
+}
+
 class NiimbotPrinterManager {
     constructor() {
         const prefs = loadPrefs();
         this.client = null;
         this.listeners = new Set();
+        this.scanningActive = false;
         this.state = {
             connected: false,
             connecting: false,
             printing: false,
             printProgress: 0,
-            transport: null, // "capacitor-ble" | "bluetooth" | "serial"
+            transport: null,
             deviceId: prefs.lastDeviceId || null,
             deviceName: prefs.lastDeviceName || null,
             model: prefs.lastModel || "B1_PRO",
             dpi: prefs.lastDpi || 300,
+            printheadWidth: null,
             printDirection: "top",
             density: Number(prefs.density) || 3,
             battery: null,
             coverOpen: false,
             paperLoaded: true,
             rfid: null,
+            paperInfo: null,
             error: null,
-            preferredMode: prefs.preferredMode || "auto", // "auto" | "niimbot" | "system"
+            preferredMode: prefs.preferredMode || "auto",
         };
     }
 
@@ -314,6 +371,78 @@ class NiimbotPrinterManager {
         this._update({ preferredMode: mode });
     }
 
+    /**
+     * Stream live nearby BLE devices into our custom YVS picker modal (Android Capacitor APK).
+     */
+    async startBleScan(onDeviceFound, { durationMs = 10000 } = {}) {
+        if (!Capacitor.isNativePlatform()) {
+            throw new Error("Live BLE scan hanya tersedia di aplikasi Android YVS.");
+        }
+        await this.stopBleScan();
+        await BleClient.initialize({ androidNeverForLocation: false });
+
+        const enabled = await BleClient.isEnabled();
+        if (!enabled) {
+            try {
+                await BleClient.requestEnable();
+            } catch {
+                throw new Error("Aktifkan Bluetooth di perangkat Anda terlebih dahulu.");
+            }
+        }
+
+        this.scanningActive = true;
+        await BleClient.requestLEScan(
+            {
+                allowDuplicates: true,
+                scanMode: 2, // SCAN_MODE_LOW_LATENCY
+            },
+            (result) => {
+                if (!result?.device?.deviceId) return;
+                const name = result.localName || result.device.name || "";
+                onDeviceFound({
+                    deviceId: result.device.deviceId,
+                    name: name || "Perangkat BLE Tanpa Nama",
+                    hasName: Boolean(name),
+                    rssi: typeof result.rssi === "number" ? result.rssi : null,
+                    isNiimbot: isNiimbotDeviceName(name),
+                });
+            }
+        );
+
+        if (durationMs > 0) {
+            this._scanTimeout = setTimeout(() => {
+                this.stopBleScan();
+            }, durationMs);
+        }
+    }
+
+    async stopBleScan() {
+        if (this._scanTimeout) {
+            clearTimeout(this._scanTimeout);
+            this._scanTimeout = null;
+        }
+        if (this.scanningActive && Capacitor.isNativePlatform()) {
+            this.scanningActive = false;
+            try {
+                await BleClient.stopLEScan();
+            } catch {
+                // Ignore if already stopped
+            }
+        }
+    }
+
+    async refreshPaperInfo() {
+        if (!this.client || !this.client.isConnected()) return null;
+        try {
+            const rfid = await this.client.fetchRfidInfo();
+            const paperInfo = inferPaperSizeFromRfid(rfid?.labelRfidInfo);
+            this._update({ rfid, paperInfo });
+            return paperInfo;
+        } catch {
+            return this.state.paperInfo;
+        }
+    }
+
     _bindClientEvents(client) {
         client.on("disconnect", () => {
             this._update({
@@ -327,16 +456,28 @@ class NiimbotPrinterManager {
 
         client.on("heartbeat", (e) => {
             const d = e?.data || client.getHeartbeatData?.() || {};
-            this._update({
-                battery: typeof d.chargeLevel === "number" ? Math.min(100, d.chargeLevel * 25) : this.state.battery,
-                coverOpen: Boolean(d.closingState === 1),
-                paperLoaded: d.paperState !== 0,
-            });
+            const patch = {};
+            if (typeof d.batteryPercents === "number") {
+                patch.battery = Math.max(0, Math.min(100, Math.round(d.batteryPercents)));
+            }
+            if (typeof d.lidClosed === "boolean") {
+                patch.coverOpen = !d.lidClosed;
+            }
+            if (typeof d.paperInserted === "boolean") {
+                patch.paperLoaded = d.paperInserted;
+            }
+            if (Object.keys(patch).length > 0) {
+                this._update(patch);
+            }
         });
 
         client.on("rfidinfofetched", (e) => {
-            if (e?.info) {
-                this._update({ rfid: e.info });
+            const rfid = e?.info || client.getRfidInfo?.() || null;
+            if (rfid) {
+                this._update({
+                    rfid,
+                    paperInfo: inferPaperSizeFromRfid(rfid.labelRfidInfo),
+                });
             }
         });
 
@@ -352,10 +493,17 @@ class NiimbotPrinterManager {
         const rfid = client.getRfidInfo?.() || null;
         const hb = client.getHeartbeatData?.() || {};
 
-        const model = meta?.model || (String(connectionInfo?.deviceName || "").toUpperCase().includes("B1") ? "B1_PRO" : "B1_PRO");
+        const model = meta?.model || "B1_PRO";
         const dpi = meta?.dpi || (model === "B1_PRO" ? 300 : 203);
         const printDirection = meta?.printDirection || "top";
-        const deviceName = connectionInfo?.deviceName || `NIIMBOT ${model.replace("_", " ")}`;
+        const deviceName = connectionInfo?.deviceName || `NIIMBOT ${model.replace(/_/g, " ")}`;
+        const battery =
+            typeof info.batteryPercents === "number"
+                ? Math.max(0, Math.min(100, Math.round(info.batteryPercents)))
+                : typeof hb.batteryPercents === "number"
+                    ? Math.max(0, Math.min(100, Math.round(hb.batteryPercents)))
+                    : null;
+        const paperInfo = inferPaperSizeFromRfid(rfid?.labelRfidInfo);
 
         savePrefs({
             lastDeviceId: connectionInfo?.deviceId || this.state.deviceId || null,
@@ -373,18 +521,17 @@ class NiimbotPrinterManager {
             deviceName,
             model,
             dpi,
+            printheadWidth: info.printheadWidth || null,
             printDirection,
-            battery: typeof info.charge === "number"
-                ? Math.min(100, info.charge * 25)
-                : typeof hb.chargeLevel === "number"
-                    ? Math.min(100, hb.chargeLevel * 25)
-                    : null,
+            battery,
+            coverOpen: typeof hb.lidClosed === "boolean" ? !hb.lidClosed : false,
+            paperLoaded: typeof hb.paperInserted === "boolean" ? hb.paperInserted : true,
             rfid,
+            paperInfo,
             error: null,
             preferredMode: "niimbot",
         });
 
-        // Start lightweight heartbeat (every 4s) for live battery & cover status
         try {
             client.setHeartbeatInterval(4000);
             client.setHeartbeatMaxFails(4);
@@ -394,10 +541,6 @@ class NiimbotPrinterManager {
         }
     }
 
-    /**
-     * Connect to NIIMBOT B1 Pro (auto-selects Capacitor BLE on Android APK, Web Bluetooth on PWA/Web,
-     * or Web Serial when mode === "serial").
-     */
     async connect(mode = "auto", options = {}) {
         if (this.state.connecting) return this.getState();
         const caps = this.getCapabilities();
@@ -419,6 +562,7 @@ class NiimbotPrinterManager {
             throw new Error(msg);
         }
 
+        await this.stopBleScan();
         this._update({ connecting: true, error: null });
 
         try {
@@ -433,8 +577,6 @@ class NiimbotPrinterManager {
             } else {
                 client = new NiimbotBluetoothClient();
                 client.setServiceUuidFilter([NIIMBOT_SERVICE_UUID]);
-                // Always supply optionalServices on Web Bluetooth because NIIMBOT B1 Pro
-                // advertises by name ("B1 Pro-...") rather than advertising the GATT service UUID.
                 if (!connectOptions.authorizedDevice && typeof navigator !== "undefined" && navigator.bluetooth?.requestDevice) {
                     const btReqOpts = connectOptions.showAllDevices
                         ? {
@@ -480,10 +622,6 @@ class NiimbotPrinterManager {
         }
     }
 
-    /**
-     * Silently attempt to reconnect to a previously paired NIIMBOT B1 Pro without showing a picker.
-     * Works on Capacitor Android (saved deviceId) and Chrome Web Bluetooth (getDevices()).
-     */
     async tryAutoReconnect() {
         if (this.state.connected || this.state.connecting) return this.state.connected;
         const prefs = loadPrefs();
@@ -510,7 +648,6 @@ class NiimbotPrinterManager {
                 }
             }
         } catch {
-            // Silent auto-reconnect failure is expected when printer is powered off
             this._update({ connecting: false });
         }
         return false;
@@ -534,20 +671,15 @@ class NiimbotPrinterManager {
         });
     }
 
-    /**
-     * Render a DOM label element onto a pixel-accurate monochrome canvas sized for NIIMBOT B1 Pro.
-     */
     async renderElementToThermalCanvas(element, { widthMm = 50, heightMm = 30 } = {}) {
         const dpi = this.state.dpi || 300;
-        const maxHeadPx = getMaxPrintheadPixels(this.state.model, dpi);
+        const maxHeadPx = getMaxPrintheadPixels(this.state.model, dpi, this.state.printheadWidth);
 
-        // NIIMBOT B1 Pro feeds paper along the length axis; width <= 50mm (max 576px at 300 DPI).
-        // If user selected a wider label (e.g. 80x50), proportionally fit it onto a 50mm roll.
+        // Prefer RFID-detected paper dimensions if present and within physical roll bounds
         const effectiveWidthMm = Math.min(widthMm, 48.5);
         const scaleRatio = effectiveWidthMm / Math.max(widthMm, 1);
         const effectiveHeightMm = Math.max(15, heightMm * scaleRatio);
 
-        // Width MUST be divisible by 8 for 1-bit row byte packing
         const rawW = Math.min(maxHeadPx, Math.round((effectiveWidthMm * dpi) / 25.4));
         const targetW = Math.max(64, Math.floor(rawW / 8) * 8);
         const targetH = Math.max(64, Math.round((effectiveHeightMm * dpi) / 25.4));
@@ -566,8 +698,8 @@ class NiimbotPrinterManager {
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, targetW, targetH);
 
-        // Preserve aspect ratio with small crisp margin so borders don't clip
-        const pad = Math.round(targetW * 0.015);
+        // Safe margin (2.5% each side) so outer border never touches thermal paper edge
+        const pad = Math.round(targetW * 0.025);
         const availW = targetW - pad * 2;
         const availH = targetH - pad * 2;
         const fit = Math.min(availW / captured.width, availH / captured.height);
@@ -583,12 +715,9 @@ class NiimbotPrinterManager {
         return binarizeCanvasForThermal(out, 180);
     }
 
-    /**
-     * Send a monochrome canvas directly to the connected NIIMBOT B1 Pro.
-     */
-    async printCanvas(canvas, { copies = 1, density, labelType = LabelType.WithGaps } = {}) {
+    async printCanvas(canvas, { copies = 1, density, labelType } = {}) {
         if (!this.client || !this.client.isConnected()) {
-            throw new Error("Printer NIIMBOT belum terhubung. Klik 'Hubungkan NIIMBOT B1 Pro' terlebih dahulu.");
+            throw new Error("Printer NIIMBOT belum terhubung. Hubungkan NIIMBOT B1 Pro terlebih dahulu.");
         }
         if (this.state.printing) {
             throw new Error("Proses cetak sedang berlangsung, tunggu hingga selesai.");
@@ -602,12 +731,13 @@ class NiimbotPrinterManager {
 
         const safeCopies = Math.max(1, Math.min(20, Number(copies) || 1));
         const finalDensity = Math.max(1, Math.min(5, Number(density ?? this.state.density) || 3));
+        const resolvedLabelType =
+            labelType ?? this.state.paperInfo?.consumablesType ?? LabelType.WithGaps;
         const printDirection = this.state.printDirection || "top";
         const printTaskName = this.client.getPrintTaskType() || "D110M_V4";
 
         this._update({ printing: true, printProgress: 5, error: null });
 
-        // Pause heartbeat during active print stream to avoid packet contention
         const wasHeartbeat = this.client.isHeartbeatStarted?.();
         if (wasHeartbeat) this.client.stopHeartbeat();
 
@@ -615,7 +745,7 @@ class NiimbotPrinterManager {
         const printTask = this.client.protocol.newPrintTask(printTaskName, {
             totalPages: safeCopies,
             density: finalDensity,
-            labelType,
+            labelType: resolvedLabelType,
         });
 
         try {
@@ -639,29 +769,31 @@ class NiimbotPrinterManager {
         }
     }
 
-    /**
-     * Render a single label DOM node (or first `.label-print-page` inside containerId) and print `copies` on NIIMBOT.
-     */
     async printElement(elementOrId, { widthMm = 50, heightMm = 30, copies = 1, density } = {}) {
         const root =
             typeof elementOrId === "string" ? document.getElementById(elementOrId) : elementOrId;
         if (!root) {
             throw new Error("Elemen pratinjau label tidak ditemukan.");
         }
-        // Pick the first single label card so we print 1 crisp template x `copies` rather than stacked duplicates
         const singleLabel = root.querySelector(".label-print-page") || root;
         const canvas = await this.renderElementToThermalCanvas(singleLabel, { widthMm, heightMm });
         return this.printCanvas(canvas, { copies, density });
     }
 
     /**
-     * Print a quick 50x30mm diagnostic test sticker for workshop verification.
+     * Print a crisp, auto-fitted diagnostic test label matched to the loaded paper dimensions.
+     * Measures every text line against the inner border width so zero characters ever clip.
      */
-    async printTestLabel() {
+    async printTestLabel({ widthMm, heightMm } = {}) {
         const dpi = this.state.dpi || 300;
-        const maxHeadPx = getMaxPrintheadPixels(this.state.model, dpi);
-        const targetW = Math.min(maxHeadPx, Math.floor(((48 * dpi) / 25.4) / 8) * 8);
-        const targetH = Math.round((30 * dpi) / 25.4);
+        const maxHeadPx = getMaxPrintheadPixels(this.state.model, dpi, this.state.printheadWidth);
+
+        // Use RFID-detected paper dimensions if available, otherwise default 50x30mm
+        const paperW = widthMm || this.state.paperInfo?.widthMm || 50;
+        const paperH = heightMm || this.state.paperInfo?.heightMm || 30;
+
+        const targetW = Math.min(maxHeadPx, Math.floor(((Math.min(paperW, 48.5) * dpi) / 25.4) / 8) * 8);
+        const targetH = Math.max(120, Math.round((paperH * dpi) / 25.4));
 
         const canvas = document.createElement("canvas");
         canvas.width = targetW;
@@ -671,20 +803,51 @@ class NiimbotPrinterManager {
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, targetW, targetH);
 
-        // Crisp border
+        // Safe outer margin & crisp rounded border
+        const borderInset = Math.round(targetW * 0.03);
+        const innerPadX = borderInset + Math.round(targetW * 0.055);
+        const maxTextW = targetW - innerPadX * 2;
+        const lineW = Math.max(3, Math.round(dpi / 85));
+
         ctx.strokeStyle = "#000000";
-        ctx.lineWidth = Math.max(3, Math.round(dpi / 75));
-        ctx.strokeRect(10, 10, targetW - 20, targetH - 20);
+        ctx.lineWidth = lineW;
+        ctx.strokeRect(borderInset, borderInset, targetW - borderInset * 2, targetH - borderInset * 2);
 
         ctx.fillStyle = "#000000";
         ctx.textAlign = "center";
-        ctx.font = `bold ${Math.round(targetH * 0.16)}px sans-serif`;
-        ctx.fillText("YANGVERSA COMPUTER", targetW / 2, Math.round(targetH * 0.34));
+        ctx.textBaseline = "middle";
 
-        ctx.font = `bold ${Math.round(targetH * 0.12)}px monospace`;
-        ctx.fillText(`NIIMBOT ${String(this.state.model || "B1_PRO").replace("_", " ")} • ${dpi} DPI`, targetW / 2, Math.round(targetH * 0.56));
+        // Line 1: Brand Title
+        const title = "YANGVERSA COMPUTER";
+        fitFontToWidth(ctx, title, {
+            weight: "800",
+            family: "sans-serif",
+            maxPx: Math.round(targetH * 0.145),
+            minPx: 14,
+            maxWidth: maxTextW,
+        });
+        ctx.fillText(title, targetW / 2, Math.round(targetH * 0.25), maxTextW);
 
-        ctx.font = `${Math.round(targetH * 0.095)}px monospace`;
+        // Divider rule
+        const ruleY = Math.round(targetH * 0.39);
+        ctx.beginPath();
+        ctx.lineWidth = Math.max(2, Math.round(dpi / 150));
+        ctx.moveTo(innerPadX, ruleY);
+        ctx.lineTo(targetW - innerPadX, ruleY);
+        ctx.stroke();
+
+        // Line 2: Model + DPI + Paper Size
+        const modelText = `NIIMBOT ${String(this.state.model || "B1_PRO").replace(/_/g, " ")} • ${dpi} DPI`;
+        fitFontToWidth(ctx, modelText, {
+            weight: "700",
+            family: "monospace",
+            maxPx: Math.round(targetH * 0.105),
+            minPx: 12,
+            maxWidth: maxTextW,
+        });
+        ctx.fillText(modelText, targetW / 2, Math.round(targetH * 0.55), maxTextW);
+
+        // Line 3: Paper type / size + timestamp
         const nowStr = new Date().toLocaleString("id-ID", {
             day: "2-digit",
             month: "short",
@@ -692,7 +855,18 @@ class NiimbotPrinterManager {
             hour: "2-digit",
             minute: "2-digit",
         });
-        ctx.fillText(`TES CETAK OK • ${nowStr}`, targetW / 2, Math.round(targetH * 0.78));
+        const paperSummary = this.state.paperInfo?.sizeLabel
+            ? `${this.state.paperInfo.sizeLabel}`
+            : `${paperW}×${paperH}mm`;
+        const footerText = `TES OK (${paperSummary}) • ${nowStr}`;
+        fitFontToWidth(ctx, footerText, {
+            weight: "600",
+            family: "monospace",
+            maxPx: Math.round(targetH * 0.085),
+            minPx: 11,
+            maxWidth: maxTextW,
+        });
+        ctx.fillText(footerText, targetW / 2, Math.round(targetH * 0.77), maxTextW);
 
         return this.printCanvas(canvas, { copies: 1 });
     }

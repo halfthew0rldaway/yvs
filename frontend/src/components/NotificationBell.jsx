@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
+import CustomSelect from "./common/CustomSelect";
 import api from "../services/api";
 import { useAuth } from "../hooks/useAuth";
 import useRealtimeEvent from "../hooks/useRealtime";
@@ -269,9 +270,9 @@ export default function NotificationBell() {
                         <form onSubmit={handleSendMemo} className="space-y-3.5">
                             <div>
                                 <label className="block text-xs font-semibold text-slate-700 mb-1">Peran penerima</label>
-                                <select value={recipientRole} onChange={(event) => setRecipientRole(event.target.value)} required className="w-full text-xs px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-hidden focus:border-blue-500">
+                                <CustomSelect value={recipientRole} onChange={(event) => setRecipientRole(event.target.value)} required label="Peran Penerima">
                                     {recipientRoles.map(role => <option key={role.slug} value={role.slug}>{role.name}</option>)}
-                                </select>
+                                </CustomSelect>
                             </div>
                             <div>
                                 <label className="block text-xs font-semibold text-slate-700 mb-1">Perihal / Judul Singkat</label>
