@@ -324,22 +324,73 @@ export default function NiimbotDevicePickerModal({ isOpen, onClose, state, onCon
                             </div>
                         </>
                     ) : (
-                        /* Web / Desktop Browser Connection Sheet */
+                        /* Web / Desktop Browser Connection Sheet (Fedora/Linux, Windows, macOS, Mobile Chrome) */
                         <div className="space-y-2.5">
+                            {caps.canUseUsbSerial && (
+                                <button
+                                    type="button"
+                                    disabled={state?.connecting}
+                                    onClick={() => handleWebConnect("serial")}
+                                    className={`w-full p-4 rounded-2xl border transition-all flex items-center justify-between gap-3 text-left cursor-pointer ${
+                                        caps.isLinuxDesktop || !caps.canUseBluetooth
+                                            ? "border-blue-200 bg-blue-50/40 hover:bg-blue-50 hover:border-blue-400"
+                                            : "border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300"
+                                    }`}
+                                >
+                                    <div className="flex items-center gap-3 min-w-0">
+                                        <div
+                                            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                                                caps.isLinuxDesktop || !caps.canUseBluetooth
+                                                    ? "bg-blue-600 text-white"
+                                                    : "bg-slate-100 text-slate-700"
+                                            }`}
+                                        >
+                                            <Usb className="w-5 h-5" />
+                                        </div>
+                                        <div className="min-w-0">
+                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                                <p className="text-xs font-bold text-slate-900">
+                                                    Kabel USB-C (Tanpa Driver)
+                                                </p>
+                                                {caps.isLinuxDesktop && (
+                                                    <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-4xs font-bold uppercase">
+                                                        Terbaik di Linux
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <p className="text-2xs text-slate-600 mt-0.5">
+                                                Colok langsung via USB-C di Chrome/Chromium/Edge — auto-reconnect otomatis
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <ChevronRight className="w-4 h-4 text-blue-600 shrink-0" />
+                                </button>
+                            )}
+
                             {caps.canUseBluetooth && (
                                 <button
                                     type="button"
                                     disabled={state?.connecting}
                                     onClick={() => handleWebConnect("auto")}
-                                    className="w-full p-4 rounded-2xl border border-blue-200 bg-blue-50/40 hover:bg-blue-50 hover:border-blue-400 transition-all flex items-center justify-between gap-3 text-left cursor-pointer"
+                                    className={`w-full p-4 rounded-2xl border transition-all flex items-center justify-between gap-3 text-left cursor-pointer ${
+                                        !caps.isLinuxDesktop
+                                            ? "border-blue-200 bg-blue-50/40 hover:bg-blue-50 hover:border-blue-400"
+                                            : "border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300"
+                                    }`}
                                 >
                                     <div className="flex items-center gap-3 min-w-0">
-                                        <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
+                                        <div
+                                            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                                                !caps.isLinuxDesktop
+                                                    ? "bg-blue-600 text-white"
+                                                    : "bg-slate-100 text-slate-700"
+                                            }`}
+                                        >
                                             <Bluetooth className="w-5 h-5" />
                                         </div>
                                         <div className="min-w-0">
                                             <p className="text-xs font-bold text-slate-900">
-                                                Hubungkan NIIMBOT via Bluetooth
+                                                Bluetooth Nirkabel (Web Bluetooth)
                                             </p>
                                             <p className="text-2xs text-slate-600 mt-0.5">
                                                 Otomatis saring B1 Pro / B1 / B21 / D110 tanpa driver
@@ -350,28 +401,17 @@ export default function NiimbotDevicePickerModal({ isOpen, onClose, state, onCon
                                 </button>
                             )}
 
-                            {caps.canUseUsbSerial && (
-                                <button
-                                    type="button"
-                                    disabled={state?.connecting}
-                                    onClick={() => handleWebConnect("serial")}
-                                    className="w-full p-4 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 transition-all flex items-center justify-between gap-3 text-left cursor-pointer"
-                                >
-                                    <div className="flex items-center gap-3 min-w-0">
-                                        <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
-                                            <Usb className="w-5 h-5" />
-                                        </div>
-                                        <div className="min-w-0">
-                                            <p className="text-xs font-bold text-slate-900">
-                                                Hubungkan via Kabel USB-C (Desktop)
-                                            </p>
-                                            <p className="text-2xs text-slate-500 mt-0.5">
-                                                Colok langsung ke laptop Chrome/Edge tanpa install driver
-                                            </p>
-                                        </div>
-                                    </div>
-                                    <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
-                                </button>
+                            {caps.isLinuxDesktop && !caps.hasWebBluetooth && (
+                                <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-200 text-2xs text-amber-900 space-y-1">
+                                    <p className="font-bold">Ingin Bluetooth nirkabel di Chrome/Chromium Linux?</p>
+                                    <p className="leading-relaxed text-amber-800">
+                                        Aktifkan flag{" "}
+                                        <code className="px-1 py-0.5 rounded bg-white border border-amber-200 font-mono text-3xs select-all">
+                                            chrome://flags/#enable-experimental-web-platform-features
+                                        </code>{" "}
+                                        lalu restart browser. Atau langsung gunakan <strong>Kabel USB-C</strong> di atas tanpa setting tambahan.
+                                    </p>
+                                </div>
                             )}
 
                             {caps.canUseBluetooth && (

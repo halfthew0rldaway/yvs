@@ -325,10 +325,14 @@ class NiimbotPrinterManager {
 
     getCapabilities() {
         const isNative = Capacitor.isNativePlatform();
+        const ua = typeof navigator !== "undefined" ? navigator.userAgent || "" : "";
+        const isAndroid = /android/i.test(ua);
+        const isLinuxDesktop = !isNative && /linux/i.test(ua) && !isAndroid;
         const hasWebBluetooth = !isNative && typeof navigator !== "undefined" && Boolean(navigator.bluetooth?.requestDevice);
         const hasWebSerial = !isNative && typeof navigator !== "undefined" && Boolean(navigator.serial?.requestPort);
         return {
             isNative,
+            isLinuxDesktop,
             hasCapacitorBle: isNative,
             hasWebBluetooth,
             hasWebSerial,
@@ -496,7 +500,12 @@ class NiimbotPrinterManager {
         const model = meta?.model || "B1_PRO";
         const dpi = meta?.dpi || (model === "B1_PRO" ? 300 : 203);
         const printDirection = meta?.printDirection || "top";
-        const deviceName = connectionInfo?.deviceName || `NIIMBOT ${model.replace(/_/g, " ")}`;
+        const rawName = connectionInfo?.deviceName || "";
+        const isSerial = client.getType() === "serial";
+        const deviceName =
+            isSerial || !rawName || rawName.startsWith("Serial (")
+                ? `NIIMBOT ${model.replace(/_/g, " ")}${isSerial ? " (USB-C)" : ""}`
+                : rawName;
         const battery =
             typeof info.batteryPercents === "number"
                 ? Math.max(0, Math.min(100, Math.round(info.batteryPercents)))
@@ -510,6 +519,7 @@ class NiimbotPrinterManager {
             lastDeviceName: deviceName,
             lastModel: model,
             lastDpi: dpi,
+            lastTransport: client.getType(),
             preferredMode: "niimbot",
         });
 
@@ -607,14 +617,22 @@ class NiimbotPrinterManager {
             return this.getState();
         } catch (err) {
             const rawMsg = err?.message || String(err);
+            const lowerMsg = rawMsg.toLowerCase();
             const isCancelled =
                 err?.name === "NotFoundError" ||
-                rawMsg.toLowerCase().includes("cancel") ||
-                rawMsg.toLowerCase().includes("no device selected") ||
-                rawMsg.toLowerCase().includes("no port selected");
+                lowerMsg.includes("cancel") ||
+                lowerMsg.includes("no device selected") ||
+                lowerMsg.includes("no port selected");
+            const isSerialPermError =
+                targetMode === "serial" &&
+                (lowerMsg.includes("failed to open serial port") ||
+                    lowerMsg.includes("permission") ||
+                    lowerMsg.includes("access denied"));
             const friendly = isCancelled
                 ? "Pemilihan printer dibatalkan"
-                : `Gagal terhubung ke NIIMBOT: ${rawMsg}`;
+                : isSerialPermError && caps.isLinuxDesktop
+                    ? "Izin port USB-C Linux ditolak. Jalankan sekali di terminal: sudo usermod -aG dialout $USER lalu logout & login ulang."
+                    : `Gagal terhubung ke NIIMBOT: ${rawMsg}`;
             this._update({ connected: false, connecting: false, error: isCancelled ? null : friendly });
             const wrapped = new Error(friendly);
             wrapped.cancelled = isCancelled;
@@ -634,6 +652,18 @@ class NiimbotPrinterManager {
                     deviceName: prefs.lastDeviceName || "NIIMBOT B1 Pro",
                 });
                 return true;
+            }
+            // Silent USB-C Web Serial auto-reconnect on Desktop (Fedora/Linux/Windows/macOS)
+            if (
+                caps.hasWebSerial &&
+                (prefs.lastTransport === "serial" || !caps.hasWebBluetooth) &&
+                typeof navigator.serial?.getPorts === "function"
+            ) {
+                const ports = await navigator.serial.getPorts();
+                if (ports.length > 0) {
+                    await this.connect("serial", { authorizedPort: ports[0] });
+                    return true;
+                }
             }
             if (caps.hasWebBluetooth && typeof navigator.bluetooth?.getDevices === "function") {
                 const devices = await navigator.bluetooth.getDevices();

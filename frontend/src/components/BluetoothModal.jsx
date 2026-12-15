@@ -151,10 +151,27 @@ export default function BluetoothModal({ isOpen, onClose }) {
                     {/* Status Card */}
                     <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
-                            <div className={`w-3.5 h-3.5 rounded-full shrink-0 ${isEnabled ? "bg-emerald-500 animate-pulse" : "bg-rose-500"}`} />
+                            <div
+                                className={`w-3.5 h-3.5 rounded-full shrink-0 ${
+                                    isEnabled || (!isNativePlatform() && niimbot.capabilities?.canUseUsbSerial)
+                                        ? "bg-emerald-500 animate-pulse"
+                                        : "bg-rose-500"
+                                }`}
+                            />
                             <div className="min-w-0">
-                                <span className="text-xs font-bold text-slate-800 block">Adaptor Bluetooth</span>
-                                <p className="text-2xs text-slate-500 truncate">{statusMessage}</p>
+                                <span className="text-xs font-bold text-slate-800 block">
+                                    {isNativePlatform() ? "Adaptor Bluetooth" : "Mode Cetak Web Browser"}
+                                </span>
+                                <p className="text-2xs text-slate-500 truncate">
+                                    {isNativePlatform()
+                                        ? statusMessage
+                                        : [
+                                              niimbot.capabilities?.canUseUsbSerial ? "USB-C Serial: Siap" : null,
+                                              niimbot.capabilities?.canUseBluetooth ? "Web Bluetooth: Siap" : "Web Bluetooth: Non-aktif",
+                                          ]
+                                              .filter(Boolean)
+                                              .join(" · ")}
+                                </p>
                             </div>
                         </div>
 
