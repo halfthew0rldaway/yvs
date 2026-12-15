@@ -158,9 +158,12 @@ async function create(req, res) {
             if (!Array.isArray(items) || items.length === 0) {
                 return res.status(400).json({ message: "Minimal 1 item barang/jasa wajib ditambahkan" });
             }
+            if (items.length > 100) {
+                return res.status(400).json({ message: "Maksimal 100 item per transaksi retail" });
+            }
 
             const dp = Math.max(0, Number(nominal_dp) || 0);
-            const retailInvoice = await prisma.$transaction(async (tx) => {
+            const runRetailTx = async (attempt) => prisma.$transaction(async (tx) => {
                 let resolvedCustomerId = null;
                 let resolvedCustomerName = customer_nama ? String(customer_nama).trim().slice(0, 180) : "Walk-in Cash";
                 let resolvedCustomerPhone = customer_telepon ? String(customer_telepon).trim().slice(0, 50) : null;
@@ -248,11 +251,11 @@ async function create(req, res) {
 
                 let finalStatus = status_pembayaran;
                 if (!finalStatus) {
-                    if (dp > 0 && dp < total_biaya) finalStatus = "dp";
+                    if (dp > 0 && dp < total_biaya) finalStatus = "dp_awal";
                     else finalStatus = "lunas";
                 }
 
-                // Generate unique nomor_bon: POS-YYYYMM-XXXX
+                // Generate unique nomor_bon: POS-YYYYMM-XXXX (with collision retry safety)
                 const now = new Date();
                 const ym = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}`;
                 const latestPos = await tx.invoice.findFirst({
@@ -265,7 +268,9 @@ async function create(req, res) {
                     const lastNum = parseInt(latestPos.nomor_bon.split("-").pop(), 10);
                     if (!Number.isNaN(lastNum)) nextSeq = lastNum + 1;
                 }
-                const nomor_bon = `POS-${ym}-${String(nextSeq).padStart(4, "0")}`;
+                const seqOffset = attempt > 0 ? attempt : 0;
+                const randomSuffix = attempt >= 2 ? `-${Math.floor(10 + Math.random() * 89)}` : "";
+                const nomor_bon = `POS-${ym}-${String(nextSeq + seqOffset).padStart(4, "0")}${randomSuffix}`;
 
                 return tx.invoice.create({
                     data: {
@@ -283,8 +288,8 @@ async function create(req, res) {
                         nominal_dp: dp,
                         total_biaya,
                         status_pembayaran: finalStatus,
-                        metode_pembayaran,
-                        catatan: catatan || null,
+                        metode_pembayaran: String(metode_pembayaran || "Tunai").trim(),
+                        catatan: catatan ? String(catatan).trim() : null,
                         items: { create: preparedItems },
                     },
                     include: {
@@ -293,6 +298,19 @@ async function create(req, res) {
                     },
                 });
             });
+
+            let retailInvoice;
+            for (let attempt = 0; attempt < 3; attempt++) {
+                try {
+                    retailInvoice = await runRetailTx(attempt);
+                    break;
+                } catch (txErr) {
+                    if (txErr?.code === "P2002" && attempt < 2) {
+                        continue;
+                    }
+                    throw txErr;
+                }
+            }
 
             broadcast("invoice:created", { id: retailInvoice.id, nomor_bon: retailInvoice.nomor_bon, tipe_invoice: "retail" });
             broadcast("dashboard:refresh");
@@ -456,7 +474,7 @@ async function create(req, res) {
             broadcast("marketing:updated", { id: invoice.promotion_id });
         }
 
-        return res.status(201).json({ message: "Invoice berhasil dibuat", data: invoice });
+        return res.status(201).json({ message: "Invoice berhasil dibuat", data: stripInvoiceHpp(invoice, req) });
     } catch (error) {
         if (error.status) {
             return res.status(error.status).json({ message: error.message, code: error.code });
@@ -469,6 +487,9 @@ async function create(req, res) {
 async function update(req, res) {
     try {
         const id = Number(req.params.id);
+        if (!Number.isInteger(id) || id < 1) {
+            return res.status(400).json({ message: "ID invoice tidak valid" });
+        }
         const {
             biaya_jasa,
             diskon,
@@ -577,6 +598,8 @@ async function update(req, res) {
                 },
                 include: {
                     promotion: { select: PROMO_SELECT },
+                    customer: { select: { id: true, nama: true, nomor_telepon: true, alamat: true } },
+                    items: { orderBy: { id: "asc" } },
                     tiket: {
                         include: {
                             perangkat: { include: { customer: true } },
@@ -597,7 +620,7 @@ async function update(req, res) {
             broadcast("marketing:updated", { id: promoTouchedId });
         }
 
-        return res.json({ message: "Invoice berhasil diperbarui", data: updated });
+        return res.json({ message: "Invoice berhasil diperbarui", data: stripInvoiceHpp(updated, req) });
     } catch (error) {
         if (error.status) {
             return res.status(error.status).json({ message: error.message, code: error.code });
@@ -775,6 +798,9 @@ async function getReport(req, res) {
 async function saveCustomerSignature(req, res) {
     try {
         const id = Number(req.params.id);
+        if (!Number.isInteger(id) || id < 1) {
+            return res.status(400).json({ message: "ID invoice tidak valid" });
+        }
         const { ttd_customer, ttd_customer_nama } = req.body;
 
         if (!ttd_customer) {
@@ -802,6 +828,8 @@ async function saveCustomerSignature(req, res) {
             },
             include: {
                 promotion: { select: PROMO_SELECT },
+                customer: { select: { id: true, nama: true, nomor_telepon: true, alamat: true } },
+                items: { orderBy: { id: "asc" } },
                 tiket: {
                     include: {
                         perangkat: { include: { customer: true } },
@@ -813,22 +841,24 @@ async function saveCustomerSignature(req, res) {
             }
         });
 
-        // Catat log perbaikan serah terima digital
-        await prisma.logPerbaikan.create({
-            data: {
-                tiket_id: invoice.tiket_id,
-                fase: "Penyerahan Unit",
-                catatan: `[TTD Kasir] Pelanggan (${signerName}) telah menandatangani nota serah terima secara digital.`
-            }
-        });
+        // Catat log perbaikan serah terima digital hanya jika terhubung ke tiket servis
+        if (invoice.tiket_id) {
+            await prisma.logPerbaikan.create({
+                data: {
+                    tiket_id: invoice.tiket_id,
+                    fase: "Penyerahan Unit",
+                    catatan: `[TTD Kasir] Pelanggan (${signerName}) telah menandatangani nota serah terima secara digital.`
+                }
+            });
+            broadcast("tiket:updated", { id: updated.tiket_id });
+        }
 
         broadcast("invoice:updated", { id: updated.id, tiket_id: updated.tiket_id });
-        broadcast("tiket:updated", { id: updated.tiket_id });
         broadcast("dashboard:refresh");
 
         return res.json({
             message: "Tanda tangan pelanggan berhasil disimpan",
-            data: updated
+            data: stripInvoiceHpp(updated, req)
         });
     } catch (error) {
         return res.status(500).json({ message: "Terjadi kesalahan", error: error.message });
@@ -839,6 +869,9 @@ async function saveCustomerSignature(req, res) {
 async function saveAdminSignature(req, res) {
     try {
         const id = Number(req.params.id);
+        if (!Number.isInteger(id) || id < 1) {
+            return res.status(400).json({ message: "ID invoice tidak valid" });
+        }
         const { signature, signer_nama } = req.body;
 
         if (!signature) {
@@ -866,6 +899,8 @@ async function saveAdminSignature(req, res) {
             },
             include: {
                 promotion: { select: PROMO_SELECT },
+                customer: { select: { id: true, nama: true, nomor_telepon: true, alamat: true } },
+                items: { orderBy: { id: "asc" } },
                 tiket: {
                     include: {
                         perangkat: { include: { customer: true } },
@@ -878,12 +913,14 @@ async function saveAdminSignature(req, res) {
         });
 
         broadcast("invoice:updated", { id: updated.id, tiket_id: updated.tiket_id });
-        broadcast("tiket:updated", { id: updated.tiket_id });
+        if (updated.tiket_id) {
+            broadcast("tiket:updated", { id: updated.tiket_id });
+        }
         broadcast("dashboard:refresh");
 
         return res.json({
             message: "Tanda tangan petugas workshop berhasil disimpan",
-            data: updated
+            data: stripInvoiceHpp(updated, req)
         });
     } catch (error) {
         return res.status(500).json({ message: "Terjadi kesalahan", error: error.message });

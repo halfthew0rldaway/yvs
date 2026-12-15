@@ -28,6 +28,12 @@ function validateRequestedCustomerBadges(customerWithHistory, requestedBadges) {
             }
         });
     });
+    // Include direct retail / standalone invoices (tiket_id: null) so VIP badge validation matches customer stats
+    (customerWithHistory?.invoices || []).forEach(inv => {
+        if (inv && inv.status_pembayaran !== "dibatalkan" && inv.total_biaya) {
+            totalBelanja += Number(inv.total_biaya) || 0;
+        }
+    });
 
     const { eligibility } = evaluateBadgeEligibility({
         totalPerangkat: (customerWithHistory?.perangkat || []).length,
@@ -419,6 +425,10 @@ async function update(req, res) {
                                     include: { invoice: { select: { total_biaya: true } } }
                                 }
                             }
+                        },
+                        invoices: {
+                            where: { tiket_id: null, status_pembayaran: { not: "dibatalkan" } },
+                            select: { id: true, total_biaya: true, status_pembayaran: true }
                         }
                     }
                 });
@@ -463,6 +473,10 @@ async function updateBadges(req, res) {
                             }
                         }
                     }
+                },
+                invoices: {
+                    where: { tiket_id: null, status_pembayaran: { not: "dibatalkan" } },
+                    select: { id: true, total_biaya: true, status_pembayaran: true }
                 }
             }
         });
@@ -514,6 +528,10 @@ async function updateBadges(req, res) {
                                 }
                             }
                         }
+                    },
+                    invoices: {
+                        where: { tiket_id: null, status_pembayaran: { not: "dibatalkan" } },
+                        select: { id: true, total_biaya: true, status_pembayaran: true }
                     }
                 }
             });
@@ -539,6 +557,10 @@ async function updateBadges(req, res) {
                                 }
                             }
                         }
+                    },
+                    invoices: {
+                        where: { tiket_id: null, status_pembayaran: { not: "dibatalkan" } },
+                        select: { id: true, total_biaya: true, status_pembayaran: true }
                     }
                 }
             });
