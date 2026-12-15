@@ -302,29 +302,60 @@ async function exportData(req, res) {
             dataMap["Log_Perbaikan"] = logPerbaikan;
         }
 
-        // 3. Invoices
+        // 3. Invoices & Retail POS Line Items
         if (modules.includes("invoices")) {
             const invoices = await prisma.invoice.findMany({
                 where: dateFilter ? { created_at: dateFilter } : undefined,
                 include: {
+                    customer: { select: { nama: true, nomor_telepon: true } },
                     tiket: {
                         include: {
                             perangkat: { include: { customer: true } }
                         }
-                    }
+                    },
+                    items: { orderBy: { id: "asc" } }
                 },
                 orderBy: { id: "asc" }
             });
 
             dataMap["Invoice"] = invoices.map(inv => ({
                 id: inv.id,
+                tipe_invoice: inv.tipe_invoice || "servis",
+                nomor_bon: inv.nomor_bon || "-",
                 nomor_tiket: inv.tiket?.nomor_tiket || "-",
-                customer: inv.tiket?.perangkat?.customer?.nama || "-",
+                customer: inv.tiket?.perangkat?.customer?.nama || inv.customer?.nama || inv.customer_nama || "Walk-in Cash",
+                kasir_nama: inv.kasir_nama || "-",
                 biaya_jasa: inv.biaya_jasa,
                 biaya_sparepart: inv.biaya_sparepart,
+                diskon: inv.diskon || 0,
                 total_biaya: inv.total_biaya,
+                status_pembayaran: inv.status_pembayaran,
+                metode_pembayaran: inv.metode_pembayaran,
                 tanggal_invoice: inv.created_at
             }));
+
+            const flatItems = [];
+            for (const inv of invoices) {
+                for (const it of inv.items || []) {
+                    flatItems.push({
+                        id: it.id,
+                        invoice_id: inv.id,
+                        nomor_bon: inv.nomor_bon || `INV-${String(inv.id).padStart(4, "0")}`,
+                        nama_item: it.nama_item,
+                        kategori: it.kategori || "-",
+                        kode_barang: it.kode_barang || "-",
+                        jumlah: it.jumlah,
+                        harga_modal: it.harga_modal,
+                        harga_satuan: it.harga_satuan,
+                        subtotal: it.subtotal,
+                        penjual_nama: it.penjual_nama || inv.kasir_nama || "-",
+                        tanggal_invoice: inv.created_at
+                    });
+                }
+            }
+            if (flatItems.length > 0) {
+                dataMap["Invoice_Item"] = flatItems;
+            }
         }
 
         // 4. Spareparts & Restock

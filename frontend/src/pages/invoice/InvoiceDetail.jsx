@@ -140,11 +140,15 @@ export default function InvoiceDetail() {
 
     useEffect(() => {
         if (!loading && invoice && isAutoPrint) {
+            const docRef = invoice.nomor_bon || `INV-${String(invoice.id).padStart(4, '0')}`;
+            const shareText = invoice.tiket?.nomor_tiket
+                ? `Faktur resmi pembayaran perbaikan unit #${invoice.tiket.nomor_tiket} dari Yangversa Computer.`
+                : `Faktur resmi transaksi #${docRef} dari Yangversa Computer.`;
             const timer = setTimeout(() => {
                 DocumentPrintService.printOrShareDocument("printable-invoice-detail", {
-                    filename: `Faktur-INV-${String(invoice.id).padStart(4, '0')}.pdf`,
-                    title: `Faktur #${String(invoice.id).padStart(4, '0')} - Yangversa Computer`,
-                    text: `Faktur resmi pembayaran perbaikan unit #${invoice.tiket?.nomor_tiket} dari Yangversa Computer.`,
+                    filename: `Faktur-${docRef}.pdf`,
+                    title: `Faktur #${docRef} - Yangversa Computer`,
+                    text: shareText,
                     preferDirectPrint: !isNativePlatform()
                 });
             }, 800);
@@ -320,7 +324,9 @@ export default function InvoiceDetail() {
                         onClick={() => DocumentPrintService.printOrShareDocument("printable-invoice-detail", {
                             filename: `Faktur-${invoiceNumber}.pdf`,
                             title: `Faktur #${invoiceNumber} - Yangversa Computer`,
-                            text: `Faktur resmi pembayaran perbaikan unit #${tiket?.nomor_tiket || ''} dari Yangversa Computer.`,
+                            text: tiket?.nomor_tiket
+                                ? `Faktur resmi pembayaran perbaikan unit #${tiket.nomor_tiket} dari Yangversa Computer.`
+                                : `Faktur resmi transaksi #${invoiceNumber} dari Yangversa Computer.`,
                             preferDirectPrint: !isNativePlatform()
                         })}
                         className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-slate-900 hover:bg-slate-800 active:scale-95 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"

@@ -408,6 +408,10 @@ async function getById(req, res) {
                                     }
                                 }
                             }
+                        },
+                        invoices: {
+                            where: { tiket_id: null, status_pembayaran: { not: "dibatalkan" } },
+                            select: { total_biaya: true, status_pembayaran: true }
                         }
                     }
                 });
@@ -422,6 +426,11 @@ async function getById(req, res) {
                                 if (t.status !== "dibatalkan" && t.invoice?.total_biaya) totalBelanja += Number(t.invoice.total_biaya) || 0;
                             }
                         });
+                    });
+                    (customerData.invoices || []).forEach(inv => {
+                        if (inv && inv.status_pembayaran !== "dibatalkan" && inv.total_biaya) {
+                            totalBelanja += Number(inv.total_biaya) || 0;
+                        }
                     });
                     const { stats, badges } = computeCustomerStatsAndBadges({
                         totalPerangkat: (customerData.perangkat || []).length,

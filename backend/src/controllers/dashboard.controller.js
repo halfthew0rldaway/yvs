@@ -503,7 +503,7 @@ async function exportDatabase(req, res) {
     try {
         const [
             rawUsers, customers, perangkats, tiketServis, diagnosis, logPerbaikans,
-            brands, spareparts, penggunaanSpareparts, restockLogs, invoices, activityLogs
+            brands, spareparts, penggunaanSpareparts, restockLogs, invoices, invoiceItems, activityLogs
         ] = await Promise.all([
             prisma.user.findMany(),
             prisma.customer.findMany(),
@@ -516,6 +516,7 @@ async function exportDatabase(req, res) {
             prisma.penggunaanSparepart.findMany(),
             prisma.restockLog.findMany(),
             prisma.invoice.findMany(),
+            prisma.invoiceItem.findMany(),
             prisma.activityLog.findMany(),
         ]);
 
@@ -534,6 +535,7 @@ async function exportDatabase(req, res) {
             penggunaanSpareparts,
             restockLogs,
             invoices,
+            invoiceItems,
             activityLogs,
             exportedAt: new Date().toISOString()
         };
