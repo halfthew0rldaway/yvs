@@ -9,8 +9,22 @@ const router = express.Router();
 router.use(authenticate);
 
 const invoiceValidation = [
-    body("tiket_id").notEmpty().withMessage("Tiket wajib dipilih"),
-    body("biaya_jasa").isNumeric().withMessage("Biaya jasa harus berupa angka"),
+    body().custom((value) => {
+        const isRetail = value?.tipe_invoice === "retail" || (!value?.tiket_id && Array.isArray(value?.items));
+        if (isRetail) {
+            if (!Array.isArray(value?.items) || value.items.length === 0) {
+                throw new Error("Minimal 1 item barang/jasa wajib ditambahkan untuk invoice retail");
+            }
+            return true;
+        }
+        if (!value?.tiket_id) {
+            throw new Error("Tiket wajib dipilih");
+        }
+        if (value.biaya_jasa === undefined || value.biaya_jasa === "" || Number.isNaN(Number(value.biaya_jasa))) {
+            throw new Error("Biaya jasa harus berupa angka");
+        }
+        return true;
+    }),
 ];
 
 router.get("/report", requirePermission("invoices.report"), getReport);

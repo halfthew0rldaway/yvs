@@ -17,6 +17,10 @@ import {
     AlertTriangle,
     WifiOff,
     Sparkles,
+    ShoppingBag,
+    Plus,
+    Trash2,
+    Search,
 } from "lucide-react";
 import CustomSelect from "../../components/common/CustomSelect";
 
@@ -35,6 +39,115 @@ export default function InvoiceForm() {
     const [searchParams] = useSearchParams();
     const { isOnline } = useConnectivity();
     const queryTiketId = searchParams.get("tiket_id") || "";
+    const queryMode = searchParams.get("mode") || "";
+    const [invoiceMode, setInvoiceMode] = useState(() =>
+        queryTiketId ? "servis" : queryMode === "retail" ? "retail" : "servis"
+    );
+
+    // Retail POS State
+    const [retailCustomerNama, setRetailCustomerNama] = useState("Walk-in Cash");
+    const [retailCustomerPhone, setRetailCustomerPhone] = useState("");
+    const [retailItems, setRetailItems] = useState([
+        { sparepart_id: null, nama_item: "", kategori: "RETAIL", jumlah: 1, harga_satuan: "" }
+    ]);
+    const [retailDiskon, setRetailDiskon] = useState(0);
+    const [retailKetDiskon, setRetailKetDiskon] = useState("");
+    const [retailMetode, setRetailMetode] = useState("Tunai");
+    const [retailCatatan, setRetailCatatan] = useState("");
+    const [partSearch, setPartSearch] = useState("");
+    const [partResults, setPartResults] = useState([]);
+    const [searchingParts, setSearchingParts] = useState(false);
+
+    useEffect(() => {
+        if (invoiceMode !== "retail" || !partSearch.trim()) {
+            setPartResults([]);
+            return;
+        }
+        let active = true;
+        const timer = setTimeout(() => {
+            setSearchingParts(true);
+            api.get("/sparepart", { params: { search: partSearch.trim(), page: 1, limit: 15 } })
+                .then((res) => {
+                    if (!active) return;
+                    const list = Array.isArray(res.data?.data) ? res.data.data : Array.isArray(res.data) ? res.data : [];
+                    setPartResults(list);
+                })
+                .catch(() => {
+                    if (active) setPartResults([]);
+                })
+                .finally(() => {
+                    if (active) setSearchingParts(false);
+                });
+        }, 250);
+        return () => {
+            active = false;
+            clearTimeout(timer);
+        };
+    }, [partSearch, invoiceMode]);
+
+    function handleAddPartToRetail(part) {
+        setRetailItems((prev) => {
+            const existingIdx = prev.findIndex((it) => it.sparepart_id === part.id);
+            if (existingIdx >= 0) {
+                const next = [...prev];
+                next[existingIdx] = { ...next[existingIdx], jumlah: Number(next[existingIdx].jumlah || 1) + 1 };
+                return next;
+            }
+            const cleaned = prev.filter((it) => it.nama_item.trim() !== "" || it.sparepart_id);
+            return [
+                ...cleaned,
+                {
+                    sparepart_id: part.id,
+                    nama_item: part.nama,
+                    kategori: part.sub_kategori || part.kategori || "SPAREPART",
+                    jumlah: 1,
+                    harga_satuan: Number(part.harga) || 0,
+                    stok_tersedia: part.stok,
+                },
+            ];
+        });
+        setPartSearch("");
+        setPartResults([]);
+    }
+
+    async function handleRetailSubmit(e) {
+        e.preventDefault();
+        const validItems = retailItems
+            .filter((it) => String(it.nama_item || "").trim() !== "")
+            .map((it) => ({
+                sparepart_id: it.sparepart_id || null,
+                nama_item: String(it.nama_item).trim(),
+                kategori: it.kategori || "RETAIL",
+                jumlah: Math.max(1, parseInt(it.jumlah, 10) || 1),
+                harga_satuan: Math.max(0, Number(it.harga_satuan) || 0),
+            }));
+
+        if (validItems.length === 0) {
+            toast.error("Tambahkan minimal 1 item barang/jasa terlebih dahulu.");
+            return;
+        }
+
+        setLoading(true);
+        try {
+            const res = await api.post("/invoice", {
+                tipe_invoice: "retail",
+                customer_nama: retailCustomerNama.trim() || "Walk-in Cash",
+                customer_telepon: retailCustomerPhone.trim() || null,
+                items: validItems,
+                diskon: Math.max(0, Number(retailDiskon) || 0),
+                keterangan_diskon: Number(retailDiskon) > 0 ? (retailKetDiskon.trim() || "Penyesuaian Harga / Apresiasi") : null,
+                metode_pembayaran: retailMetode,
+                catatan: retailCatatan.trim() || null,
+            });
+            toast.success("Invoice Penjualan Retail berhasil diterbitkan!");
+            const newId = res.data?.data?.id || res.data?.id;
+            navigate(newId ? `/invoice/${newId}` : "/invoice");
+        } catch (err) {
+            toast.error(err.response?.data?.message || "Gagal menerbitkan invoice retail");
+        } finally {
+            setLoading(false);
+        }
+    }
 
     const [form, setForm] = useState({
         tiket_id: queryTiketId,
@@ -265,19 +378,261 @@ export default function InvoiceForm() {
     return (
         <div className="w-full space-y-6 pb-10">
             {/* Header */}
-            <div className="flex items-center gap-3">
-                <button
-                    onClick={() => navigate("/invoice")}
-                    className="p-2.5 bg-white border border-slate-200 text-slate-500 hover:text-slate-900 hover:bg-slate-50 rounded-xl transition-colors shadow-sm"
-                >
-                    <ArrowLeft className="w-5 h-5" />
-                </button>
-                <div>
-                    <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Buat Invoice</h1>
-                    <p className="text-xs sm:text-sm text-slate-500 mt-1">Buat tagihan pembayaran untuk perbaikan selesai</p>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                    <button
+                        onClick={() => navigate("/invoice")}
+                        className="p-2.5 bg-white border border-slate-200 text-slate-500 hover:text-slate-900 hover:bg-slate-50 rounded-xl transition-colors shadow-sm cursor-pointer"
+                    >
+                        <ArrowLeft className="w-5 h-5" />
+                    </button>
+                    <div>
+                        <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+                            {invoiceMode === "retail" ? "Kasir Penjualan Retail (POS)" : "Buat Invoice Servis"}
+                        </h1>
+                        <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                            {invoiceMode === "retail"
+                                ? "Penjualan langsung aksesoris, sparepart, atau jasa cepat tanpa tiket BPBS"
+                                : "Buat tagihan pembayaran untuk perbaikan unit selesai"}
+                        </p>
+                    </div>
                 </div>
+
+                {!queryTiketId && (
+                    <div className="inline-flex rounded-xl bg-slate-100 p-1 gap-1 self-start sm:self-auto">
+                        <button
+                            type="button"
+                            onClick={() => setInvoiceMode("servis")}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                invoiceMode === "servis"
+                                    ? "bg-white text-blue-600 shadow-2xs"
+                                    : "text-slate-600 hover:text-slate-900"
+                            }`}
+                        >
+                            <FileCheck className="w-3.5 h-3.5" />
+                            <span>Invoice Servis</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setInvoiceMode("retail")}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                invoiceMode === "retail"
+                                    ? "bg-white text-emerald-600 shadow-2xs"
+                                    : "text-slate-600 hover:text-slate-900"
+                            }`}
+                        >
+                            <ShoppingBag className="w-3.5 h-3.5" />
+                            <span>Penjualan Retail (POS)</span>
+                        </button>
+                    </div>
+                )}
             </div>
 
+            {invoiceMode === "retail" ? (
+                <form onSubmit={handleRetailSubmit} className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 md:p-8 space-y-6">
+                    {/* Pembeli */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label className="block text-xs font-bold text-slate-700 mb-1.5">Nama Pembeli / Perusahaan</label>
+                            <input
+                                type="text"
+                                value={retailCustomerNama}
+                                onChange={(e) => setRetailCustomerNama(e.target.value)}
+                                placeholder="Walk-in Cash / Nama Pelanggan"
+                                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:bg-white focus:border-blue-500 outline-none"
+                            />
+                        </div>
+                        <div>
+                            <label className="block text-xs font-bold text-slate-700 mb-1.5">No. WhatsApp (Opsional)</label>
+                            <input
+                                type="text"
+                                value={retailCustomerPhone}
+                                onChange={(e) => setRetailCustomerPhone(e.target.value)}
+                                placeholder="08xxxxxxxxxx"
+                                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:bg-white focus:border-blue-500 outline-none"
+                            />
+                        </div>
+                    </div>
+
+                    {/* Quick Sparepart Search */}
+                    <div className="space-y-2">
+                        <label className="block text-xs font-bold text-slate-700">Cari & Tambah dari Katalog Stok (Otomatis Potong Stok)</label>
+                        <div className="relative">
+                            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                            <input
+                                type="text"
+                                value={partSearch}
+                                onChange={(e) => setPartSearch(e.target.value)}
+                                placeholder="Ketik nama adaptor, kabel, SSD, baterai, mouse..."
+                                className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:bg-white focus:border-blue-500 outline-none"
+                            />
+                        </div>
+                        {searchingParts && <p className="text-2xs text-slate-400">Mencari di katalog stok...</p>}
+                        {partResults.length > 0 && (
+                            <div className="max-h-52 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100 bg-white shadow-sm custom-scrollbar">
+                                {partResults.map((p) => (
+                                    <button
+                                        key={p.id}
+                                        type="button"
+                                        disabled={p.stok <= 0}
+                                        onClick={() => handleAddPartToRetail(p)}
+                                        className="w-full px-3.5 py-2.5 text-left hover:bg-blue-50/60 flex items-center justify-between gap-2 text-xs disabled:opacity-45 cursor-pointer"
+                                    >
+                                        <div className="min-w-0">
+                                            <p className="font-bold text-slate-900 truncate">{p.nama}</p>
+                                            <p className="text-2xs text-slate-500">
+                                                Stok: <strong className={p.stok > 0 ? "text-emerald-600" : "text-rose-600"}>{p.stok}</strong> · Rak: {p.lokasi_rak || "PUSAT"}
+                                            </p>
+                                        </div>
+                                        <span className="font-mono font-bold text-blue-700 shrink-0">{formatRupiah(p.harga)}</span>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Line Items Table */}
+                    <div className="space-y-2.5">
+                        <div className="flex items-center justify-between">
+                            <label className="text-xs font-bold text-slate-700">Daftar Item Transaksi ({retailItems.length})</label>
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    setRetailItems((prev) => [
+                                        ...prev,
+                                        { sparepart_id: null, nama_item: "", kategori: "RETAIL", jumlah: 1, harga_satuan: "" },
+                                    ])
+                                }
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
+                            >
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Tambah Baris Manual</span>
+                            </button>
+                        </div>
+
+                        <div className="space-y-2">
+                            {retailItems.map((it, idx) => (
+                                <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200 items-center">
+                                    <div className="sm:col-span-5">
+                                        <input
+                                            type="text"
+                                            value={it.nama_item}
+                                            onChange={(e) => {
+                                                const next = [...retailItems];
+                                                next[idx] = { ...next[idx], nama_item: e.target.value };
+                                                setRetailItems(next);
+                                            }}
+                                            placeholder="Nama barang / jasa cepat"
+                                            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-900"
+                                            required
+                                        />
+                                    </div>
+                                    <div className="sm:col-span-2">
+                                        <input
+                                            type="number"
+                                            min="1"
+                                            value={it.jumlah}
+                                            onChange={(e) => {
+                                                const next = [...retailItems];
+                                                next[idx] = { ...next[idx], jumlah: Math.max(1, parseInt(e.target.value, 10) || 1) };
+                                                setRetailItems(next);
+                                            }}
+                                            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-mono text-center"
+                                            placeholder="Qty"
+                                        />
+                                    </div>
+                                    <div className="sm:col-span-3">
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            value={it.harga_satuan}
+                                            onChange={(e) => {
+                                                const next = [...retailItems];
+                                                next[idx] = { ...next[idx], harga_satuan: e.target.value };
+                                                setRetailItems(next);
+                                            }}
+                                            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-mono text-right"
+                                            placeholder="Harga Satuan (Rp)"
+                                            required
+                                        />
+                                    </div>
+                                    <div className="sm:col-span-2 flex items-center justify-between sm:justify-end gap-2">
+                                        <span className="font-mono font-bold text-xs text-slate-800">
+                                            {formatRupiah((Number(it.harga_satuan) || 0) * (Number(it.jumlah) || 1))}
+                                        </span>
+                                        {retailItems.length > 1 && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setRetailItems((prev) => prev.filter((_, i) => i !== idx))}
+                                                className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg cursor-pointer"
+                                                title="Hapus baris"
+                                            >
+                                                <Trash2 className="w-3.5 h-3.5" />
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Pembayaran & Potongan */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-100">
+                        <div>
+                            <label className="block text-xs font-bold text-slate-700 mb-1.5">Metode Pembayaran</label>
+                            <CustomSelect value={retailMetode} onChange={(e) => setRetailMetode(e.target.value)} label="Metode Pembayaran">
+                                <option value="Tunai">Tunai / Cash</option>
+                                <option value="Transfer Bank">Transfer Bank</option>
+                                <option value="QRIS">QRIS</option>
+                            </CustomSelect>
+                        </div>
+                        <div>
+                            <label className="block text-xs font-bold text-slate-700 mb-1.5">Potongan / Apresiasi (Rp)</label>
+                            <input
+                                type="number"
+                                min="0"
+                                value={retailDiskon}
+                                onChange={(e) => setRetailDiskon(e.target.value)}
+                                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono text-slate-900"
+                            />
+                        </div>
+                        <div>
+                            <label className="block text-xs font-bold text-slate-700 mb-1.5">Keterangan Potongan / Apresiasi</label>
+                            <input
+                                type="text"
+                                value={retailKetDiskon}
+                                onChange={(e) => setRetailKetDiskon(e.target.value)}
+                                placeholder="Opsional (mis. Pelanggan loyal)"
+                                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900"
+                            />
+                        </div>
+                    </div>
+
+                    {/* Total & Submit */}
+                    <div className="p-4 rounded-2xl bg-slate-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <p className="text-2xs uppercase tracking-wider text-slate-400 font-semibold">Total Tagihan Retail</p>
+                            <p className="text-2xl font-black font-mono">
+                                {formatRupiah(
+                                    Math.max(
+                                        0,
+                                        retailItems.reduce((s, it) => s + (Number(it.harga_satuan) || 0) * (Number(it.jumlah) || 1), 0) -
+                                            Math.max(0, Number(retailDiskon) || 0)
+                                    )
+                                )}
+                            </p>
+                        </div>
+                        <button
+                            type="submit"
+                            disabled={loading}
+                            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-sm font-bold shadow-md transition-colors cursor-pointer"
+                        >
+                            <Save className="w-4 h-4" />
+                            <span>{loading ? "Menyimpan..." : "Terbitkan Nota Retail"}</span>
+                        </button>
+                    </div>
+                </form>
+            ) : (
             <form onSubmit={handleSubmit} className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 md:p-8 space-y-6">
                 {/* Tiket Servis Picker */}
                 <div>
@@ -677,6 +1032,7 @@ export default function InvoiceForm() {
                     </button>
                 </div>
             </form>
+            )}
         </div>
     );
 }

@@ -7,6 +7,7 @@ const {
     calculatePromotionDiscount,
 } = require("../utils/promotionMath");
 const { hasCustomerRedeemedPromo } = require("./marketing.controller");
+const { hasPermission } = require("../services/authorization.service");
 
 const PROMO_SELECT = {
     id: true,
@@ -37,12 +38,31 @@ function createHttpError(status, message, code) {
     return err;
 }
 
-// Mengambil seluruh invoice
+function canViewInvoiceHpp(req) {
+    return Boolean(req?.authorization?.is_super_admin || hasPermission(req?.authorization, "inventory.manage"));
+}
+
+function stripInvoiceHpp(inv, req) {
+    if (!inv || canViewInvoiceHpp(req)) return inv;
+    const { total_modal, ...rest } = inv;
+    return {
+        ...rest,
+        items: Array.isArray(inv.items)
+            ? inv.items.map(({ harga_modal, ...itemRest }) => itemRest)
+            : inv.items,
+    };
+}
+
+// Mengambil seluruh invoice (mendukung filter Servis & Retail POS)
 async function getAll(req, res) {
     try {
-        const { search, startDate, endDate } = req.query;
+        const { search, startDate, endDate, tipe } = req.query;
         const { isPaginated, page, limit, skip } = parsePagination(req.query);
         const where = {};
+
+        if (tipe && ["servis", "retail"].includes(String(tipe).toLowerCase())) {
+            where.tipe_invoice = String(tipe).toLowerCase();
+        }
 
         if (startDate || endDate) {
             where.created_at = {};
@@ -56,13 +76,23 @@ async function getAll(req, res) {
 
         if (search) {
             where.OR = [
+                { nomor_bon: { contains: search } },
+                { customer_nama: { contains: search } },
+                { customer_telepon: { contains: search } },
+                { customer: { nama: { contains: search } } },
                 { tiket: { nomor_tiket: { contains: search } } },
                 { tiket: { perangkat: { customer: { nama: { contains: search } } } } },
+                { items: { some: { nama_item: { contains: search } } } },
             ];
         }
 
         const include = {
             promotion: { select: PROMO_SELECT },
+            customer: { select: { id: true, nama: true, nomor_telepon: true, alamat: true } },
+            items: {
+                orderBy: { id: "asc" },
+                take: 25,
+            },
             tiket: {
                 include: {
                     perangkat: { include: { customer: true } },
@@ -80,7 +110,7 @@ async function getAll(req, res) {
                 orderBy,
                 take: 100, // Safety cap to prevent unconstrained query exhaustion
             });
-            return res.json(invoices);
+            return res.json(invoices.map((inv) => stripInvoiceHpp(inv, req)));
         }
 
         const [total, invoices] = await Promise.all([
@@ -94,19 +124,23 @@ async function getAll(req, res) {
             }),
         ]);
 
-        return res.json(buildPaginationResponse(invoices, total, page, limit));
+        return res.json(buildPaginationResponse(invoices.map((inv) => stripInvoiceHpp(inv, req)), total, page, limit));
     } catch (error) {
         return res.status(500).json({ message: "Terjadi kesalahan", error: error.message });
     }
 }
 
-// Membuat invoice baru
-// Membuat invoice baru (ACID transaction untuk penguncian kuota promo & perlindungan race condition)
+// Membuat invoice baru (mendukung Invoice Servis terikat tiket & Invoice Retail/POS langsung)
 async function create(req, res) {
     try {
         const {
+            tipe_invoice,
             tiket_id,
-            biaya_jasa,
+            customer_id = null,
+            customer_nama = null,
+            customer_telepon = null,
+            items = null,
+            biaya_jasa = 0,
             diskon = 0,
             promotion_id = null,
             kode_promo = null,
@@ -117,6 +151,159 @@ async function create(req, res) {
             catatan
         } = req.body;
 
+        const isRetail = tipe_invoice === "retail" || (!tiket_id && Array.isArray(items));
+
+        // === BRANCH A: RETAIL / POS DIRECT INVOICE ===
+        if (isRetail) {
+            if (!Array.isArray(items) || items.length === 0) {
+                return res.status(400).json({ message: "Minimal 1 item barang/jasa wajib ditambahkan" });
+            }
+
+            const dp = Math.max(0, Number(nominal_dp) || 0);
+            const retailInvoice = await prisma.$transaction(async (tx) => {
+                let resolvedCustomerId = null;
+                let resolvedCustomerName = customer_nama ? String(customer_nama).trim().slice(0, 180) : "Walk-in Cash";
+                let resolvedCustomerPhone = customer_telepon ? String(customer_telepon).trim().slice(0, 50) : null;
+
+                if (customer_id) {
+                    const cust = await tx.customer.findFirst({
+                        where: { id: Number(customer_id), is_active: true },
+                        select: { id: true, nama: true, nomor_telepon: true },
+                    });
+                    if (!cust) {
+                        throw createHttpError(404, "Pelanggan tidak ditemukan atau sudah dinonaktifkan", "CUSTOMER_NOT_FOUND");
+                    }
+                    resolvedCustomerId = cust.id;
+                    resolvedCustomerName = cust.nama;
+                    resolvedCustomerPhone = cust.nomor_telepon;
+                }
+
+                const preparedItems = [];
+                let totalGoods = 0;
+                let totalService = 0;
+                let totalModal = 0;
+
+                for (const raw of items) {
+                    const namaItem = String(raw?.nama_item || "").trim();
+                    const qty = Math.max(1, parseInt(raw?.jumlah, 10) || 1);
+                    const hargaSatuan = Number(raw?.harga_satuan);
+                    if (!namaItem) {
+                        throw createHttpError(400, "Nama item tidak boleh kosong", "INVALID_ITEM");
+                    }
+                    if (Number.isNaN(hargaSatuan) || hargaSatuan < 0) {
+                        throw createHttpError(400, `Harga item "${namaItem}" tidak valid`, "INVALID_PRICE");
+                    }
+
+                    let sparepartId = raw?.sparepart_id ? Number(raw.sparepart_id) : null;
+                    let hargaModal = Math.max(0, Number(raw?.harga_modal) || 0);
+                    let kategori = raw?.kategori ? String(raw.kategori).trim().slice(0, 80) : "RETAIL";
+
+                    if (sparepartId) {
+                        const part = await tx.sparepart.findUnique({
+                            where: { id: sparepartId },
+                            select: { id: true, nama: true, stok: true, harga_beli: true, kategori: true, sub_kategori: true },
+                        });
+                        if (!part) {
+                            throw createHttpError(404, `Sparepart #${sparepartId} tidak ditemukan`, "SPAREPART_NOT_FOUND");
+                        }
+                        const deducted = await tx.sparepart.updateMany({
+                            where: { id: sparepartId, stok: { gte: qty } },
+                            data: { stok: { decrement: qty } },
+                        });
+                        if (deducted.count === 0) {
+                            throw createHttpError(400, `Stok "${part.nama}" tidak mencukupi (tersedia ${part.stok}, diminta ${qty})`, "INSUFFICIENT_STOCK");
+                        }
+                        hargaModal = Number(part.harga_beli) || 0;
+                        if (!raw?.kategori) kategori = part.sub_kategori || part.kategori || "SPAREPART";
+                    }
+
+                    const subtotal = hargaSatuan * qty;
+                    totalModal += hargaModal * qty;
+                    if (kategori.toUpperCase() === "SERVICE") {
+                        totalService += subtotal;
+                    } else {
+                        totalGoods += subtotal;
+                    }
+
+                    preparedItems.push({
+                        sparepart_id: sparepartId,
+                        nama_item: namaItem.slice(0, 255),
+                        kategori,
+                        kode_barang: raw?.kode_barang ? String(raw.kode_barang).trim().slice(0, 60) : null,
+                        jumlah: qty,
+                        harga_modal: hargaModal,
+                        harga_satuan: hargaSatuan,
+                        subtotal,
+                        supplier_nama: raw?.supplier_nama ? String(raw.supplier_nama).trim().slice(0, 150) : null,
+                        penjual_nama: raw?.penjual_nama ? String(raw.penjual_nama).trim().slice(0, 100) : (req.user?.nama || "Kasir"),
+                    });
+                }
+
+                const subtotalAll = totalGoods + totalService;
+                const finalDisc = Math.min(subtotalAll, Math.max(0, Number(diskon) || 0));
+                const finalKeteranganDiskon = finalDisc > 0
+                    ? (keterangan_diskon ? String(keterangan_diskon).trim().slice(0, 255) : "Penyesuaian Harga / Apresiasi")
+                    : null;
+                const total_biaya = Math.max(0, subtotalAll - finalDisc);
+
+                let finalStatus = status_pembayaran;
+                if (!finalStatus) {
+                    if (dp > 0 && dp < total_biaya) finalStatus = "dp";
+                    else finalStatus = "lunas";
+                }
+
+                // Generate unique nomor_bon: POS-YYYYMM-XXXX
+                const now = new Date();
+                const ym = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}`;
+                const latestPos = await tx.invoice.findFirst({
+                    where: { nomor_bon: { startsWith: `POS-${ym}-` } },
+                    orderBy: { id: "desc" },
+                    select: { nomor_bon: true },
+                });
+                let nextSeq = 1;
+                if (latestPos?.nomor_bon) {
+                    const lastNum = parseInt(latestPos.nomor_bon.split("-").pop(), 10);
+                    if (!Number.isNaN(lastNum)) nextSeq = lastNum + 1;
+                }
+                const nomor_bon = `POS-${ym}-${String(nextSeq).padStart(4, "0")}`;
+
+                return tx.invoice.create({
+                    data: {
+                        tipe_invoice: "retail",
+                        nomor_bon,
+                        customer_id: resolvedCustomerId,
+                        customer_nama: resolvedCustomerName,
+                        customer_telepon: resolvedCustomerPhone,
+                        kasir_nama: req.user?.nama || "Kasir",
+                        biaya_jasa: totalService,
+                        biaya_sparepart: totalGoods,
+                        total_modal: totalModal,
+                        diskon: finalDisc,
+                        keterangan_diskon: finalKeteranganDiskon,
+                        nominal_dp: dp,
+                        total_biaya,
+                        status_pembayaran: finalStatus,
+                        metode_pembayaran,
+                        catatan: catatan || null,
+                        items: { create: preparedItems },
+                    },
+                    include: {
+                        customer: { select: { id: true, nama: true, nomor_telepon: true, alamat: true } },
+                        items: { orderBy: { id: "asc" } },
+                    },
+                });
+            });
+
+            broadcast("invoice:created", { id: retailInvoice.id, nomor_bon: retailInvoice.nomor_bon, tipe_invoice: "retail" });
+            broadcast("dashboard:refresh");
+
+            return res.status(201).json({
+                message: "Invoice penjualan retail berhasil diterbitkan",
+                data: stripInvoiceHpp(retailInvoice, req),
+            });
+        }
+
+        // === BRANCH B: SERVICE TICKET INVOICE (EXISTING FLOW) ===
         const jasa = Number(biaya_jasa);
         if (biaya_jasa === "" || biaya_jasa === undefined || biaya_jasa === null || Number.isNaN(jasa) || jasa < 0) {
             return res.status(400).json({ message: "Biaya jasa harus berupa angka dan tidak boleh negatif" });
@@ -430,6 +617,8 @@ async function getById(req, res) {
             where: { id: paramId },
             include: {
                 promotion: { select: PROMO_SELECT },
+                customer: { select: { id: true, nama: true, nomor_telepon: true, alamat: true } },
+                items: { orderBy: { id: "asc" } },
                 tiket: {
                     include: {
                         perangkat: { include: { customer: true } },
@@ -447,6 +636,8 @@ async function getById(req, res) {
                 where: { tiket_id: paramId },
                 include: {
                     promotion: { select: PROMO_SELECT },
+                    customer: { select: { id: true, nama: true, nomor_telepon: true, alamat: true } },
+                    items: { orderBy: { id: "asc" } },
                     tiket: {
                         include: {
                             perangkat: { include: { customer: true } },
@@ -463,7 +654,7 @@ async function getById(req, res) {
             return res.status(404).json({ message: "Invoice tidak ditemukan" });
         }
 
-        return res.json(invoice);
+        return res.json(stripInvoiceHpp(invoice, req));
     } catch (error) {
         return res.status(500).json({ message: "Terjadi kesalahan", error: error.message });
     }
@@ -485,7 +676,11 @@ async function getReport(req, res) {
         }
 
         const invoiceWhere = {
-            tiket: { status: { not: "dibatalkan" } },
+            status_pembayaran: { not: "dibatalkan" },
+            OR: [
+                { tiket_id: null },
+                { tiket: { status: { not: "dibatalkan" } } },
+            ],
             ...(Object.keys(dateFilter).length > 0 ? { created_at: dateFilter } : {}),
         };
         const tiketWhere = Object.keys(dateFilter).length > 0 ? { created_at: dateFilter } : {};
@@ -494,6 +689,7 @@ async function getReport(req, res) {
             prisma.invoice.findMany({
                 where: invoiceWhere,
                 include: {
+                    customer: { select: { id: true, nama: true, nomor_telepon: true } },
                     tiket: {
                         include: {
                             perangkat: { include: { customer: true } },
@@ -514,6 +710,13 @@ async function getReport(req, res) {
         const totalPendapatan = invoices.reduce((sum, inv) => sum + inv.total_biaya, 0);
         const totalJasa = invoices.reduce((sum, inv) => sum + inv.biaya_jasa, 0);
         const totalSparepart = invoices.reduce((sum, inv) => sum + inv.biaya_sparepart, 0);
+        const servisInvoices = invoices.filter((inv) => inv.tipe_invoice !== "retail");
+        const retailInvoices = invoices.filter((inv) => inv.tipe_invoice === "retail");
+        const pendapatanServis = servisInvoices.reduce((sum, inv) => sum + inv.total_biaya, 0);
+        const pendapatanRetail = retailInvoices.reduce((sum, inv) => sum + inv.total_biaya, 0);
+        const showHpp = canViewInvoiceHpp(req);
+        const totalModal = showHpp ? invoices.reduce((sum, inv) => sum + (inv.total_modal || 0), 0) : undefined;
+        const labaKotor = showHpp ? Math.max(0, totalPendapatan - totalModal) : undefined;
 
         // Rekap status servis
         const tiketSelesai = tikets.filter(t => ["selesai", "diambil"].includes(t.status)).length;
@@ -534,6 +737,7 @@ async function getReport(req, res) {
         });
 
         invoices.forEach(inv => {
+            if (inv.tipe_invoice === "retail" || !inv.tiket_id) return;
             const nama = inv.tiket?.teknisi?.nama || "Belum Ditugaskan";
             if (!teknisiMap[nama]) {
                 teknisiMap[nama] = { nama, totalTiket: 0, tiketSelesai: 0, totalOmset: 0 };
@@ -547,15 +751,20 @@ async function getReport(req, res) {
             summary: {
                 totalInvoices: invoices.length,
                 totalPendapatan,
+                pendapatanServis,
+                pendapatanRetail,
+                jumlahTransaksiServis: servisInvoices.length,
+                jumlahTransaksiRetail: retailInvoices.length,
                 totalJasa,
                 totalSparepart,
+                ...(showHpp ? { totalModal, labaKotor } : {}),
                 totalTiketMasuk: tikets.length,
                 tiketSelesai,
                 tiketProses,
                 tiketBatal
             },
             ringkasanTeknisi,
-            invoices
+            invoices: invoices.map((inv) => stripInvoiceHpp(inv, req))
         });
     } catch (error) {
         return res.status(500).json({ message: "Terjadi kesalahan", error: error.message });
@@ -581,7 +790,7 @@ async function saveCustomerSignature(req, res) {
             return res.status(404).json({ message: "Invoice tidak ditemukan" });
         }
 
-        const signerName = ttd_customer_nama || invoice.tiket?.perangkat?.customer?.nama || "Pelanggan";
+        const signerName = ttd_customer_nama || invoice.tiket?.perangkat?.customer?.nama || invoice.customer_nama || "Pelanggan";
         const signDate = new Date();
 
         const updated = await prisma.invoice.update({

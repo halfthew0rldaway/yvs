@@ -21,21 +21,23 @@ export default function InvoiceList() {
     const canReport = hasPermission("invoices.report");
     const canManage = hasPermission("invoices.manage");
     const navigate = useNavigate();
-    const persistedFilters = loadPersistedFilters("invoice", { startDate: "", endDate: "" });
+    const persistedFilters = loadPersistedFilters("invoice", { startDate: "", endDate: "", tipe: "all" });
     const [invoices, setInvoices] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState("");
     const [startDate, setStartDate] = useState(() => persistedFilters.startDate);
     const [endDate, setEndDate] = useState(() => persistedFilters.endDate);
+    const [tipeFilter, setTipeFilter] = useState(() => persistedFilters.tipe || "all");
     const [isFilterOpen, setIsFilterOpen] = useState(false);
 
     useEffect(() => {
-        savePersistedFilters("invoice", { startDate, endDate });
-    }, [startDate, endDate]);
+        savePersistedFilters("invoice", { startDate, endDate, tipe: tipeFilter });
+    }, [startDate, endDate, tipeFilter]);
 
     useEffect(() => subscribeFilterReset(() => {
         setStartDate("");
         setEndDate("");
+        setTipeFilter("all");
     }), []);
     const [reportData, setReportData] = useState(null);
     const [isReportModalOpen, setIsReportModalOpen] = useState(false);
@@ -53,7 +55,7 @@ export default function InvoiceList() {
 
     useEffect(() => {
         fetchInvoices();
-    }, [currentPage, pageSize, startDate, endDate]);
+    }, [currentPage, pageSize, startDate, endDate, tipeFilter]);
 
     async function fetchReportSummary() {
         try {
@@ -77,6 +79,7 @@ export default function InvoiceList() {
             };
             if (startDate) params.startDate = startDate;
             if (endDate) params.endDate = endDate;
+            if (tipeFilter && tipeFilter !== "all") params.tipe = tipeFilter;
             if (targetSearch.trim()) params.search = targetSearch.trim();
 
             const res = await api.get("/invoice", { params });
@@ -112,9 +115,10 @@ export default function InvoiceList() {
     }
 
     function handleResetFilter() {
-        const onlySearchActive = Boolean(searchQuery) && !startDate && !endDate && currentPage === 1;
+        const onlySearchActive = Boolean(searchQuery) && !startDate && !endDate && tipeFilter === "all" && currentPage === 1;
         setStartDate("");
         setEndDate("");
+        setTipeFilter("all");
         setSearchQuery("");
         setCurrentPage(1);
         if (onlySearchActive) {
@@ -254,14 +258,41 @@ export default function InvoiceList() {
                             isOpen={isFilterOpen}
                             onToggle={() => setIsFilterOpen((v) => !v)}
                             onClose={() => setIsFilterOpen(false)}
-                            activeCount={(startDate ? 1 : 0) + (endDate ? 1 : 0)}
+                            activeCount={(startDate ? 1 : 0) + (endDate ? 1 : 0) + (tipeFilter !== "all" ? 1 : 0)}
                             onReset={handleResetFilter}
-                            title="Filter Tanggal Invoice"
-                            subtitle="Saring transaksi berdasarkan rentang tanggal"
+                            title="Filter Invoice & POS"
+                            subtitle="Saring berdasarkan tipe transaksi dan rentang tanggal"
                             panelClassName="sm:w-[400px]"
-                            triggerLabel="Filter Tanggal"
+                            triggerLabel="Filter"
                         >
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div className="space-y-3">
+                                <div className="space-y-1.5">
+                                    <label className="text-2xs font-bold text-slate-500 uppercase tracking-wider block">Tipe Transaksi</label>
+                                    <div className="grid grid-cols-3 gap-1.5">
+                                        {[
+                                            { key: "all", label: "Semua" },
+                                            { key: "servis", label: "Servis" },
+                                            { key: "retail", label: "Retail POS" },
+                                        ].map((opt) => (
+                                            <button
+                                                key={opt.key}
+                                                type="button"
+                                                onClick={() => {
+                                                    setTipeFilter(opt.key);
+                                                    setCurrentPage(1);
+                                                }}
+                                                className={`h-8 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                                                    tipeFilter === opt.key
+                                                        ? "bg-blue-600 text-white border-blue-600"
+                                                        : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                                                }`}
+                                            >
+                                                {opt.label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div className="space-y-1.5">
                                     <label className="text-2xs font-bold text-slate-500 uppercase tracking-wider block">Dari Tanggal</label>
                                     <input
@@ -286,14 +317,23 @@ export default function InvoiceList() {
                                         className="w-full h-9 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer"
                                     />
                                 </div>
+                                </div>
                             </div>
                         </FilterPopover>
                     </div>
                 </div>
 
-                {(startDate || endDate) && (
+                {(startDate || endDate || tipeFilter !== "all") && (
                     <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 text-xs">
                         <span className="text-2xs font-semibold text-slate-400 uppercase tracking-wider mr-1">Aktif:</span>
+                        {tipeFilter !== "all" && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold text-2xs">
+                                <span>Tipe: {tipeFilter === "retail" ? "Retail POS" : "Servis"}</span>
+                                <button type="button" onClick={() => { setTipeFilter("all"); setCurrentPage(1); }} className="hover:text-indigo-900 cursor-pointer">
+                                    <X className="w-3 h-3" />
+                                </button>
+                            </span>
+                        )}
                         {startDate && (
                             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 font-semibold text-2xs">
                                 <span>Dari: {startDate}</span>
@@ -380,12 +420,23 @@ export default function InvoiceList() {
                                 >
                                     <div className="flex items-start justify-between gap-2">
                                         <div className="min-w-0 flex-1">
-                                            <p className="font-mono font-bold text-xs text-slate-700 truncate">{inv.tiket?.nomor_tiket}</p>
+                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                                <p className="font-mono font-bold text-xs text-slate-700 truncate">
+                                                    {inv.tiket?.nomor_tiket || inv.nomor_bon || `INV-${String(inv.id).padStart(4, "0")}`}
+                                                </p>
+                                                <span className={`px-1.5 py-0.5 rounded text-4xs font-bold uppercase ${
+                                                    inv.tipe_invoice === "retail"
+                                                        ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                                        : "bg-blue-50 text-blue-700 border border-blue-200"
+                                                }`}>
+                                                    {inv.tipe_invoice === "retail" ? "Retail POS" : "Servis"}
+                                                </span>
+                                            </div>
                                             <p className="font-semibold text-sm text-slate-900 truncate mt-0.5">
-                                                {inv.tiket?.perangkat?.customer?.nama || "-"}
+                                                {inv.tiket?.perangkat?.customer?.nama || inv.customer?.nama || inv.customer_nama || "Walk-in Cash"}
                                             </p>
                                             <p className="text-3xs text-slate-500 mt-0.5">
-                                                Teknisi: {inv.tiket?.teknisi?.nama || "-"}
+                                                {inv.tipe_invoice === "retail" ? "Kasir" : "Teknisi"}: {inv.tiket?.teknisi?.nama || inv.kasir_nama || "-"}
                                             </p>
                                             <div className="flex items-center gap-1.5 mt-1.5">
                                                 <span className={`px-2 py-0.5 rounded-full text-3xs font-semibold uppercase ${
@@ -433,9 +484,9 @@ export default function InvoiceList() {
                         <table className="hidden lg:table w-full text-sm text-left whitespace-nowrap">
                         <thead className="table-header">
                             <tr>
-                                <th className="px-6 py-3.5">No Tiket</th>
+                                <th className="px-6 py-3.5">No Tiket / Bon</th>
                                 <th className="px-6 py-3.5">Customer</th>
-                                <th className="px-6 py-3.5">Teknisi</th>
+                                <th className="px-6 py-3.5">Petugas</th>
                                 <th className="px-6 py-3.5 text-right">Biaya Jasa</th>
                                 <th className="px-6 py-3.5 text-right">Biaya Sparepart</th>
                                 <th className="px-6 py-3.5 text-right">Total Tagihan</th>
@@ -454,13 +505,26 @@ export default function InvoiceList() {
                                     }}
                                     className="hover:bg-blue-50/40 cursor-pointer transition-colors group"
                                 >
-                                    <td className="px-6 py-4 font-mono font-bold text-slate-700">{inv.tiket?.nomor_tiket}</td>
+                                    <td className="px-6 py-4">
+                                        <div className="flex items-center gap-2">
+                                            <span className="font-mono font-bold text-slate-700">
+                                                {inv.tiket?.nomor_tiket || inv.nomor_bon || `INV-${String(inv.id).padStart(4, "0")}`}
+                                            </span>
+                                            <span className={`px-1.5 py-0.5 rounded text-4xs font-bold uppercase ${
+                                                inv.tipe_invoice === "retail"
+                                                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                                    : "bg-blue-50 text-blue-700 border border-blue-200"
+                                            }`}>
+                                                {inv.tipe_invoice === "retail" ? "Retail" : "Servis"}
+                                            </span>
+                                        </div>
+                                    </td>
                                     <td className="px-6 py-4 font-medium text-slate-900">
-                                        <span className="truncate max-w-[190px] block" title={inv.tiket?.perangkat?.customer?.nama || "-"}>
-                                            {inv.tiket?.perangkat?.customer?.nama || "-"}
+                                        <span className="truncate max-w-[190px] block" title={inv.tiket?.perangkat?.customer?.nama || inv.customer?.nama || inv.customer_nama || "Walk-in Cash"}>
+                                            {inv.tiket?.perangkat?.customer?.nama || inv.customer?.nama || inv.customer_nama || "Walk-in Cash"}
                                         </span>
                                     </td>
-                                    <td className="px-6 py-4 text-slate-600 text-xs">{inv.tiket?.teknisi?.nama || "-"}</td>
+                                    <td className="px-6 py-4 text-slate-600 text-xs">{inv.tiket?.teknisi?.nama || inv.kasir_nama || "-"}</td>
                                     <td className="px-6 py-4 text-right text-slate-600 font-mono text-xs">{formatRupiah(inv.biaya_jasa)}</td>
                                     <td className="px-6 py-4 text-right text-slate-600 font-mono text-xs">{formatRupiah(inv.biaya_sparepart)}</td>
                                     <td className="px-6 py-4 text-right font-bold text-slate-900 font-mono text-xs">{formatRupiah(inv.total_biaya)}</td>

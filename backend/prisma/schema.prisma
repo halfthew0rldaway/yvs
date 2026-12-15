@@ -152,6 +152,7 @@ model Customer {
   perangkat         Perangkat[]
   peminjaman_loaner LoanerRecord[]
   registrations     CustomerRegistration[]
+  invoices          Invoice[]
 
   @@index([nomor_telepon])
   @@index([nama])
@@ -399,6 +400,7 @@ model Sparepart {
   penggunaan_sparepart PenggunaanSparepart[]
   restock_logs         RestockLog[]
   supplier_rma         SupplierRma[]
+  invoice_items        InvoiceItem[]
 
   @@index([brand_id])
   @@index([supplier_id])
@@ -444,9 +446,16 @@ model RestockLog {
 
 model Invoice {
   id                Int       @id @default(autoincrement())
-  tiket_id          Int       @unique
-  biaya_jasa        Float
-  biaya_sparepart   Float
+  tiket_id          Int?      @unique
+  tipe_invoice      String    @default("servis") @db.VarChar(30) // "servis" | "retail"
+  nomor_bon         String?   @unique @db.VarChar(80)
+  customer_id       Int?
+  customer_nama     String?   @db.VarChar(180)
+  customer_telepon  String?   @db.VarChar(50)
+  kasir_nama        String?   @db.VarChar(120)
+  biaya_jasa        Float     @default(0)
+  biaya_sparepart   Float     @default(0)
+  total_modal       Float     @default(0)
   total_biaya       Float
   diskon            Float?    @default(0)
   promotion_id      Int?
@@ -463,10 +472,38 @@ model Invoice {
   ttd_admin_nama    String?   @db.VarChar(150)
   created_at        DateTime  @default(now())
 
-  tiket     TiketServis @relation(fields: [tiket_id], references: [id], onDelete: Cascade)
-  promotion Promotion?  @relation(fields: [promotion_id], references: [id], onDelete: SetNull)
+  tiket     TiketServis?  @relation(fields: [tiket_id], references: [id], onDelete: Cascade)
+  customer  Customer?     @relation(fields: [customer_id], references: [id], onDelete: SetNull)
+  promotion Promotion?    @relation(fields: [promotion_id], references: [id], onDelete: SetNull)
+  items     InvoiceItem[]
 
   @@index([promotion_id])
+  @@index([tipe_invoice])
+  @@index([customer_id])
+  @@index([created_at])
+}
+
+model InvoiceItem {
+  id            Int      @id @default(autoincrement())
+  invoice_id    Int
+  sparepart_id  Int?
+  nama_item     String   @db.VarChar(255)
+  kategori      String?  @db.VarChar(80)
+  kode_barang   String?  @db.VarChar(60)
+  jumlah        Int      @default(1)
+  harga_modal   Float    @default(0)
+  harga_satuan  Float    @default(0)
+  subtotal      Float    @default(0)
+  supplier_nama String?  @db.VarChar(150)
+  penjual_nama  String?  @db.VarChar(100)
+  created_at    DateTime @default(now())
+
+  invoice   Invoice    @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
+  sparepart Sparepart? @relation(fields: [sparepart_id], references: [id], onDelete: SetNull)
+
+  @@index([invoice_id])
+  @@index([sparepart_id])
+  @@index([kategori])
 }
 
 model StaffSignature {

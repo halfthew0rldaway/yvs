@@ -54,7 +54,11 @@ async function adminDashboard(req, res) {
             prisma.invoice.aggregate({
                 where: {
                     created_at: { gte: startOfMonth },
-                    tiket: { status: { not: "dibatalkan" } },
+                    status_pembayaran: { not: "dibatalkan" },
+                    OR: [
+                        { tiket_id: null },
+                        { tiket: { status: { not: "dibatalkan" } } },
+                    ],
                 },
                 _sum: { total_biaya: true },
             }),
@@ -66,13 +70,17 @@ async function adminDashboard(req, res) {
                 orderBy: { created_at: "desc" },
                 take: 10,
             }),
-            // Revenue trend: all non-cancelled invoices from last 6 months
+            // Revenue trend: all non-cancelled service & retail invoices from last 6 months
             prisma.invoice.findMany({
                 where: {
                     created_at: { gte: sixMonthsAgo },
-                    tiket: { status: { not: "dibatalkan" } },
+                    status_pembayaran: { not: "dibatalkan" },
+                    OR: [
+                        { tiket_id: null },
+                        { tiket: { status: { not: "dibatalkan" } } },
+                    ],
                 },
-                select: { total_biaya: true, created_at: true }
+                select: { total_biaya: true, tipe_invoice: true, created_at: true }
             }),
             // Average completion time: completed tickets with both dates
             prisma.tiketServis.findMany({

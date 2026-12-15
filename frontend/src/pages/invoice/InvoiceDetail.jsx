@@ -213,19 +213,37 @@ export default function InvoiceDetail() {
         );
     }
 
-    const { tiket } = invoice;
-    const { perangkat } = tiket;
-    const { customer } = perangkat;
-    const invoiceNumber = `INV-${String(invoice.id).padStart(4, '0')}`;
+    const tiket = invoice.tiket || null;
+    const perangkat = tiket?.perangkat || null;
+    const customer = perangkat?.customer || invoice.customer || {
+        nama: invoice.customer_nama || "Walk-in Cash",
+        nomor_telepon: invoice.customer_telepon || "-",
+        alamat: "Pembelian Langsung di Toko",
+    };
+    const isRetail = invoice.tipe_invoice === "retail" || !tiket;
+    const invoiceNumber = invoice.nomor_bon || `INV-${String(invoice.id).padStart(4, '0')}`;
     const formattedDate = new Date(invoice.created_at).toLocaleDateString("id-ID", { 
         year: 'numeric', 
         month: 'short', 
         day: 'numeric' 
     });
 
-    const namaPerangkatLengkap = `${perangkat?.merek || ""} ${perangkat?.model || ""}`.trim() || "Perangkat Servis";
+    const namaPerangkatLengkap = perangkat
+        ? `${perangkat?.merek || ""} ${perangkat?.model || ""}`.trim() || "Perangkat Servis"
+        : (isRetail ? "Penjualan Langsung (Retail POS)" : "Layanan Cepat Tanpa Tiket BPBS");
 
-    const sparepartsList = (tiket.penggunaan_sparepart || []).map(p => ({
+    const customLineItems = Array.isArray(invoice.items) && invoice.items.length > 0
+        ? invoice.items.map((it) => ({
+              nama: it.nama_item || "Item",
+              kategori: it.kategori || "Umum",
+              harga: Number(it.harga_satuan || 0),
+              jumlah: Number(it.jumlah || 1),
+              subtotal: Number(it.subtotal || (Number(it.harga_satuan || 0) * Number(it.jumlah || 1))),
+              kode: it.kode_barang || null,
+          }))
+        : null;
+
+    const sparepartsList = (tiket?.penggunaan_sparepart || []).map(p => ({
         nama: p.nama || p.sparepart?.nama || "Suku Cadang",
         kategori: p.kategori || p.sparepart?.kategori || "Umum",
         harga: Number(p.harga || p.sparepart?.harga || 0),
@@ -275,15 +293,17 @@ export default function InvoiceDetail() {
                         )}
                     </button>}
 
-                    <button
-                        type="button"
-                        onClick={() => setIsWarrantyModalOpen(true)}
-                        className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer active:scale-95"
-                        title="Buka Kartu Garansi Digital Resmi"
-                    >
-                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                        <span>Garansi</span>
-                    </button>
+                    {tiket && (
+                        <button
+                            type="button"
+                            onClick={() => setIsWarrantyModalOpen(true)}
+                            className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer active:scale-95"
+                            title="Buka Kartu Garansi Digital Resmi"
+                        >
+                            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                            <span>Garansi</span>
+                        </button>
+                    )}
 
                     <button
                         type="button"
@@ -387,7 +407,12 @@ export default function InvoiceDetail() {
                             {invoiceNumber}
                         </p>
                         <p className="text-3xs print:text-[7px] text-slate-500 font-mono">
-                            No. Tiket: <strong className="text-slate-800">{tiket.nomor_tiket}</strong> &bull; Tanggal: {formattedDate}
+                            {tiket ? (
+                                <>No. Tiket: <strong className="text-slate-800">{tiket.nomor_tiket}</strong> &bull; </>
+                            ) : (
+                                <>Tipe: <strong className="text-slate-800 uppercase">{isRetail ? "Retail POS" : "Servis Langsung"}</strong> &bull; </>
+                            )}
+                            Tanggal: {formattedDate}
                         </p>
                     </div>
                 </div>
@@ -405,20 +430,29 @@ export default function InvoiceDetail() {
 
                     <div className="space-y-0.5">
                         <span className="text-slate-400 font-bold uppercase tracking-wider block text-3xs print:text-[6.5px]">
-                            Data Perangkat
+                            {perangkat ? "Data Perangkat" : "Jenis Transaksi"}
                         </span>
                         <p className="font-bold text-slate-900 truncate">{namaPerangkatLengkap}</p>
-                        <p className="text-slate-600">Kategori: <span className="font-medium text-slate-800">{perangkat.jenis_perangkat}</span></p>
-                        <p className="text-slate-600 font-mono">S/N: <span className="font-medium text-slate-800">{perangkat.serial_number || "-"}</span></p>
+                        {perangkat ? (
+                            <>
+                                <p className="text-slate-600">Kategori: <span className="font-medium text-slate-800">{perangkat.jenis_perangkat}</span></p>
+                                <p className="text-slate-600 font-mono">S/N: <span className="font-medium text-slate-800">{perangkat.serial_number || "-"}</span></p>
+                            </>
+                        ) : (
+                            <>
+                                <p className="text-slate-600">Mode: <span className="font-medium text-slate-800">{isRetail ? "Penjualan Kasir / POS" : "Servis Cepat"}</span></p>
+                                <p className="text-slate-600 font-mono">Bon: <span className="font-medium text-slate-800">{invoice.nomor_bon || invoiceNumber}</span></p>
+                            </>
+                        )}
                     </div>
 
                     <div className="space-y-0.5">
                         <span className="text-slate-400 font-bold uppercase tracking-wider block text-3xs print:text-[6.5px]">
                             Layanan & Petugas
                         </span>
-                        <p className="text-slate-800">Teknisi PIC: <strong className="text-slate-900">{tiket.teknisi?.nama || "Tim Teknisi YVS"}</strong></p>
-                        <p className="text-slate-800">Paket SLA: <strong className="text-blue-700 uppercase font-mono">{tiket.sla_paket || "Reguler"}</strong></p>
-                        <p className="text-slate-500 font-mono">Masuk: {new Date(tiket.created_at).toLocaleDateString('id-ID')}</p>
+                        <p className="text-slate-800">{tiket ? "Teknisi PIC" : "Kasir / Petugas"}: <strong className="text-slate-900">{tiket?.teknisi?.nama || invoice.kasir_nama || "Tim YVS"}</strong></p>
+                        <p className="text-slate-800">Paket SLA: <strong className="text-blue-700 uppercase font-mono">{tiket?.sla_paket || (isRetail ? "POS Langsung" : "Reguler")}</strong></p>
+                        <p className="text-slate-500 font-mono">Tanggal: {new Date(tiket?.created_at || invoice.created_at).toLocaleDateString('id-ID')}</p>
                     </div>
                 </div>
 
@@ -436,36 +470,53 @@ export default function InvoiceDetail() {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-150">
-                            <tr className="hover:bg-slate-50/50">
-                                <td className="py-1.5 px-2 print:py-0.5 print:px-1 text-center text-slate-400 font-mono">1</td>
-                                <td className="py-1.5 px-2 print:py-0.5 print:px-1 text-slate-900">
-                                    <span className="font-bold block leading-tight">Biaya Jasa Servis & Penanganan Teknis</span>
-                                    <span className="text-3xs print:text-[6.5px] text-slate-500">Tindakan reparasi, solder/reballing, instalasi & pengujian fungsi perangkat</span>
-                                </td>
-                                <td className="py-1.5 px-2 print:py-0.5 print:px-1 text-center text-slate-600 font-medium">Jasa Servis</td>
-                                <td className="py-1.5 px-2 print:py-0.5 print:px-1 text-right text-slate-600 font-mono">{formatRupiah(invoice.biaya_jasa)}</td>
-                                <td className="py-1.5 px-2 print:py-0.5 print:px-1 text-center text-slate-700 font-mono font-medium">1</td>
-                                <td className="py-1.5 px-2 print:py-0.5 print:px-1 text-right font-bold text-slate-900 font-mono">{formatRupiah(invoice.biaya_jasa)}</td>
-                            </tr>
-                            
-                            {sparepartsList.map((p, index) => (
-                                <tr key={index} className="hover:bg-slate-50/50">
-                                    <td className="py-1.5 px-2 print:py-0.5 print:px-1 text-center text-slate-400 font-mono">{index + 2}</td>
-                                    <td className="py-1.5 px-2 print:py-0.5 print:px-1 text-slate-900">
-                                        <span className="font-bold block leading-tight">{p.nama}</span>
-                                        <span className="text-3xs print:text-[6.5px] text-slate-500">Suku cadang / komponen pengganti resmi</span>
-                                    </td>
-                                    <td className="py-1.5 px-2 print:py-0.5 print:px-1 text-center text-slate-600">{p.kategori}</td>
-                                    <td className="py-1.5 px-2 print:py-0.5 print:px-1 text-right text-slate-600 font-mono">{formatRupiah(p.harga)}</td>
-                                    <td className="py-1.5 px-2 print:py-0.5 print:px-1 text-center text-slate-700 font-mono font-medium">{p.jumlah}</td>
-                                    <td className="py-1.5 px-2 print:py-0.5 print:px-1 text-right font-bold text-slate-900 font-mono">{formatRupiah(p.harga * p.jumlah)}</td>
-                                </tr>
-                            ))}
+                            {customLineItems ? (
+                                customLineItems.map((it, index) => (
+                                    <tr key={index} className="hover:bg-slate-50/50">
+                                        <td className="py-1.5 px-2 print:py-0.5 print:px-1 text-center text-slate-400 font-mono">{index + 1}</td>
+                                        <td className="py-1.5 px-2 print:py-0.5 print:px-1 text-slate-900">
+                                            <span className="font-bold block leading-tight">{it.nama}</span>
+                                            {it.kode && <span className="text-3xs print:text-[6.5px] text-slate-500 font-mono">Kode: {it.kode}</span>}
+                                        </td>
+                                        <td className="py-1.5 px-2 print:py-0.5 print:px-1 text-center text-slate-600">{it.kategori}</td>
+                                        <td className="py-1.5 px-2 print:py-0.5 print:px-1 text-right text-slate-600 font-mono">{formatRupiah(it.harga)}</td>
+                                        <td className="py-1.5 px-2 print:py-0.5 print:px-1 text-center text-slate-700 font-mono font-medium">{it.jumlah}</td>
+                                        <td className="py-1.5 px-2 print:py-0.5 print:px-1 text-right font-bold text-slate-900 font-mono">{formatRupiah(it.subtotal)}</td>
+                                    </tr>
+                                ))
+                            ) : (
+                                <>
+                                    <tr className="hover:bg-slate-50/50">
+                                        <td className="py-1.5 px-2 print:py-0.5 print:px-1 text-center text-slate-400 font-mono">1</td>
+                                        <td className="py-1.5 px-2 print:py-0.5 print:px-1 text-slate-900">
+                                            <span className="font-bold block leading-tight">Biaya Jasa Servis & Penanganan Teknis</span>
+                                            <span className="text-3xs print:text-[6.5px] text-slate-500">Tindakan reparasi, solder/reballing, instalasi & pengujian fungsi perangkat</span>
+                                        </td>
+                                        <td className="py-1.5 px-2 print:py-0.5 print:px-1 text-center text-slate-600 font-medium">Jasa Servis</td>
+                                        <td className="py-1.5 px-2 print:py-0.5 print:px-1 text-right text-slate-600 font-mono">{formatRupiah(invoice.biaya_jasa)}</td>
+                                        <td className="py-1.5 px-2 print:py-0.5 print:px-1 text-center text-slate-700 font-mono font-medium">1</td>
+                                        <td className="py-1.5 px-2 print:py-0.5 print:px-1 text-right font-bold text-slate-900 font-mono">{formatRupiah(invoice.biaya_jasa)}</td>
+                                    </tr>
+                                    {sparepartsList.map((p, index) => (
+                                        <tr key={index} className="hover:bg-slate-50/50">
+                                            <td className="py-1.5 px-2 print:py-0.5 print:px-1 text-center text-slate-400 font-mono">{index + 2}</td>
+                                            <td className="py-1.5 px-2 print:py-0.5 print:px-1 text-slate-900">
+                                                <span className="font-bold block leading-tight">{p.nama}</span>
+                                                <span className="text-3xs print:text-[6.5px] text-slate-500">Suku cadang / komponen pengganti resmi</span>
+                                            </td>
+                                            <td className="py-1.5 px-2 print:py-0.5 print:px-1 text-center text-slate-600">{p.kategori}</td>
+                                            <td className="py-1.5 px-2 print:py-0.5 print:px-1 text-right text-slate-600 font-mono">{formatRupiah(p.harga)}</td>
+                                            <td className="py-1.5 px-2 print:py-0.5 print:px-1 text-center text-slate-700 font-mono font-medium">{p.jumlah}</td>
+                                            <td className="py-1.5 px-2 print:py-0.5 print:px-1 text-right font-bold text-slate-900 font-mono">{formatRupiah(p.harga * p.jumlah)}</td>
+                                        </tr>
+                                    ))}
+                                </>
+                            )}
                         </tbody>
                         <tfoot>
                             <tr className="border-t-2 border-slate-300 bg-slate-50/60 font-semibold text-3xs sm:text-2xs print:text-[7px]">
                                 <td colSpan="4" className="py-1 px-2 print:py-0.5 print:px-1 text-slate-500">
-                                    Subtotal Item ({sparepartsList.length + 1} item) &bull; Metode: <strong>{invoice.metode_pembayaran || "Tunai"}</strong>
+                                    Subtotal Item ({customLineItems ? customLineItems.length : sparepartsList.length + 1} item) &bull; Metode: <strong>{invoice.metode_pembayaran || "Tunai"}</strong>
                                 </td>
                                 <td className="py-1 px-2 print:py-0.5 print:px-1 text-right text-slate-600">
                                     SUBTOTAL:
@@ -533,7 +584,11 @@ export default function InvoiceDetail() {
                     <div className="max-w-md text-slate-600 leading-snug">
                         <div className="flex items-center gap-1.5 font-bold text-slate-900 mb-0.5">
                             <ShieldCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                            <span>Masa Garansi Servis: <span className="text-blue-700">{tiket.durasi_garansi || "1 Bulan"}</span></span>
+                            <span>
+                                {tiket
+                                    ? <>Masa Garansi Servis: <span className="text-blue-700">{tiket.durasi_garansi || "1 Bulan"}</span></>
+                                    : <>Bukti Pembayaran Resmi <span className="text-blue-700">{isRetail ? "Penjualan Retail POS" : "Layanan Toko"}</span></>}
+                            </span>
                         </div>
                         <p className="text-slate-500 text-3xs print:text-[6.5px]">
                             Garansi berlaku untuk perbaikan & komponen pengganti yang sama. Nota ini merupakan bukti pembayaran sah dan tanda serah terima resmi Yangversa Computer.
@@ -553,14 +608,16 @@ export default function InvoiceDetail() {
             </div>
 
             {/* Digital Warranty Certificate Modal */}
-            <WarrantyCertificateModal
-                isOpen={isWarrantyModalOpen}
-                onClose={() => setIsWarrantyModalOpen(false)}
-                tiket={tiket}
-                customer={customer}
-                perangkat={perangkat}
-                invoice={invoice}
-            />
+            {tiket && (
+                <WarrantyCertificateModal
+                    isOpen={isWarrantyModalOpen}
+                    onClose={() => setIsWarrantyModalOpen(false)}
+                    tiket={tiket}
+                    customer={customer}
+                    perangkat={perangkat}
+                    invoice={invoice}
+                />
+            )}
 
             {/* In-Store Customer Digital Signature Pad Modal */}
             <DigitalSignaturePadModal
