@@ -451,7 +451,13 @@ export default function InvoiceList() {
                                                         ? "bg-amber-50 text-amber-700 border border-amber-200"
                                                         : "bg-rose-50 text-rose-700 border border-rose-200"
                                                 }`}>
-                                                    {inv.status_pembayaran === "dp_awal" ? "DP Awal" : inv.status_pembayaran === "belum_lunas" ? "Belum Lunas" : "Lunas"}
+                                                    {inv.status_pembayaran === "dibatalkan"
+                                                        ? "Dibatalkan"
+                                                        : inv.status_pembayaran === "dp_awal" || inv.status_pembayaran === "dp"
+                                                        ? "DP Awal"
+                                                        : inv.status_pembayaran === "belum_lunas"
+                                                        ? "Belum Lunas"
+                                                        : "Lunas"}
                                                 </span>
                                                 {inv.metode_pembayaran && (
                                                     <span className="text-3xs text-slate-400">&bull; {inv.metode_pembayaran}</span>
@@ -541,7 +547,13 @@ export default function InvoiceList() {
                                                 ? "bg-amber-50 text-amber-700 border border-amber-200"
                                                 : "bg-rose-50 text-rose-700 border border-rose-200"
                                         }`}>
-                                            {inv.status_pembayaran === "dp_awal" ? "DP Awal" : inv.status_pembayaran === "belum_lunas" ? "Belum Lunas" : "Lunas"}
+                                            {inv.status_pembayaran === "dibatalkan"
+                                                ? "Dibatalkan"
+                                                : inv.status_pembayaran === "dp_awal" || inv.status_pembayaran === "dp"
+                                                ? "DP Awal"
+                                                : inv.status_pembayaran === "belum_lunas"
+                                                ? "Belum Lunas"
+                                                : "Lunas"}
                                         </span>
                                     </td>
                                     <td className="px-6 py-4 text-slate-500 text-xs">

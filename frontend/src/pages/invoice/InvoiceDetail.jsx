@@ -406,7 +406,13 @@ export default function InvoiceDetail() {
                                     ? "bg-amber-100 text-amber-800 border border-amber-300"
                                     : "bg-rose-100 text-rose-800 border border-rose-300"
                             }`}>
-                                {invoice.status_pembayaran === "dp_awal" ? "DP AWAL" : (invoice.status_pembayaran || "LUNAS").toUpperCase()}
+                                {invoice.status_pembayaran === "dibatalkan"
+                                    ? "DIBATALKAN"
+                                    : invoice.status_pembayaran === "dp_awal" || invoice.status_pembayaran === "dp"
+                                    ? "DP AWAL"
+                                    : invoice.status_pembayaran === "belum_lunas"
+                                    ? "BELUM LUNAS"
+                                    : (invoice.status_pembayaran || "LUNAS").toUpperCase()}
                             </span>
                         </div>
                         <p className="text-base sm:text-lg print:text-sm font-mono font-black text-blue-700 leading-tight">
