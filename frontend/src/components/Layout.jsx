@@ -140,6 +140,7 @@ const adminNavGroups = [
         icon: Wrench,
         items: [
             { path: "/sparepart", label: "Katalog Sparepart", icon: Wrench },
+            { path: "/lelang", label: "Unit Lelang & Refurbish", icon: Laptop },
             { path: "/rma", label: "Klaim RMA Supplier", icon: RotateCcw },
             { path: "/supplier", label: "Direktori Supplier", icon: Building2 },
         ]
@@ -150,7 +151,9 @@ const adminNavGroups = [
         icon: FileText,
         items: [
             { path: "/invoice", label: "Invoice & Kasir", icon: FileText },
+            { path: "/keuangan", label: "Kasir, OpEx & Payroll", icon: FileText },
             { path: "/retensi", label: "Retensi & CRM Pelanggan", icon: HeartHandshake },
+            { path: "/whatsapp-gateway", label: "WhatsApp Gateway", icon: MessageCircle },
             { path: "/marketing", label: "Marketing & Promo", icon: Megaphone },
         ]
     },
@@ -502,6 +505,7 @@ export default function Layout({ children }) {
             "/dashboard": "dashboard.view", "/tiket-servis": "tickets.view", "/perangkat": "devices.view",
             "/customer": "customers.view", "/loaner": "loaners.view", "/sparepart": "inventory.view",
             "/rma": "suppliers.view", "/supplier": "suppliers.view", "/invoice": "invoices.view",
+            "/keuangan": "invoices.view", "/lelang": "inventory.view", "/whatsapp-gateway": "crm.view",
             "/retensi": "crm.view", "/marketing": "marketing.view", "/attendance": "attendance.self", "/wiki": "wiki.view",
             "/recruitment": "recruitment.view", "/users": "roles.manage", "/database": "system.database",
             "/audit-log": "audit.view", "/roles": "roles.manage"

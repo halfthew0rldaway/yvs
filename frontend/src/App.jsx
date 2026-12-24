@@ -49,6 +49,9 @@ const SupplierList = lazyWithRetry(() => import("./pages/supplier/SupplierList")
 const DatabaseManagement = lazyWithRetry(() => import("./pages/database/DatabaseManagement"));
 const AuditLogList = lazyWithRetry(() => import("./pages/audit/AuditLogList"));
 const AttendancePage = lazyWithRetry(() => import("./pages/attendance/AttendancePage"));
+const FinanceHubPage = lazyWithRetry(() => import("./pages/finance/FinanceHubPage"));
+const RefurbishList = lazyWithRetry(() => import("./pages/refurbish/RefurbishList"));
+const WhatsappCenterPage = lazyWithRetry(() => import("./pages/whatsapp/WhatsappCenterPage"));
 const NotFound = lazyWithRetry(() => import("./pages/NotFound"));
 
 function PageLoader() {
@@ -186,6 +189,9 @@ export default function App() {
                     <Route path="/tiket-servis/:id/diagnosis" element={<ProtectedRoute permissions={["tickets.diagnosis"]}><DiagnosisForm /></ProtectedRoute>} />
                     <Route path="/tiket-servis/:id/log" element={<ProtectedRoute permissions={["tickets.view"]}><LogPerbaikanList /></ProtectedRoute>} />
                     <Route path="/retensi" element={<ProtectedRoute permissions={["crm.view"]}><RetensiCrm /></ProtectedRoute>} />
+                    <Route path="/whatsapp-gateway" element={<ProtectedRoute permissions={["crm.view"]}><WhatsappCenterPage /></ProtectedRoute>} />
+                    <Route path="/keuangan" element={<ProtectedRoute permissions={["invoices.view"]}><FinanceHubPage /></ProtectedRoute>} />
+                    <Route path="/lelang" element={<ProtectedRoute permissions={["inventory.view"]}><RefurbishList /></ProtectedRoute>} />
                     <Route path="/marketing" element={<ProtectedRoute permissions={["marketing.view"]}><MarketingPage /></ProtectedRoute>} />
                     <Route path="/loaner" element={<ProtectedRoute permissions={["loaners.view"]}><LoanerList /></ProtectedRoute>} />
                     <Route path="/sparepart" element={<ProtectedRoute permissions={["inventory.view"]}><SparepartList /></ProtectedRoute>} />

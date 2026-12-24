@@ -957,3 +957,131 @@ model CampaignNote {
   @@index([saluran])
   @@index([tanggal_publikasi])
 }
+
+// =========================================================================
+// Feature: Finance Hub (Tutup Kasir Harian, Pengeluaran OpEx, Payroll Staf)
+// =========================================================================
+model CashRegisterShift {
+  id                    Int       @id @default(autoincrement())
+  tanggal               DateTime  @db.Date
+  kasir_id              Int?
+  kasir_nama            String    @db.VarChar(150)
+  modal_awal            Int       @default(0)
+  total_tunai_sistem    Int       @default(0)
+  total_transfer_sistem Int       @default(0)
+  total_qris_sistem     Int       @default(0)
+  total_kas_kecil       Int       @default(0)
+  uang_fisik_laci       Int?
+  selisih               Int?
+  status                String    @default("buka") @db.VarChar(20) // buka, tutup
+  catatan               String?   @db.Text
+  opened_at             DateTime  @default(now())
+  closed_at             DateTime?
+  created_at            DateTime  @default(now())
+  updated_at            DateTime  @updatedAt
+
+  @@index([tanggal])
+  @@index([status])
+  @@index([kasir_id])
+}
+
+model OperationalExpense {
+  id                Int      @id @default(autoincrement())
+  tanggal           DateTime @db.Date
+  kategori          String   @db.VarChar(80) // Sewa, Listrik & Air, Internet, Gaji & Tunjangan, Kas Kecil, Alat Kerja, Ongkir & Kurir, Marketing, Lainnya
+  deskripsi         String   @db.VarChar(255)
+  nominal           Int      @default(0)
+  metode_pembayaran String   @default("Tunai") @db.VarChar(50)
+  sumber_dana       String   @default("rekening_toko") @db.VarChar(30) // kas_laci, rekening_toko
+  shift_id          Int?
+  bukti_url         String?  @db.VarChar(255)
+  user_id           Int?
+  user_nama         String?  @db.VarChar(150)
+  created_at        DateTime @default(now())
+  updated_at        DateTime @updatedAt
+
+  @@index([tanggal])
+  @@index([kategori])
+  @@index([sumber_dana])
+}
+
+model PayrollRecord {
+  id                 Int       @id @default(autoincrement())
+  periode            String    @db.VarChar(7) // YYYY-MM
+  user_id            Int
+  user_nama          String    @db.VarChar(150)
+  jabatan            String?   @db.VarChar(100)
+  gaji_pokok         Int       @default(0)
+  tunjangan_hadir    Int       @default(0)
+  hari_hadir         Int       @default(0)
+  menit_terlambat    Int       @default(0)
+  potongan_terlambat Int       @default(0)
+  total_omzet_servis Int       @default(0)
+  persen_komisi      Float     @default(10)
+  komisi_servis      Int       @default(0)
+  bonus              Int       @default(0)
+  potongan_lain      Int       @default(0)
+  total_gaji         Int       @default(0)
+  status             String    @default("draft") @db.VarChar(20) // draft, dibayar
+  catatan            String?   @db.Text
+  paid_at            DateTime?
+  created_at         DateTime  @default(now())
+  updated_at         DateTime  @updatedAt
+
+  @@unique([periode, user_id])
+  @@index([periode])
+  @@index([status])
+}
+
+// =========================================================================
+// Feature: Unit Lelang / Refurbish (KomputerAwet Second & Auction Inventory)
+// =========================================================================
+model RefurbishUnit {
+  id                  Int      @id @default(autoincrement())
+  kode_unit           String   @unique @db.VarChar(40) // LBG-YYYYMM-XXX
+  batch_lelang        String?  @db.VarChar(120)
+  jenis_perangkat     String   @default("Laptop") @db.VarChar(60)
+  merek               String   @db.VarChar(80)
+  model               String   @db.VarChar(150)
+  serial_number       String?  @db.VarChar(100)
+  spesifikasi         String?  @db.Text
+  kondisi_awal        String?  @db.Text
+  harga_beli_lelang   Int      @default(0)
+  biaya_part_upgrade  Int      @default(0)
+  biaya_jasa_internal Int      @default(0)
+  total_hpp           Int      @default(0)
+  harga_jual_target   Int      @default(0)
+  harga_terjual       Int?
+  status              String   @default("masuk_lelang") @db.VarChar(30) // masuk_lelang, qc_refurbish, siap_jual, terjual, kanibal_part
+  teknisi_id          Int?
+  teknisi_nama        String?  @db.VarChar(150)
+  invoice_id          Int?
+  catatan             String?  @db.Text
+  created_at          DateTime @default(now())
+  updated_at          DateTime @updatedAt
+
+  @@index([status])
+  @@index([batch_lelang])
+  @@index([invoice_id])
+}
+
+// =========================================================================
+// Feature: WhatsApp Automation Gateway & Dispatch Log
+// =========================================================================
+model WhatsappLog {
+  id             Int      @id @default(autoincrement())
+  tujuan_telepon String   @db.VarChar(50)
+  tujuan_nama    String?  @db.VarChar(150)
+  event_type     String   @db.VarChar(60) // tiket_masuk, estimasi_acc, unit_selesai, recall_crm, rekrutmen_undangan, manual
+  pesan          String   @db.Text
+  provider       String   @default("simulasi") @db.VarChar(40) // fonnte, wablas, webhook, simulasi
+  status         String   @default("simulasi") @db.VarChar(20) // terkirim, gagal, simulasi
+  response_info  String?  @db.VarChar(255)
+  entity_type    String?  @db.VarChar(40)
+  entity_id      Int?
+  created_at     DateTime @default(now())
+
+  @@index([event_type])
+  @@index([status])
+  @@index([created_at])
+}

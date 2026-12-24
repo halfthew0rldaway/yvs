@@ -2,7 +2,8 @@ import { useState, useEffect } from "react";
 import { useParams, Link, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import api from "../../services/api";
-import { ArrowLeft, Printer, CheckCircle2, ShieldCheck, FileText, PenTool, Download, Share2, User, MonitorSmartphone, Wrench, RotateCcw } from "lucide-react";
+import { ArrowLeft, Printer, CheckCircle2, ShieldCheck, FileText, PenTool, Download, Share2, User, MonitorSmartphone, Wrench, RotateCcw, Receipt } from "lucide-react";
+import { printEscPosBluetooth, printThermalReceiptPopup } from "../../services/escposReceiptService";
 import { 
     WorkshopSignatureStamp, 
     DigitalSignatureToggleBar 
@@ -343,6 +344,28 @@ export default function InvoiceDetail() {
                             <span>Garansi</span>
                         </button>
                     )}
+
+                    <button
+                        type="button"
+                        onClick={async () => {
+                            if (navigator?.bluetooth && !isNativePlatform()) {
+                                try {
+                                    const res = await printEscPosBluetooth(invoice);
+                                    toast.success(`Struk 58mm terkirim ke ${res.deviceName}`);
+                                    return;
+                                } catch {
+                                    // Fallback cleanly to 58mm browser receipt print
+                                }
+                            }
+                            const opened = printThermalReceiptPopup(invoice);
+                            if (!opened) toast.error("Izinkan popup browser untuk mencetak struk 58mm.");
+                        }}
+                        className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-white hover:bg-slate-100 active:scale-95 text-slate-700 rounded-xl text-xs font-semibold transition-all border border-slate-200 shadow-2xs cursor-pointer"
+                        title="Cetak Struk Thermal 58mm (ESC/POS Bluetooth atau Browser Roll)"
+                    >
+                        <Receipt className="w-3.5 h-3.5 shrink-0 text-blue-600" />
+                        <span>Struk 58mm</span>
+                    </button>
 
                     <button
                         type="button"

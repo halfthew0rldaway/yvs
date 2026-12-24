@@ -33,6 +33,9 @@ const activityLogRoutes = require("./routes/activity-log.routes");
 const attendanceRoutes = require("./routes/attendance.routes");
 const roleRoutes = require("./routes/role.routes");
 const marketingRoutes = require("./routes/marketing.routes");
+const financeRoutes = require("./routes/finance.routes");
+const refurbishRoutes = require("./routes/refurbish.routes");
+const whatsappRoutes = require("./routes/whatsapp.routes");
 const activityLogger = require("./middleware/activityLogger");
 const sanitizeRequest = require("./middleware/sanitizeRequest");
 const errorHandler = require("./middleware/errorHandler");
@@ -162,6 +165,9 @@ app.use("/api/suppliers", supplierRoutes);
 app.use("/api/activity-logs", activityLogRoutes);
 app.use("/api/attendance", attendanceRoutes);
 app.use("/api/marketing", marketingRoutes);
+app.use("/api/finance", financeRoutes);
+app.use("/api/refurbish", refurbishRoutes);
+app.use("/api/whatsapp", whatsappRoutes);
 
 // Health check endpoints
 app.get("/api/health", (req, res) => {
