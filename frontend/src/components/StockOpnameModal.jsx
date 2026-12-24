@@ -197,20 +197,20 @@ export default function StockOpnameModal({ isOpen, onClose, onSuccess }) {
 
                         {/* Opname Summary Strip */}
                         {items.length > 0 && (
-                            <div className="grid grid-cols-3 gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-                                <div>
-                                    <p className="text-2xs text-slate-500 font-semibold">Item Dicek</p>
-                                    <p className="text-sm font-black text-slate-900">{items.length} <span className="font-normal text-2xs text-slate-500">({changedCount} beda)</span></p>
+                            <div className="grid grid-cols-3 gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                <div className="min-w-0">
+                                    <p className="text-2xs text-slate-500 font-semibold truncate">Item Dicek</p>
+                                    <p className="text-sm font-bold font-mono tabular-nums text-slate-900 truncate">{items.length} <span className="font-normal text-2xs text-slate-500">({changedCount})</span></p>
                                 </div>
-                                <div>
-                                    <p className="text-2xs text-slate-500 font-semibold">Selisih Unit</p>
-                                    <p className={`text-sm font-black font-mono ${totalSelisihUnit === 0 ? "text-emerald-600" : totalSelisihUnit > 0 ? "text-blue-600" : "text-rose-600"}`}>
+                                <div className="min-w-0">
+                                    <p className="text-2xs text-slate-500 font-semibold truncate">Selisih Unit</p>
+                                    <p className={`text-sm font-bold font-mono tabular-nums truncate ${totalSelisihUnit === 0 ? "text-emerald-600" : totalSelisihUnit > 0 ? "text-blue-600" : "text-rose-600"}`}>
                                         {totalSelisihUnit > 0 ? `+${totalSelisihUnit}` : totalSelisihUnit}
                                     </p>
                                 </div>
-                                <div>
-                                    <p className="text-2xs text-slate-500 font-semibold">Dampak HPP</p>
-                                    <p className={`text-sm font-black font-mono truncate ${totalSelisihHpp === 0 ? "text-emerald-600" : totalSelisihHpp > 0 ? "text-blue-600" : "text-rose-600"}`}>
+                                <div className="min-w-0">
+                                    <p className="text-2xs text-slate-500 font-semibold truncate">Dampak HPP</p>
+                                    <p className={`text-sm font-bold font-mono tabular-nums truncate ${totalSelisihHpp === 0 ? "text-emerald-600" : totalSelisihHpp > 0 ? "text-blue-600" : "text-rose-600"}`}>
                                         {totalSelisihHpp > 0 ? `+${formatRupiah(totalSelisihHpp)}` : formatRupiah(totalSelisihHpp)}
                                     </p>
                                 </div>

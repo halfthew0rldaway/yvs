@@ -119,14 +119,14 @@ export default function WhatsappCenterPage() {
                             <option value="manual">Pesan Manual Bebas</option>
                         </CustomSelect>
                     </div>
-                    <div className="grid grid-cols-2 gap-2.5">
-                        <div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div className="min-w-0">
                             <label className="block font-bold text-slate-700 mb-1">No. WhatsApp Tujuan *</label>
-                            <input type="text" required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0812xxxxxxxx" className="w-full h-9 px-3 bg-slate-50 border border-slate-200 rounded-xl font-mono" />
+                            <input type="text" required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0812xxxxxxxx" className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl font-mono text-xs sm:text-sm" />
                         </div>
-                        <div>
+                        <div className="min-w-0">
                             <label className="block font-bold text-slate-700 mb-1">Nama Penerima</label>
-                            <input type="text" value={nama} onChange={(e) => setNama(e.target.value)} placeholder="Budi Santoso" className="w-full h-9 px-3 bg-slate-50 border border-slate-200 rounded-xl" />
+                            <input type="text" value={nama} onChange={(e) => setNama(e.target.value)} placeholder="Budi Santoso" className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm" />
                         </div>
                     </div>
                     <div>

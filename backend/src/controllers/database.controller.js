@@ -93,7 +93,12 @@ async function getStats(req, res) {
             promotionCount,
             campaignNoteCount,
             attendanceCount,
-            leaveCount
+            leaveCount,
+            shiftCount,
+            expenseCount,
+            payrollCount,
+            refurbishCount,
+            whatsappLogCount
         ] = await Promise.all([
             prisma.customer.count().catch(() => 0),
             prisma.perangkat.count().catch(() => 0),
@@ -111,12 +116,18 @@ async function getStats(req, res) {
             prisma.promotion.count().catch(() => 0),
             prisma.campaignNote.count().catch(() => 0),
             prisma.attendanceRecord.count().catch(() => 0),
-            prisma.leaveRequest.count().catch(() => 0)
+            prisma.leaveRequest.count().catch(() => 0),
+            prisma.cashRegisterShift.count().catch(() => 0),
+            prisma.operationalExpense.count().catch(() => 0),
+            prisma.payrollRecord.count().catch(() => 0),
+            prisma.refurbishUnit.count().catch(() => 0),
+            prisma.whatsappLog.count().catch(() => 0)
         ]);
 
         const totalRecords = customerCount + perangkatCount + tiketCount + invoiceCount + 
             sparepartCount + restockCount + activityLogCount + loanerCount + rmaCount + wikiCount + sopCount +
-            jobCount + applicantCount + promotionCount + campaignNoteCount + attendanceCount + leaveCount;
+            jobCount + applicantCount + promotionCount + campaignNoteCount + attendanceCount + leaveCount +
+            shiftCount + expenseCount + payrollCount + refurbishCount + whatsappLogCount;
 
         // 4. Last backup activity
         let lastBackup = null;
@@ -151,6 +162,9 @@ async function getStats(req, res) {
                 recruitment: jobCount + applicantCount,
                 marketing: promotionCount + campaignNoteCount,
                 attendance: attendanceCount + leaveCount,
+                finance: shiftCount + expenseCount + payrollCount,
+                refurbish: refurbishCount,
+                whatsapp: whatsappLogCount,
                 wiki: wikiCount,
                 sop: sopCount
             },
@@ -518,6 +532,34 @@ async function exportData(req, res) {
                 status: l.status,
                 alasan: l.alasan || "-"
             }));
+        }
+
+        // 13. Keuangan (Shift Kasir, Pengeluaran OpEx, Payroll)
+        if (modules.includes("invoices") || modules.includes("finance") || modules.includes("all")) {
+            const [shifts, expenses, payrolls] = await Promise.all([
+                prisma.cashRegisterShift.findMany({ where: dateFilter ? { created_at: dateFilter } : undefined, orderBy: { id: "desc" } }),
+                prisma.operationalExpense.findMany({ where: dateFilter ? { tanggal: dateFilter } : undefined, orderBy: { id: "desc" } }),
+                prisma.payrollRecord.findMany({ orderBy: [{ periode: "desc" }, { id: "asc" }] }),
+            ]);
+            if (shifts.length > 0) dataMap["Shift_Kasir"] = shifts;
+            if (expenses.length > 0) dataMap["Pengeluaran_OpEx"] = expenses;
+            if (payrolls.length > 0) dataMap["Payroll_Staf"] = payrolls;
+        }
+
+        // 14. Unit Lelang / Refurbish
+        if (modules.includes("spareparts") || modules.includes("refurbish") || modules.includes("all")) {
+            const units = await prisma.refurbishUnit.findMany({ orderBy: { id: "desc" } });
+            if (units.length > 0) dataMap["Unit_Lelang_Refurbish"] = units;
+        }
+
+        // 15. Log WhatsApp Gateway
+        if (modules.includes("activityLogs") || modules.includes("whatsapp") || modules.includes("all")) {
+            const waLogs = await prisma.whatsappLog.findMany({
+                where: dateFilter ? { created_at: dateFilter } : undefined,
+                orderBy: { id: "desc" },
+                take: 1000,
+            });
+            if (waLogs.length > 0) dataMap["Log_WhatsApp"] = waLogs;
         }
 
         // Record backup in Activity Log

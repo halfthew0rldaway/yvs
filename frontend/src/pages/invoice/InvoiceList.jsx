@@ -292,26 +292,26 @@ export default function InvoiceList() {
                     {showPnlPanel && (
                         <div className="p-4 sm:p-5 border-t border-slate-100 space-y-4">
                             {reportData.summary?.totalModal !== undefined && (
-                                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                                    <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80">
-                                        <p className="text-2xs font-bold text-emerald-700 uppercase">Laba Kotor</p>
-                                        <p className="text-base sm:text-lg font-black font-mono text-emerald-900 mt-0.5 truncate">{formatRupiah(reportData.summary.labaKotor)}</p>
-                                        <p className="text-3xs text-emerald-700 mt-0.5">Margin {reportData.summary.marginPersen || 0}%</p>
+                                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+                                    <div className="min-w-0 p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80">
+                                        <p className="text-2xs font-bold text-emerald-700 uppercase truncate">Laba Kotor</p>
+                                        <p className="text-base xs:text-lg sm:text-xl font-bold font-mono tabular-nums text-emerald-900 mt-0.5 truncate">{formatRupiah(reportData.summary.labaKotor)}</p>
+                                        <p className="text-2xs text-emerald-700 mt-0.5 truncate">Margin {reportData.summary.marginPersen || 0}%</p>
                                     </div>
-                                    <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                                        <p className="text-2xs font-bold text-slate-500 uppercase">Total Modal (HPP)</p>
-                                        <p className="text-base sm:text-lg font-black font-mono text-slate-900 mt-0.5 truncate">{formatRupiah(reportData.summary.totalModal)}</p>
-                                        <p className="text-3xs text-slate-500 mt-0.5">Akumulasi modal barang</p>
+                                    <div className="min-w-0 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                                        <p className="text-2xs font-bold text-slate-500 uppercase truncate">Total Modal (HPP)</p>
+                                        <p className="text-base xs:text-lg sm:text-xl font-bold font-mono tabular-nums text-slate-900 mt-0.5 truncate">{formatRupiah(reportData.summary.totalModal)}</p>
+                                        <p className="text-2xs text-slate-500 mt-0.5 truncate">Akumulasi modal</p>
                                     </div>
-                                    <div className="p-3.5 rounded-xl bg-blue-50/60 border border-blue-200/80">
-                                        <p className="text-2xs font-bold text-blue-700 uppercase">Omzet Servis vs Retail</p>
-                                        <p className="text-xs font-mono font-bold text-blue-900 mt-1 truncate">Servis: {formatRupiah(reportData.summary.pendapatanServis)}</p>
-                                        <p className="text-xs font-mono font-bold text-emerald-800 truncate">Retail: {formatRupiah(reportData.summary.pendapatanRetail)}</p>
+                                    <div className="min-w-0 p-3.5 rounded-xl bg-blue-50/60 border border-blue-200/80">
+                                        <p className="text-2xs font-bold text-blue-700 uppercase truncate">Servis vs Retail</p>
+                                        <p className="text-xs font-mono font-bold tabular-nums text-blue-900 mt-1 truncate">Servis: {formatRupiah(reportData.summary.pendapatanServis)}</p>
+                                        <p className="text-xs font-mono font-bold tabular-nums text-emerald-800 truncate">Retail: {formatRupiah(reportData.summary.pendapatanRetail)}</p>
                                     </div>
-                                    <div className="p-3.5 rounded-xl bg-amber-50/60 border border-amber-200/80">
-                                        <p className="text-2xs font-bold text-amber-700 uppercase">Total Apresiasi / Diskon</p>
-                                        <p className="text-base sm:text-lg font-black font-mono text-amber-900 mt-0.5 truncate">{formatRupiah(reportData.summary.totalDiskon || 0)}</p>
-                                        <p className="text-3xs text-amber-700 mt-0.5">Promo &amp; potongan kasir</p>
+                                    <div className="min-w-0 p-3.5 rounded-xl bg-amber-50/60 border border-amber-200/80">
+                                        <p className="text-2xs font-bold text-amber-700 uppercase truncate">Apresiasi / Diskon</p>
+                                        <p className="text-base xs:text-lg sm:text-xl font-bold font-mono tabular-nums text-amber-900 mt-0.5 truncate">{formatRupiah(reportData.summary.totalDiskon || 0)}</p>
+                                        <p className="text-2xs text-amber-700 mt-0.5 truncate">Promo &amp; potongan</p>
                                     </div>
                                 </div>
                             )}

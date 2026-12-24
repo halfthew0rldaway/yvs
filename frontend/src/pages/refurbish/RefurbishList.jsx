@@ -159,26 +159,26 @@ export default function RefurbishList() {
             />
 
             {summary && (
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                    <div className="bg-white p-4 rounded-2xl border border-slate-200">
-                        <p className="text-2xs font-bold text-slate-500 uppercase">Total Unit</p>
-                        <p className="text-xl font-black text-slate-900 mt-0.5">{summary.totalUnit}</p>
-                        <p className="text-3xs text-slate-500">{summary.dalamProses} proses · {summary.siapJual} siap jual</p>
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+                    <div className="min-w-0 bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200">
+                        <p className="text-2xs font-bold text-slate-500 uppercase truncate">Total Unit</p>
+                        <p className="text-base xs:text-lg sm:text-xl font-bold font-mono tabular-nums text-slate-900 mt-0.5 truncate">{summary.totalUnit}</p>
+                        <p className="text-2xs text-slate-500 truncate">{summary.dalamProses} proses · {summary.siapJual} siap jual</p>
                     </div>
-                    <div className="bg-white p-4 rounded-2xl border border-blue-200">
-                        <p className="text-2xs font-bold text-blue-600 uppercase">Potensi Unit Siap Jual</p>
-                        <p className="text-base sm:text-lg font-black font-mono text-blue-800 mt-1 truncate">{formatRupiah(summary.potensiJualSiap)}</p>
+                    <div className="min-w-0 bg-white p-3.5 sm:p-4 rounded-2xl border border-blue-200">
+                        <p className="text-2xs font-bold text-blue-600 uppercase truncate">Potensi Siap Jual</p>
+                        <p className="text-base xs:text-lg sm:text-xl font-bold font-mono tabular-nums text-blue-800 mt-1 truncate">{formatRupiah(summary.potensiJualSiap)}</p>
                     </div>
                     {summary.totalInvestasiHpp !== undefined && (
-                        <div className="bg-white p-4 rounded-2xl border border-slate-200">
-                            <p className="text-2xs font-bold text-slate-500 uppercase">Modal HPP Tersimpan</p>
-                            <p className="text-base sm:text-lg font-black font-mono text-slate-900 mt-1 truncate">{formatRupiah(summary.totalInvestasiHpp)}</p>
+                        <div className="min-w-0 bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200">
+                            <p className="text-2xs font-bold text-slate-500 uppercase truncate">Modal HPP Tersimpan</p>
+                            <p className="text-base xs:text-lg sm:text-xl font-bold font-mono tabular-nums text-slate-900 mt-1 truncate">{formatRupiah(summary.totalInvestasiHpp)}</p>
                         </div>
                     )}
                     {summary.realizedProfit !== undefined && (
-                        <div className="bg-emerald-50 p-4 rounded-2xl border border-emerald-200">
-                            <p className="text-2xs font-bold text-emerald-700 uppercase">Profit Terealisasi ({summary.terjual} unit)</p>
-                            <p className="text-base sm:text-lg font-black font-mono text-emerald-800 mt-1 truncate">{formatRupiah(summary.realizedProfit)}</p>
+                        <div className="min-w-0 bg-emerald-50 p-3.5 sm:p-4 rounded-2xl border border-emerald-200">
+                            <p className="text-2xs font-bold text-emerald-700 uppercase truncate">Profit ({summary.terjual} unit)</p>
+                            <p className="text-base xs:text-lg sm:text-xl font-bold font-mono tabular-nums text-emerald-800 mt-1 truncate">{formatRupiah(summary.realizedProfit)}</p>
                         </div>
                     )}
                 </div>

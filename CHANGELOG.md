@@ -12,6 +12,22 @@ This project follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PA
 
 ---
 
+## [1.2.0] - 2026-12-24
+
+### Added
+- **Unified Service + Retail POS Invoicing & 2026 Pekayon Ledger Migration**:
+  - Unified `Invoice` (`tiket_id` nullable) + `InvoiceItem` model supporting both workshop service invoices and direct Retail POS sales (`POS-YYYYMM-XXXX`), atomic stock deduction, phone-based customer auto-linking, QR/Barcode scan-to-cart, atomic **Void / Retur** with stock restoration, and **58mm/80mm ESC/POS** thermal receipt printing (`escposReceiptService.js`).
+  - Migrated **1,761 invoices** and **3,884 line items** (Rp 1,184,346,500) from *Laporan Pekayon 2026* cleanly synced with `Customer` VIP badges, `Dashboard`, and full DB backups.
+- **Executive Finance Hub (`/keuangan`) — Tutup Kasir Harian, OpEx & Net Profit, Auto Payroll**:
+  - Added **Shift Closing** (`CashRegisterShift`), **Operational Expenses & Net Profit** (`OperationalExpense`, Laba Kotor − OpEx = Laba Bersih), **P&L Margin Analytics** with 1-click CSV export in `InvoiceList`, and **Automated Payroll & Technician Commission** (`PayrollRecord`) with printable PDF payslips.
+- **Unit Lelang & Refurbish (`/lelang`) & QR Mobile Stock Opname**:
+  - Added `RefurbishUnit` lifecycle tracking (`LBG-YYYYMM-XXX`) with HPP accumulation and 1-click sale to Retail POS, plus batch **QR Mobile Stock Opname** (`StockOpnameModal.jsx`) with HPP variance logging.
+- **KomputerAwet Documented Recruitment System & WhatsApp Automation Gateway (`/whatsapp-gateway`)**:
+  - Implemented weighted 100% scoring rubric (Penyaringan 10%, Wawancara 20%, Logika 15% min 60, Teknis 20% min 60, Praktik 35% min 70), mandatory Cek Referensi & Uji Coba gates, onboarding document tracker, full public career form (`/karir/:id`), Google Forms webhook, and migrated **32 real candidates** (`KA-20261213-001`..`KA-20261223-001`).
+  - Added pluggable WhatsApp Gateway (Fonnte/Wablas/Webhook + `wa.me` simulation fallback & audit log), expanded UI DB backup to all modules, and installed automated daily VPS `mysqldump` (14-day retention) + 5-minute health watchdog crons.
+
+---
+
 ## [1.1.2] - 2026-12-15
 
 ### Added

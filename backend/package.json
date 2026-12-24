@@ -1,6 +1,6 @@
 {
     "name": "repair-workshop-backend",
-    "version": "1.1.2",
+    "version": "1.2.0",
     "description": "Computer Repair Workshop Management System - Backend",
     "main": "src/app.js",
     "scripts": {

@@ -5,7 +5,7 @@ import AppConfig from "../services/config";
 
 const manifestUrl = "/downloads/servio-staging.json";
 const apkUrl = "/downloads/servio-staging.apk";
-const APP_VERSION = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "1.1.2";
+const APP_VERSION = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "1.2.0";
 
 export default function DownloadApp() {
     const [release, setRelease] = useState(null);
