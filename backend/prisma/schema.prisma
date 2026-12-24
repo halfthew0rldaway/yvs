@@ -718,22 +718,26 @@ model SopDocument {
 
 // Feature: Recruitment Center & Talent Acquisition
 model JobPosting {
-  id             Int      @id @default(autoincrement())
-  judul_posisi   String   @db.VarChar(150)
-  departemen     String   @db.VarChar(100) // Teknisi, Frontliner, Operasional, Back Office
-  tipe_kerja     String   @default("Full Time") // Full Time, Part Time, Magang, Kontrak
-  lokasi         String   @default("Workshop Utama")
-  nomor_kontak   String?  @db.VarChar(50) // WhatsApp HR / Narahubung Rekrutmen
-  status         String   @default("Aktif") // Aktif, Ditutup, Draft
-  is_public      Boolean  @default(false)
-  deskripsi      String?  @db.Text
-  kualifikasi    String?  @db.Text
-  gaji_min       Int?     @default(0)
-  gaji_max       Int?     @default(0)
-  external_links Json? // List of { platform: String, url: String }
-  iklan_template String?  @db.Text
-  created_at     DateTime @default(now())
-  updated_at     DateTime @updatedAt
+  id               Int      @id @default(autoincrement())
+  kode_posisi      String?  @db.VarChar(30) // e.g., TECH, CS, ADM
+  judul_posisi     String   @db.VarChar(150)
+  departemen       String   @db.VarChar(100) // Teknisi, Frontliner, Operasional, Back Office
+  tipe_kerja       String   @default("Full Time") // Full Time, Part Time, Magang, Kontrak
+  lokasi           String   @default("Workshop Utama")
+  nomor_kontak     String?  @db.VarChar(50) // WhatsApp HR / Narahubung Rekrutmen
+  status           String   @default("Aktif") // Aktif, Ditutup, Draft
+  is_public        Boolean  @default(false)
+  jumlah_kebutuhan Int      @default(1)
+  prioritas        String   @default("Normal") @db.VarChar(30) // Tinggi, Normal, Rendah
+  atasan_langsung  String?  @db.VarChar(100)
+  deskripsi        String?  @db.Text
+  kualifikasi      String?  @db.Text
+  gaji_min         Int?     @default(0)
+  gaji_max         Int?     @default(0)
+  external_links   Json? // List of { platform: String, url: String }
+  iklan_template   String?  @db.Text
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
 
   pelamar Applicant[]
 
@@ -743,26 +747,45 @@ model JobPosting {
 
 model Applicant {
   id             Int     @id @default(autoincrement())
+  kode_kandidat  String? @unique @db.VarChar(40) // Canonical ID: KA-YYYYMMDD-XXX
   job_posting_id Int
   nama_lengkap   String  @db.VarChar(150)
   email          String? @db.VarChar(150)
   nomor_telepon  String  @db.VarChar(50)
   alamat         String? @db.VarChar(255)
   pendidikan     String? @db.VarChar(100) // SMA/SMK TKJ, D3, S1, dll
+  nama_sekolah   String? @db.VarChar(150)
+  jurusan        String? @db.VarChar(150)
+  tahun_lulus    Int?
+  lulusan_baru   Boolean @default(false)
   pengalaman_thn Int?    @default(0)
   resume_url     String? @db.VarChar(255)
   portofolio_url String? @db.VarChar(255)
-  sumber_lamaran String? @default("Walk-in") @db.VarChar(100) // Walk-in, Instagram, JobStreet, LinkedIn, Glints, KitaLulus, WhatsApp, Rekomendasi, Website, Lainnya
-  status         String  @default("Baru Masuk") // Baru Masuk, Screening, Tes Logika & Teknis, Wawancara / Trial, Diterima, Ditolak
+  profil_detail  Json? // Structured intake answers (keahlian, motivasi, kepribadian, organisasi, dll)
+  sumber_lamaran String? @default("Walk-in") @db.VarChar(100) // Walk-in, Google Form, Instagram, JobStreet, LinkedIn, Glints, KitaLulus, WhatsApp, Rekomendasi, Website, Lainnya
+  status         String  @default("Baru Masuk") // Baru Masuk, Screening, Tes Logika & Teknis, Wawancara / Trial, Diterima, Ditolak, Mengundurkan Diri
 
-  // Rubrik Evaluasi KEOS (Skor 0 - 100)
-  skor_logika      Int?    @default(0) // Troubleshooting mindset & logic
-  skor_teknis      Int?    @default(0) // Hardware/Software mastery
-  skor_attitude    Int?    @default(0) // Integritas, komunikasi, tata krama
-  skor_sop         Int?    @default(0) // Disiplin sistem, kerapihan pengerjaan
-  catatan_evaluasi String? @db.Text
-  interview_at DateTime?
-  interview_location String? @db.VarChar(191)
+  // Rubrik Evaluasi Terbobot KomputerAwet (Skor 0 - 100)
+  skor_penyaringan  Int?    @default(0) // Bobot 10%
+  skor_wawancara    Int?    @default(0) // Bobot 20%
+  skor_logika       Int?    @default(0) // Bobot 15%, Min 60
+  skor_teknis       Int?    @default(0) // Bobot 20%, Min 60
+  skor_praktik      Int?    @default(0) // Bobot 35%, Min 70
+  skor_attitude     Int?    @default(0) // Legacy KEOS metric (retained for compatibility)
+  skor_sop          Int?    @default(0) // Legacy KEOS metric (retained for compatibility)
+  status_referensi  String  @default("Menunggu") @db.VarChar(30) // Menunggu, Terverifikasi, Bermasalah, Tidak Ada
+  catatan_referensi String? @db.Text
+  status_uji_coba   String  @default("Menunggu") @db.VarChar(30) // Menunggu, Lulus, Tidak Lulus
+  nilai_uji_coba    Int?    @default(0)
+  catatan_uji_coba  String? @db.Text
+  nilai_akhir       Float?  @default(0) // Weighted score 0-100
+  rekomendasi       String  @default("Ditahan") @db.VarChar(40) // Sangat Direkomendasikan, Direkomendasikan, Ditahan, Tidak Direkomendasikan
+  catatan_evaluasi  String? @db.Text
+  interview_at       DateTime?
+  interview_location String?   @db.VarChar(191)
+
+  // Pelacak Dokumen Onboarding (Offering, PKWT, NDA, Kode Etik)
+  dokumen_onboarding Json?
 
   // Onboarding ke User Staff
   user_id_hired Int?
@@ -776,6 +799,7 @@ model Applicant {
   @@index([job_posting_id])
   @@index([status])
   @@index([sumber_lamaran])
+  @@index([rekomendasi])
 }
 
 // Feature: Smart Attendance & Geofencing HR Management

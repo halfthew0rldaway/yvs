@@ -39,7 +39,7 @@ import ShareJobModal from "./ShareJobModal";
 import FilterPopover from "../../components/FilterPopover";
 import PageHeader from "../../components/common/PageHeader";
 import { loadPersistedFilters, savePersistedFilters, subscribeFilterReset } from "../../utils/filterPersistence";
-import { RECRUITMENT_SOURCES } from "./jobPresets";
+import { RECRUITMENT_SOURCES, RECOMMENDATION_STYLES } from "./jobPresets";
 import { formatInterview, safeRecruitmentUrl } from "./recruitmentUtils";
 
 const STATUS_TABS = [
@@ -50,6 +50,7 @@ const STATUS_TABS = [
     { id: "Wawancara / Trial", label: "Wawancara / Trial" },
     { id: "Diterima", label: "Diterima (Hired)" },
     { id: "Ditolak", label: "Ditolak" },
+    { id: "Mengundurkan Diri", label: "Mengundurkan Diri" },
 ];
 
 const STATUS_BADGES = {
@@ -59,6 +60,7 @@ const STATUS_BADGES = {
     "Wawancara / Trial": "bg-sky-50 text-sky-700 border-sky-200",
     "Diterima": "bg-emerald-50 text-emerald-700 border-emerald-200",
     "Ditolak": "bg-rose-50 text-rose-700 border-rose-200",
+    "Mengundurkan Diri": "bg-slate-200 text-slate-700 border-slate-300",
 };
 
 export default function RecruitmentDashboard() {
@@ -591,8 +593,11 @@ export default function RecruitmentDashboard() {
                     ) : (
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                             {applicants.map((app) => {
-                                const avgScore = Math.round((Number(app.skor_logika || 0) + Number(app.skor_teknis || 0) + Number(app.skor_attitude || 0) + Number(app.skor_sop || 0)) / 4);
-                                const hasEvaluation = avgScore > 0;
+                                const weightedScore = Number(app.nilai_akhir || 0);
+                                const legacyAvg = Math.round((Number(app.skor_logika || 0) + Number(app.skor_teknis || 0) + Number(app.skor_attitude || 0) + Number(app.skor_sop || 0)) / 4);
+                                const displayScore = weightedScore > 0 ? weightedScore : legacyAvg;
+                                const hasEvaluation = displayScore > 0;
+                                const recLabel = app.rekomendasi || "Ditahan";
 
                                 const matchedSource = RECRUITMENT_SOURCES.find(s => s.id === app.sumber_lamaran) || {
                                     id: app.sumber_lamaran || "Walk-in",
@@ -610,7 +615,12 @@ export default function RecruitmentDashboard() {
                                         <div className="space-y-3">
                                             <div className="flex flex-wrap items-center justify-between gap-1.5">
                                                 <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                                                    <span className="px-2 py-0.5 rounded-md text-2xs font-semibold bg-blue-50 text-blue-700 border border-blue-100 truncate max-w-[130px]">
+                                                    {app.kode_kandidat && (
+                                                        <span className="px-1.5 py-0.5 rounded text-3xs font-mono font-bold bg-slate-900 text-white shrink-0">
+                                                            {app.kode_kandidat}
+                                                        </span>
+                                                    )}
+                                                    <span className="px-2 py-0.5 rounded-md text-2xs font-semibold bg-blue-50 text-blue-700 border border-blue-100 truncate max-w-[120px]">
                                                         {app.job_posting?.judul_posisi || "Posisi"}
                                                     </span>
                                                     <span className={`px-2 py-0.5 rounded-md text-3xs font-semibold border ${matchedSource.color} flex items-center gap-1`}>
@@ -634,13 +644,23 @@ export default function RecruitmentDashboard() {
                                             </div>
 
                                             <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 space-y-1 text-xs">
-                                                <div className="flex items-center justify-between text-slate-500">
-                                                    <span>Pendidikan:</span>
-                                                    <span className="font-semibold text-slate-700 truncate max-w-[150px]">{app.pendidikan || "-"}</span>
+                                                <div className="flex items-center justify-between text-slate-500 gap-2">
+                                                    <span className="shrink-0">Pendidikan:</span>
+                                                    <span className="font-semibold text-slate-700 truncate text-right">
+                                                        {app.pendidikan || "-"}{app.jurusan ? ` · ${app.jurusan}` : ""}
+                                                    </span>
                                                 </div>
+                                                {app.nama_sekolah && (
+                                                    <div className="flex items-center justify-between text-slate-500 gap-2">
+                                                        <span className="shrink-0">Sekolah:</span>
+                                                        <span className="font-medium text-slate-700 truncate text-right">{app.nama_sekolah}</span>
+                                                    </div>
+                                                )}
                                                 <div className="flex items-center justify-between text-slate-500">
                                                     <span>Pengalaman:</span>
-                                                    <span className="font-semibold text-slate-700">{app.pengalaman_thn} Tahun</span>
+                                                    <span className="font-semibold text-slate-700">
+                                                        {app.pengalaman_thn} Tahun{app.lulusan_baru ? " (Fresh Grad)" : ""}
+                                                    </span>
                                                 </div>
                                             </div>
 
@@ -678,13 +698,16 @@ export default function RecruitmentDashboard() {
 
                                             {/* Score Preview */}
                                             {hasEvaluation ? (
-                                                <div className="flex items-center justify-between px-3 py-2 bg-blue-50/70 rounded-xl border border-blue-100">
+                                                <div className="flex items-center justify-between gap-2 px-3 py-2 bg-blue-50/70 rounded-xl border border-blue-100">
                                                     <span className="text-2xs font-semibold text-blue-900 flex items-center gap-1">
                                                         <Award className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                                                        <span>Skor Evaluasi KEOS:</span>
+                                                        <span>Nilai Akhir:</span>
+                                                        <strong className={`font-mono ${displayScore >= 85 ? "text-emerald-700" : displayScore >= 70 ? "text-blue-700" : "text-rose-700"}`}>
+                                                            {displayScore}/100
+                                                        </strong>
                                                     </span>
-                                                    <span className={`text-xs font-bold ${avgScore >= 75 ? "text-emerald-700" : avgScore >= 60 ? "text-amber-700" : "text-rose-700"}`}>
-                                                        {avgScore}/100
+                                                    <span className={`px-1.5 py-0.5 rounded-md text-3xs font-bold border shrink-0 ${RECOMMENDATION_STYLES[recLabel] || RECOMMENDATION_STYLES.Ditahan}`}>
+                                                        {recLabel}
                                                     </span>
                                                 </div>
                                             ) : (

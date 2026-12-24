@@ -475,14 +475,17 @@ function normalizeCourier(rawCourier) {
 function normalizeApplicantSource(rawSource) {
     if (!rawSource || typeof rawSource !== "string") return "Walk-in";
     const lower = rawSource.trim().toLowerCase();
-    if (lower.includes("walk")) return "Walk-in";
+    if (lower.includes("google form") || lower.includes("gform")) return "Google Form";
+    if (lower.includes("walk") || lower.includes("datang")) return "Walk-in";
     if (lower.includes("insta") || lower === "ig") return "Instagram";
+    if (lower.includes("facebook") || lower === "fb") return "Facebook";
     if (lower.includes("jobstreet")) return "JobStreet";
     if (lower.includes("linkedin")) return "LinkedIn";
     if (lower.includes("glints")) return "Glints";
     if (lower.includes("kitalulus")) return "KitaLulus";
     if (lower.includes("whatsapp") || lower === "wa") return "WhatsApp";
-    if (lower.includes("rekomendasi") || lower.includes("referral")) return "Rekomendasi";
+    if (lower.includes("sekolah") || lower.includes("smk") || lower.includes("kampus")) return "Sekolah";
+    if (lower.includes("rekomendasi") || lower.includes("referral") || lower.includes("referensi")) return "Rekomendasi";
     if (lower.includes("web")) return "Website";
     return "Lainnya";
 }

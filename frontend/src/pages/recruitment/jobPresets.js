@@ -145,15 +145,71 @@ ${job.kualifikasi}`,
 
 // Master Sumber / Saluran Rekrutmen Pelamar
 export const RECRUITMENT_SOURCES = [
+    { id: "Google Form", label: "Google Form (KomputerAwet)", short: "Google Form", color: "bg-violet-50 text-violet-700 border-violet-200" },
     { id: "Walk-in", label: "Walk-in / Datang Langsung", short: "Walk-in", color: "bg-amber-50 text-amber-700 border-amber-200" },
     { id: "Instagram", label: "Instagram (@komputerawet)", short: "Instagram", color: "bg-pink-50 text-pink-700 border-pink-200" },
+    { id: "Facebook", label: "Facebook", short: "Facebook", color: "bg-blue-50 text-blue-700 border-blue-200" },
     { id: "JobStreet", label: "JobStreet", short: "JobStreet", color: "bg-blue-50 text-blue-700 border-blue-200" },
     { id: "LinkedIn", label: "LinkedIn", short: "LinkedIn", color: "bg-sky-50 text-sky-700 border-sky-200" },
     { id: "Glints", label: "Glints", short: "Glints", color: "bg-rose-50 text-rose-700 border-rose-200" },
     { id: "KitaLulus", label: "KitaLulus", short: "KitaLulus", color: "bg-emerald-50 text-emerald-700 border-emerald-200" },
     { id: "WhatsApp", label: "WhatsApp / Chat CS", short: "WhatsApp", color: "bg-teal-50 text-teal-700 border-teal-200" },
+    { id: "Sekolah", label: "Sekolah / BKK SMK", short: "Sekolah", color: "bg-cyan-50 text-cyan-700 border-cyan-200" },
     { id: "Rekomendasi", label: "Rekomendasi / Referral", short: "Referral", color: "bg-purple-50 text-purple-700 border-purple-200" },
     { id: "Website", label: "Website Resmi", short: "Website", color: "bg-indigo-50 text-indigo-700 border-indigo-200" },
     { id: "Lainnya", label: "Lainnya / Sumber Lain", short: "Lainnya", color: "bg-slate-100 text-slate-700 border-slate-200" },
 ];
+
+export const RECOMMENDATION_STYLES = {
+    "Sangat Direkomendasikan": "bg-emerald-100 text-emerald-800 border-emerald-300",
+    "Direkomendasikan": "bg-blue-50 text-blue-700 border-blue-200",
+    "Ditahan": "bg-amber-50 text-amber-800 border-amber-200",
+    "Tidak Direkomendasikan": "bg-rose-50 text-rose-700 border-rose-200",
+};
+
+export function computeWeightedScorePreview({
+    skor_penyaringan = 0,
+    skor_wawancara = 0,
+    skor_logika = 0,
+    skor_teknis = 0,
+    skor_praktik = 0,
+    status_referensi = "Menunggu",
+    status_uji_coba = "Menunggu",
+}) {
+    const p = Math.max(0, Math.min(100, Number(skor_penyaringan) || 0));
+    const w = Math.max(0, Math.min(100, Number(skor_wawancara) || 0));
+    const l = Math.max(0, Math.min(100, Number(skor_logika) || 0));
+    const t = Math.max(0, Math.min(100, Number(skor_teknis) || 0));
+    const pr = Math.max(0, Math.min(100, Number(skor_praktik) || 0));
+    const nilai_akhir = Math.round((p * 0.1 + w * 0.2 + l * 0.15 + t * 0.2 + pr * 0.35) * 10) / 10;
+
+    const failed = [];
+    const pending = [];
+    const hasAny = p > 0 || w > 0 || l > 0 || t > 0 || pr > 0;
+    const allScored = p > 0 && w > 0 && l > 0 && t > 0 && pr > 0;
+
+    if (l > 0 && l < 60) failed.push(`Logika ${l} < min 60`);
+    else if (l === 0) pending.push("Logika belum dinilai");
+    if (t > 0 && t < 60) failed.push(`Teknis ${t} < min 60`);
+    else if (t === 0) pending.push("Teknis belum dinilai");
+    if (pr > 0 && pr < 70) failed.push(`Praktik ${pr} < min 70`);
+    else if (pr === 0) pending.push("Praktik belum dinilai");
+    if (p === 0) pending.push("Penyaringan belum dinilai");
+    if (w === 0) pending.push("Wawancara belum dinilai");
+
+    if (status_referensi === "Bermasalah") failed.push("Referensi bermasalah");
+    else if (status_referensi !== "Terverifikasi") pending.push(`Referensi: ${status_referensi}`);
+    if (status_uji_coba === "Tidak Lulus") failed.push("Uji coba tidak lulus");
+    else if (status_uji_coba !== "Lulus") pending.push(`Uji coba: ${status_uji_coba}`);
+    if (allScored && nilai_akhir < 70) failed.push(`Nilai Akhir ${nilai_akhir} < min 70`);
+
+    let rekomendasi = "Ditahan";
+    if (failed.length > 0) rekomendasi = "Tidak Direkomendasikan";
+    else if (!hasAny || pending.length > 0) rekomendasi = "Ditahan";
+    else if (nilai_akhir >= 85) rekomendasi = "Sangat Direkomendasikan";
+    else if (nilai_akhir >= 70) rekomendasi = "Direkomendasikan";
+    else rekomendasi = "Tidak Direkomendasikan";
+
+    return { nilai_akhir, rekomendasi, failed, pending };
+}
 
