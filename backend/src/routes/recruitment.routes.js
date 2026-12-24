@@ -16,7 +16,8 @@ const {
     hireApplicant,
     deleteApplicant,
     getPublicJob,
-    applyToPublicJob
+    applyToPublicJob,
+    ingestGoogleFormWebhook
 } = require("../controllers/recruitment.controller");
 
 const router = express.Router();
@@ -29,6 +30,13 @@ router.post("/public/jobs/:id/applications", rateLimit({
     legacyHeaders: false,
     message: { success: false, message: "Terlalu banyak pengajuan. Coba lagi nanti." }
 }), applyToPublicJob);
+router.post("/webhook/google-form", rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 60,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: "Batas request webhook tercapai." }
+}), ingestGoogleFormWebhook);
 
 router.use(authenticate);
 router.use((req, res, next) => requirePermission(req.method === "GET" ? "recruitment.view" : "recruitment.manage")(req, res, next));

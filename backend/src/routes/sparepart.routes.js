@@ -2,7 +2,7 @@ const express = require("express");
 const { body } = require("express-validator");
 const validate = require("../middleware/validate");
 const { authenticate, requirePermission } = require("../middleware/auth");
-const { getAll, getById, create, update, remove, use, removeUsage, restock, getUsageHistory, getRestockHistory, getAllRestockLogs, getRestockManifest, reminderRestock } = require("../controllers/sparepart.controller");
+const { getAll, getById, create, update, remove, use, removeUsage, restock, getUsageHistory, getRestockHistory, getAllRestockLogs, getRestockManifest, reminderRestock, commitStockOpname } = require("../controllers/sparepart.controller");
 
 const router = express.Router();
 
@@ -31,6 +31,7 @@ router.get("/restock-logs/all", requirePermission("inventory.view"), getAllResto
 router.get("/:id/usage-history", requirePermission("inventory.view"), getUsageHistory);
 router.get("/:id/restock-history", requirePermission("inventory.view"), getRestockHistory);
 router.get("/:id", requirePermission("inventory.view"), getById);
+router.post("/opname/commit", requirePermission("inventory.manage"), commitStockOpname);
 router.post("/", requirePermission("inventory.manage"), sparepartValidation, validate, create);
 router.post("/:id/restock", requirePermission("inventory.manage"), restock);
 router.post("/:id/reminder-restock", requirePermission("inventory.view"), reminderRestock);

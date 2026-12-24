@@ -1,5 +1,6 @@
 const prisma = require("../config/database");
 const bcrypt = require("bcrypt");
+const crypto = require("crypto");
 const { normalizePhone, normalizeEmail, normalizeName, normalizeApplicantSource } = require("../utils/normalize");
 const { parsePagination, buildPaginationResponse } = require("../utils/pagination");
 const {
@@ -149,6 +150,20 @@ function getContactChanges(body, creating) {
     if (body.pengalaman_thn !== undefined) changes.pengalaman_thn = number(body.pengalaman_thn, "Pengalaman kerja", 70);
     if (body.resume_url !== undefined) changes.resume_url = link(body.resume_url, "Tautan CV");
     if (body.portofolio_url !== undefined) changes.portofolio_url = link(body.portofolio_url, "Tautan portofolio");
+    if (body.profil_detail && typeof body.profil_detail === "object" && !Array.isArray(body.profil_detail)) {
+        const cleanProfile = {};
+        for (const [k, maxLen] of [
+            ["kota", 100], ["pengalaman_kerja_detail", 3000], ["keahlian_teknis", 3000],
+            ["sertifikasi", 1000], ["motivasi", 3000], ["kepribadian_cara_kerja", 2000],
+            ["keterampilan_nonteknis", 1000]
+        ]) {
+            if (body.profil_detail[k] !== undefined) {
+                const v = text(body.profil_detail[k], k, maxLen);
+                if (v) cleanProfile[k] = v;
+            }
+        }
+        if (Object.keys(cleanProfile).length > 0) changes.profil_detail = cleanProfile;
+    }
     return changes;
 }
 
@@ -325,9 +340,44 @@ const getPublicJob = action(async (req, res) => {
 
 const applyToPublicJob = action(async (req, res) => {
     const body = req.body || {};
-    if (!body.website) await recordApplicant(idOf(req.params.id), body, true);
-    res.status(201).json({ success: true, message: "Lamaran Anda sudah diterima." });
+    let created = null;
+    if (!body.website) created = await recordApplicant(idOf(req.params.id), body, true);
+    res.status(201).json({
+        success: true,
+        message: "Lamaran Anda sudah diterima.",
+        kode_kandidat: created?.kode_kandidat || null
+    });
 }, "Gagal mengirim lamaran. Coba lagi.");
+
+// Webhook Google Forms / Apps Script (dilindungi secret header x-recruitment-webhook-secret)
+const ingestGoogleFormWebhook = action(async (req, res) => {
+    const expected = String(process.env.RECRUITMENT_WEBHOOK_SECRET || "").trim();
+    if (!expected) {
+        return res.status(503).json({ success: false, message: "Webhook rekrutmen belum diaktifkan (RECRUITMENT_WEBHOOK_SECRET belum diatur)." });
+    }
+    const provided = String(req.headers["x-recruitment-webhook-secret"] || "").trim();
+    const expectedBuf = Buffer.from(expected);
+    const providedBuf = Buffer.from(provided);
+    if (expectedBuf.length !== providedBuf.length || !crypto.timingSafeEqual(expectedBuf, providedBuf)) {
+        return res.status(401).json({ success: false, message: "Webhook secret tidak valid." });
+    }
+
+    const body = req.body || {};
+    let jobId = body.job_posting_id ? idOf(body.job_posting_id) : null;
+    if (!jobId) {
+        const kodePosisi = text(body.kode_posisi, "Kode posisi", 30)?.toUpperCase() || "TECH";
+        const job = await prisma.jobPosting.findFirst({
+            where: { status: "Aktif", OR: [{ kode_posisi: kodePosisi }, { departemen: "Teknisi" }] },
+            orderBy: { id: "desc" },
+            select: { id: true }
+        });
+        if (!job) reject(404, "Tidak ada lowongan aktif untuk menerima lamaran webhook.");
+        jobId = job.id;
+    }
+
+    const data = await recordApplicant(jobId, { ...body, sumber_lamaran: body.sumber_lamaran || "Google Form" }, false);
+    res.status(201).json({ success: true, message: "Lamaran dari Google Form berhasil masuk ke ERP.", data });
+}, "Gagal memproses webhook rekrutmen.");
 
 async function saveApplicant(id, body, changes) {
     if (body.sumber_lamaran !== undefined) changes.sumber_lamaran = normalizeApplicantSource(body.sumber_lamaran);
@@ -432,5 +482,5 @@ const deleteApplicant = action(async (req, res) => {
 module.exports = {
     getOverviewStats, getJobPostings, getJobById, createJobPosting, updateJobPosting, deleteJobPosting,
     getApplicants, getApplicantById, createApplicant, updateApplicant, evaluateApplicant, hireApplicant, deleteApplicant,
-    getPublicJob, applyToPublicJob
+    getPublicJob, applyToPublicJob, ingestGoogleFormWebhook
 };

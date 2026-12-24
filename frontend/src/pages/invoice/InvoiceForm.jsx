@@ -21,8 +21,10 @@ import {
     Plus,
     Trash2,
     Search,
+    QrCode,
 } from "lucide-react";
 import CustomSelect from "../../components/common/CustomSelect";
+import CameraScannerModal from "../../components/CameraScannerModal";
 
 function formatRupiah(num) {
     return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0 }).format(num || 0);
@@ -57,6 +59,34 @@ export default function InvoiceForm() {
     const [partSearch, setPartSearch] = useState("");
     const [partResults, setPartResults] = useState([]);
     const [searchingParts, setSearchingParts] = useState(false);
+    const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
+
+    async function handleQrScanPart(rawCode) {
+        setIsQrScannerOpen(false);
+        const clean = String(rawCode || "").trim();
+        if (!clean) return;
+        const idMatch = clean.match(/^(?:SP[-_]?)?(\d+)$/i);
+        try {
+            if (idMatch) {
+                const res = await api.get(`/sparepart/${idMatch[1]}`);
+                if (res.data?.id) {
+                    handleAddPartToRetail(res.data);
+                    toast.success(`Ditambahkan ke keranjang: ${res.data.nama}`);
+                    return;
+                }
+            }
+            const res = await api.get("/sparepart", { params: { search: clean, page: 1, limit: 5 } });
+            const list = Array.isArray(res.data?.data) ? res.data.data : Array.isArray(res.data) ? res.data : [];
+            if (list.length > 0) {
+                handleAddPartToRetail(list[0]);
+                toast.success(`Ditambahkan ke keranjang: ${list[0].nama}`);
+            } else {
+                toast.error(`Barang dengan kode "${clean}" tidak ditemukan di katalog stok.`);
+            }
+        } catch {
+            toast.error(`Gagal memindai kode barang "${clean}".`);
+        }
+    }
 
     useEffect(() => {
         if (invoiceMode !== "retail" || !partSearch.trim()) {
@@ -464,9 +494,19 @@ export default function InvoiceForm() {
                         </div>
                     </div>
 
-                    {/* Quick Sparepart Search */}
+                    {/* Quick Sparepart Search + QR Scan */}
                     <div className="space-y-2">
-                        <label className="block text-xs font-bold text-slate-700">Cari & Tambah dari Katalog Stok (Otomatis Potong Stok)</label>
+                        <div className="flex items-center justify-between gap-2">
+                            <label className="block text-xs font-bold text-slate-700">Cari &amp; Tambah dari Katalog Stok (Otomatis Potong Stok)</label>
+                            <button
+                                type="button"
+                                onClick={() => setIsQrScannerOpen(true)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold cursor-pointer transition-colors"
+                            >
+                                <QrCode className="w-3.5 h-3.5" />
+                                <span>Scan QR / Barcode</span>
+                            </button>
+                        </div>
                         <div className="relative">
                             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                             <input
@@ -1054,6 +1094,13 @@ export default function InvoiceForm() {
                 </div>
             </form>
             )}
+            <CameraScannerModal
+                isOpen={isQrScannerOpen}
+                onClose={() => setIsQrScannerOpen(false)}
+                onScan={handleQrScanPart}
+                title="Scan QR / Barcode Barang POS"
+                subtitle="Arahkan kamera ke stiker QR NIIMBOT atau barcode produk"
+            />
         </div>
     );
 }

@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useParams, Link, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import api from "../../services/api";
-import { ArrowLeft, Printer, CheckCircle2, ShieldCheck, FileText, PenTool, Download, Share2, User, MonitorSmartphone, Wrench } from "lucide-react";
+import { ArrowLeft, Printer, CheckCircle2, ShieldCheck, FileText, PenTool, Download, Share2, User, MonitorSmartphone, Wrench, RotateCcw } from "lucide-react";
 import { 
     WorkshopSignatureStamp, 
     DigitalSignatureToggleBar 
@@ -122,6 +122,9 @@ export default function InvoiceDetail() {
     const [isAdminSignatureModalOpen, setIsAdminSignatureModalOpen] = useState(false);
     const [isWarrantyModalOpen, setIsWarrantyModalOpen] = useState(false);
     const [savingSignature, setSavingSignature] = useState(false);
+    const [isVoidModalOpen, setIsVoidModalOpen] = useState(false);
+    const [voidReason, setVoidReason] = useState("");
+    const [voiding, setVoiding] = useState(false);
 
     useEffect(() => {
         const fetchInvoice = async () => {
@@ -190,6 +193,26 @@ export default function InvoiceDetail() {
         } catch (err) {
             console.error("Gagal pasang TTD admin:", err);
             toast.error(err.response?.data?.message || "Gagal menerapkan tanda tangan petugas");
+        }
+    };
+
+    const handleVoidRetailInvoice = async (e) => {
+        e.preventDefault();
+        if (voidReason.trim().length < 5) {
+            toast.error("Keterangan pembatalan / retur minimal 5 karakter.");
+            return;
+        }
+        setVoiding(true);
+        try {
+            const res = await api.post(`/invoice/${id}/void`, { alasan: voidReason.trim() });
+            setInvoice(res.data.data);
+            setIsVoidModalOpen(false);
+            setVoidReason("");
+            toast.success(res.data.message || "Nota retail berhasil dibatalkan.");
+        } catch (err) {
+            toast.error(err.response?.data?.message || "Gagal membatalkan nota retail");
+        } finally {
+            setVoiding(false);
         }
     };
 
@@ -296,6 +319,18 @@ export default function InvoiceDetail() {
                             </>
                         )}
                     </button>}
+
+                    {canManageInvoice && !tiket && invoice.status_pembayaran !== "dibatalkan" && (
+                        <button
+                            type="button"
+                            onClick={() => setIsVoidModalOpen(true)}
+                            className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer"
+                            title="Batalkan / Retur nota retail dan kembalikan stok gudang"
+                        >
+                            <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                            <span>Void / Retur</span>
+                        </button>
+                    )}
 
                     {tiket && (
                         <button
@@ -406,6 +441,7 @@ export default function InvoiceDetail() {
                                     ? "bg-amber-100 text-amber-800 border border-amber-300"
                                     : "bg-rose-100 text-rose-800 border border-rose-300"
                             }`}>
+                                {invoice.status_pembayaran === "dp_awal" ? "DP AWAL" : (invoice.status_pembayaran || "LUNAS").toUpperCase()}
                                 {invoice.status_pembayaran === "dibatalkan"
                                     ? "DIBATALKAN"
                                     : invoice.status_pembayaran === "dp_awal" || invoice.status_pembayaran === "dp"
@@ -643,6 +679,50 @@ export default function InvoiceDetail() {
                 requirePhoneVerify={false}
                 loading={savingSignature}
             />
+
+            {/* Modal Void / Retur Nota Retail POS */}
+            {isVoidModalOpen && (
+                <div className="modal-shell z-[100]">
+                    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs" onClick={() => !voiding && setIsVoidModalOpen(false)} />
+                    <div className="modal-panel modal-surface max-w-md z-10 flex flex-col overflow-hidden">
+                        <div className="modal-header shrink-0 px-5 py-4 border-b border-slate-100 bg-rose-50/60">
+                            <h3 className="text-base font-bold text-rose-900">Void / Retur Nota Retail ({invoiceNumber})</h3>
+                            <p className="text-xs text-rose-700 mt-0.5">Status nota akan diubah menjadi Dibatalkan dan seluruh stok barang yang terpotong akan dikembalikan otomatis ke gudang.</p>
+                        </div>
+                        <form onSubmit={handleVoidRetailInvoice} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                            <div className="modal-body overflow-y-auto flex-1 p-5 space-y-3">
+                                <label className="block text-xs font-bold text-slate-700">Keterangan Pembatalan / Retur</label>
+                                <textarea
+                                    rows={3}
+                                    required
+                                    minLength={5}
+                                    value={voidReason}
+                                    onChange={(e) => setVoidReason(e.target.value)}
+                                    placeholder="Contoh: Salah input item oleh kasir / Pelanggan retur barang dalam kondisi tersegel"
+                                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-900 focus:bg-white focus:border-rose-400 outline-none"
+                                />
+                            </div>
+                            <div className="modal-footer shrink-0 px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2">
+                                <button
+                                    type="button"
+                                    disabled={voiding}
+                                    onClick={() => setIsVoidModalOpen(false)}
+                                    className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
+                                >
+                                    Batal
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={voiding}
+                                    className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                                >
+                                    {voiding ? "Memproses..." : "Konfirmasi Void & Kembalikan Stok"}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
 
             {/* Modal Pemilihan Profil Tanda Tangan Staf / Admin */}
             <AdminSignatureSelectorModal

@@ -911,6 +911,113 @@ async function getById(req, res) {
     }
 }
 
+// Stock Opname Mobile / QR: Penyesuaian stok fisik secara batch & atomik dengan audit selisih HPP
+async function commitStockOpname(req, res) {
+    try {
+        const items = Array.isArray(req.body?.items) ? req.body.items : [];
+        const catatanSesi = String(req.body?.catatan || "").trim().slice(0, 250);
+        if (items.length === 0) {
+            return res.status(400).json({ message: "Minimal 1 item wajib ditambahkan untuk Stock Opname" });
+        }
+        if (items.length > 200) {
+            return res.status(400).json({ message: "Maksimal 200 item per sesi Stock Opname" });
+        }
+
+        const opnameTag = `OPN-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${Math.floor(100 + Math.random() * 899)}`;
+
+        const summary = await prisma.$transaction(async (tx) => {
+            const results = [];
+            let totalAdjusted = 0;
+            let totalSelisihUnit = 0;
+            let totalSelisihHpp = 0;
+
+            for (const raw of items) {
+                const sparepartId = Number(raw?.sparepart_id);
+                const stokFisik = parseInt(raw?.stok_fisik, 10);
+                if (!Number.isInteger(sparepartId) || sparepartId < 1 || Number.isNaN(stokFisik) || stokFisik < 0 || stokFisik > 100000) {
+                    const err = new Error("Format item Stock Opname tidak valid");
+                    err.statusCode = 400;
+                    throw err;
+                }
+
+                const part = await tx.sparepart.findUnique({
+                    where: { id: sparepartId },
+                    select: { id: true, nama: true, stok: true, harga_beli: true, lokasi_rak: true },
+                });
+                if (!part) continue;
+
+                const selisih = stokFisik - (part.stok || 0);
+                const hppUnit = Number(part.harga_beli) || 0;
+                const selisihHpp = selisih * hppUnit;
+
+                if (selisih !== 0) {
+                    await tx.sparepart.update({
+                        where: { id: part.id },
+                        data: { stok: stokFisik },
+                    });
+
+                    await tx.restockLog.create({
+                        data: {
+                            sparepart_id: part.id,
+                            jumlah: selisih,
+                            harga_beli: hppUnit,
+                            supplier_nama: "Stock Opname Gudang",
+                            nomor_faktur: opnameTag,
+                            user_nama: req.user?.nama || "Admin",
+                            catatan: `[STOCK OPNAME] Sistem ${part.stok} -> Fisik ${stokFisik} (Selisih ${selisih > 0 ? `+${selisih}` : selisih})${raw?.catatan ? ` · ${String(raw.catatan).trim().slice(0, 120)}` : ""}${catatanSesi ? ` | ${catatanSesi}` : ""}`,
+                        },
+                    });
+
+                    totalAdjusted++;
+                    totalSelisihUnit += selisih;
+                    totalSelisihHpp += selisihHpp;
+                }
+
+                results.push({
+                    sparepart_id: part.id,
+                    nama: part.nama,
+                    lokasi_rak: part.lokasi_rak || "PUSAT",
+                    stok_sistem: part.stok,
+                    stok_fisik: stokFisik,
+                    selisih,
+                    selisih_hpp: selisihHpp,
+                });
+            }
+
+            await tx.activityLog.create({
+                data: {
+                    user_id: req.user?.id || null,
+                    user_nama: req.user?.nama || "Admin",
+                    action: `Stock Opname ${opnameTag}: ${results.length} item dicek, ${totalAdjusted} disesuaikan (Selisih unit: ${totalSelisihUnit >= 0 ? `+${totalSelisihUnit}` : totalSelisihUnit})`,
+                    entity: "sparepart",
+                },
+            });
+
+            return {
+                opname_tag: opnameTag,
+                checked_count: results.length,
+                adjusted_count: totalAdjusted,
+                total_selisih_unit: totalSelisihUnit,
+                total_selisih_hpp: totalSelisihHpp,
+                items: results,
+            };
+        });
+
+        broadcast("sparepart:updated", { action: "stock_opname", opname_tag: summary.opname_tag });
+        broadcast("dashboard:refresh");
+
+        return res.json({
+            message: `Stock Opname ${summary.opname_tag} selesai (${summary.adjusted_count} item disesuaikan dari ${summary.checked_count} diperiksa).`,
+            data: summary,
+        });
+    } catch (error) {
+        if (error.statusCode) {
+            return res.status(error.statusCode).json({ message: error.message });
+        }
+        return res.status(500).json({ message: "Gagal menyimpan hasil Stock Opname", error: error.message });
+    }
+}
+
 module.exports = { 
     getAll, 
     getById,
@@ -924,6 +1031,7 @@ module.exports = {
     getRestockHistory, 
     getAllRestockLogs,
     getRestockManifest,
-    reminderRestock
+    reminderRestock,
+    commitStockOpname
 };
 

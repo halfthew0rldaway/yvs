@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import api from "../../services/api";
-import { Plus, FileText, Search, Printer, CheckCircle, TrendingUp, Wrench, User, X, Download } from "lucide-react";
+import { Plus, FileText, Search, Printer, CheckCircle, TrendingUp, Wrench, User, X, Download, BarChart3, ChevronDown, ChevronUp } from "lucide-react";
 import TableContainer from "../../components/common/TableContainer";
 import Pagination from "../../components/common/Pagination";
 import TableEmptyState from "../../components/common/TableEmptyState";
@@ -41,6 +41,39 @@ export default function InvoiceList() {
     }), []);
     const [reportData, setReportData] = useState(null);
     const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+    const [showPnlPanel, setShowPnlPanel] = useState(false);
+
+    function handleExportPnlCsv() {
+        if (!reportData) return;
+        const rows = [
+            ["RINGKASAN LABA RUGI (P&L) YANGVERSA COMPUTER"],
+            ["Periode", `${startDate || "Awal"} s/d ${endDate || "Sekarang"}`],
+            ["Total Omzet", reportData.summary?.totalPendapatan || 0],
+            ["Omzet Servis", reportData.summary?.pendapatanServis || 0],
+            ["Omzet Retail POS", reportData.summary?.pendapatanRetail || 0],
+            ["Total Diskon", reportData.summary?.totalDiskon || 0],
+            ...(reportData.summary?.totalModal !== undefined ? [
+                ["Total Modal (HPP)", reportData.summary.totalModal],
+                ["Laba Kotor", reportData.summary.labaKotor],
+                ["Margin (%)", `${reportData.summary.marginPersen || 0}%`],
+            ] : []),
+            [],
+            ["TOP ITEM & JASA TERLARIS"],
+            ["Nama Item", "Kategori", "Qty", "Omzet", ...(reportData.summary?.totalModal !== undefined ? ["HPP", "Laba"] : [])],
+            ...(reportData.topItems || []).map((it) => [
+                it.nama_item, it.kategori, it.qty, it.omset,
+                ...(reportData.summary?.totalModal !== undefined ? [it.modal || 0, it.laba || 0] : [])
+            ]),
+        ];
+        const csv = rows.map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `Laporan_PnL_YVS_${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+    }
 
     // Standardized Pagination State
     const [currentPage, setCurrentPage] = useState(1);
@@ -220,6 +253,106 @@ export default function InvoiceList() {
                         <h3 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">{reportData.summary.tiketSelesai} Unit</h3>
                         <p className="text-xs text-slate-500 mt-1">Dari {reportData.summary.totalTiketMasuk} tiket masuk</p>
                     </div>
+                </div>
+            )}
+
+            {/* Executive P&L & Margin Analytics Panel */}
+            {reportData && (reportData.summary?.totalModal !== undefined || (reportData.metodePembayaranSummary || []).length > 0) && (
+                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+                    <button
+                        type="button"
+                        onClick={() => setShowPnlPanel((v) => !v)}
+                        className="w-full px-4 sm:px-5 py-3 bg-slate-50/80 hover:bg-slate-100/70 flex flex-wrap items-center justify-between gap-2 text-left cursor-pointer transition-colors"
+                    >
+                        <div className="flex items-center gap-2.5">
+                            <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                                <BarChart3 className="w-4 h-4" />
+                            </div>
+                            <div>
+                                <p className="text-xs sm:text-sm font-bold text-slate-900">Analitik Laba Rugi (P&amp;L), Margin &amp; Top Produk</p>
+                                <p className="text-2xs text-slate-500">
+                                    {reportData.summary?.totalModal !== undefined
+                                        ? `Laba Kotor: ${formatRupiah(reportData.summary.labaKotor)} (Margin ${reportData.summary.marginPersen || 0}%) · HPP: ${formatRupiah(reportData.summary.totalModal)}`
+                                        : `Rekap metode pembayaran & performa transaksi periode aktif`}
+                                </p>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <span
+                                onClick={(e) => { e.stopPropagation(); handleExportPnlCsv(); }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 text-2xs font-bold cursor-pointer"
+                            >
+                                <Download className="w-3 h-3" />
+                                <span>Export CSV</span>
+                            </span>
+                            {showPnlPanel ? <ChevronUp className="w-4 h-4 text-slate-500" /> : <ChevronDown className="w-4 h-4 text-slate-500" />}
+                        </div>
+                    </button>
+
+                    {showPnlPanel && (
+                        <div className="p-4 sm:p-5 border-t border-slate-100 space-y-4">
+                            {reportData.summary?.totalModal !== undefined && (
+                                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                                    <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80">
+                                        <p className="text-2xs font-bold text-emerald-700 uppercase">Laba Kotor</p>
+                                        <p className="text-base sm:text-lg font-black font-mono text-emerald-900 mt-0.5 truncate">{formatRupiah(reportData.summary.labaKotor)}</p>
+                                        <p className="text-3xs text-emerald-700 mt-0.5">Margin {reportData.summary.marginPersen || 0}%</p>
+                                    </div>
+                                    <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                                        <p className="text-2xs font-bold text-slate-500 uppercase">Total Modal (HPP)</p>
+                                        <p className="text-base sm:text-lg font-black font-mono text-slate-900 mt-0.5 truncate">{formatRupiah(reportData.summary.totalModal)}</p>
+                                        <p className="text-3xs text-slate-500 mt-0.5">Akumulasi modal barang</p>
+                                    </div>
+                                    <div className="p-3.5 rounded-xl bg-blue-50/60 border border-blue-200/80">
+                                        <p className="text-2xs font-bold text-blue-700 uppercase">Omzet Servis vs Retail</p>
+                                        <p className="text-xs font-mono font-bold text-blue-900 mt-1 truncate">Servis: {formatRupiah(reportData.summary.pendapatanServis)}</p>
+                                        <p className="text-xs font-mono font-bold text-emerald-800 truncate">Retail: {formatRupiah(reportData.summary.pendapatanRetail)}</p>
+                                    </div>
+                                    <div className="p-3.5 rounded-xl bg-amber-50/60 border border-amber-200/80">
+                                        <p className="text-2xs font-bold text-amber-700 uppercase">Total Apresiasi / Diskon</p>
+                                        <p className="text-base sm:text-lg font-black font-mono text-amber-900 mt-0.5 truncate">{formatRupiah(reportData.summary.totalDiskon || 0)}</p>
+                                        <p className="text-3xs text-amber-700 mt-0.5">Promo &amp; potongan kasir</p>
+                                    </div>
+                                </div>
+                            )}
+
+                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                                {/* Payment Method Mix */}
+                                <div className="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-2">
+                                    <p className="text-xs font-bold text-slate-800 uppercase tracking-wider">Komposisi Metode Pembayaran</p>
+                                    <div className="space-y-1.5">
+                                        {(reportData.metodePembayaranSummary || []).slice(0, 6).map((m) => (
+                                            <div key={m.metode} className="flex items-center justify-between gap-2 text-xs bg-white px-3 py-2 rounded-lg border border-slate-100">
+                                                <span className="font-semibold text-slate-800 truncate">{m.metode} <span className="text-slate-400 font-normal">({m.jumlah}x)</span></span>
+                                                <span className="font-mono font-bold text-slate-900 shrink-0">{formatRupiah(m.total)}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                {/* Top Items */}
+                                <div className="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-2">
+                                    <p className="text-xs font-bold text-slate-800 uppercase tracking-wider">Top 5 Produk &amp; Jasa Terlaris</p>
+                                    <div className="space-y-1.5">
+                                        {(reportData.topItems || []).slice(0, 5).map((it, idx) => (
+                                            <div key={idx} className="flex items-center justify-between gap-2 text-xs bg-white px-3 py-2 rounded-lg border border-slate-100">
+                                                <div className="min-w-0">
+                                                    <p className="font-semibold text-slate-800 truncate">{it.nama_item}</p>
+                                                    <p className="text-3xs text-slate-500">{it.qty}x terjual · {it.kategori}</p>
+                                                </div>
+                                                <div className="text-right shrink-0">
+                                                    <p className="font-mono font-bold text-slate-900">{formatRupiah(it.omset)}</p>
+                                                    {it.laba !== undefined && (
+                                                        <p className="text-3xs font-mono text-emerald-600 font-semibold">Laba {formatRupiah(it.laba)}</p>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
                 </div>
             )}
 
@@ -451,6 +584,7 @@ export default function InvoiceList() {
                                                         ? "bg-amber-50 text-amber-700 border border-amber-200"
                                                         : "bg-rose-50 text-rose-700 border border-rose-200"
                                                 }`}>
+                                                    {inv.status_pembayaran === "dp_awal" ? "DP Awal" : inv.status_pembayaran === "belum_lunas" ? "Belum Lunas" : "Lunas"}
                                                     {inv.status_pembayaran === "dibatalkan"
                                                         ? "Dibatalkan"
                                                         : inv.status_pembayaran === "dp_awal" || inv.status_pembayaran === "dp"
@@ -547,6 +681,7 @@ export default function InvoiceList() {
                                                 ? "bg-amber-50 text-amber-700 border border-amber-200"
                                                 : "bg-rose-50 text-rose-700 border border-rose-200"
                                         }`}>
+                                            {inv.status_pembayaran === "dp_awal" ? "DP Awal" : inv.status_pembayaran === "belum_lunas" ? "Belum Lunas" : "Lunas"}
                                             {inv.status_pembayaran === "dibatalkan"
                                                 ? "Dibatalkan"
                                                 : inv.status_pembayaran === "dp_awal" || inv.status_pembayaran === "dp"

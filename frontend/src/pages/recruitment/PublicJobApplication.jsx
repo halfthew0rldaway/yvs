@@ -10,10 +10,20 @@ const fields = [
     { name: "nama_lengkap", label: "Nama lengkap", required: true, autoComplete: "name", maxLength: 150 },
     { name: "nomor_telepon", label: "Nomor WhatsApp", required: true, type: "tel", autoComplete: "tel", maxLength: 30 },
     { name: "email", label: "Email", type: "email", autoComplete: "email", maxLength: 150 },
-    { name: "pendidikan", label: "Pendidikan terakhir", maxLength: 100 },
+    { name: "alamat", label: "Kota / Alamat domisili", maxLength: 255 },
+    { name: "pendidikan", label: "Pendidikan terakhir (SMK/SMA/D3/S1)", maxLength: 100 },
+    { name: "nama_sekolah", label: "Nama sekolah / kampus", maxLength: 150 },
+    { name: "jurusan", label: "Jurusan (mis. TKJ, Elektronika)", maxLength: 150 },
+    { name: "tahun_lulus", label: "Tahun lulus", type: "number", min: 1990, max: 2035 },
     { name: "pengalaman_thn", label: "Pengalaman kerja (tahun)", type: "number", min: 0, max: 80 },
-    { name: "resume_url", label: "Tautan CV", type: "url", placeholder: "https://", maxLength: 255 },
-    { name: "portofolio_url", label: "Tautan portofolio", type: "url", placeholder: "https://", maxLength: 255 }
+    { name: "resume_url", label: "Tautan CV (Google Drive / PDF)", type: "url", placeholder: "https://drive.google.com/...", maxLength: 255 },
+    { name: "portofolio_url", label: "Tautan portofolio (opsional)", type: "url", placeholder: "https://", maxLength: 255 }
+];
+
+const textareaFields = [
+    { name: "pengalaman_kerja_detail", label: "Ringkasan pengalaman kerja / PKL", placeholder: "Ceritakan pengalaman kerja, magang/PKL, atau proyek perbaikan perangkat...", maxLength: 2500 },
+    { name: "keahlian_teknis", label: "Keahlian teknis (Hardware / Software / Jaringan)", placeholder: "Contoh: rakit PC, bongkar laptop, instalasi Windows, troubleshooting jaringan...", maxLength: 2500 },
+    { name: "motivasi", label: "Motivasi melamar di KomputerAwet / Yangversa", placeholder: "Apa yang membuat Anda tertarik bergabung bersama tim kami?", maxLength: 2000 }
 ];
 
 function JobApplication({ jobId }) {
@@ -22,6 +32,7 @@ function JobApplication({ jobId }) {
     const [loadAttempt, setLoadAttempt] = useState(0);
     const [submitting, setSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState("");
+    const [candidateCode, setCandidateCode] = useState(null);
     const submitLock = useRef(false);
     const successHeading = useRef(null);
     const endpoint = `/recruitment/public/jobs/${encodeURIComponent(jobId)}`;
@@ -54,12 +65,20 @@ function JobApplication({ jobId }) {
                 .filter(([, value]) => value !== "")
         );
         if (payload.pengalaman_thn !== undefined) payload.pengalaman_thn = Number(payload.pengalaman_thn);
+        if (payload.tahun_lulus !== undefined) payload.tahun_lulus = Number(payload.tahun_lulus);
+        payload.lulusan_baru = form.get("lulusan_baru") === "on";
+        const profilDetail = Object.fromEntries(
+            textareaFields.map(({ name }) => [name, String(form.get(name) ?? "").trim()])
+                .filter(([, value]) => value !== "")
+        );
+        if (Object.keys(profilDetail).length > 0) payload.profil_detail = profilDetail;
         payload.website = String(form.get("website") ?? "");
         submitLock.current = true;
         setSubmitting(true);
         setSubmitError("");
         try {
-            await api.post(`${endpoint}/applications`, payload);
+            const res = await api.post(`${endpoint}/applications`, payload);
+            setCandidateCode(res.data?.kode_kandidat || null);
             setStatus("submitted");
         } catch (err) {
             if (err.response?.status === 404) {
@@ -126,6 +145,11 @@ function JobApplication({ jobId }) {
                             <section className="rounded-2xl border border-emerald-200 bg-white p-6">
                                 <CheckCircle2 size={28} className="mb-3 text-emerald-600" aria-hidden="true" />
                                 <h2 ref={successHeading} tabIndex={-1} className="text-xl font-bold">Lamaran sudah terkirim</h2>
+                                {candidateCode && (
+                                    <p className="mt-2 inline-flex items-center rounded-lg bg-slate-900 px-3 py-1 font-mono text-xs font-bold text-white">
+                                        ID Kandidat: {candidateCode}
+                                    </p>
+                                )}
                                 <p className="mt-2 text-sm leading-6 text-slate-700">Tim rekrutmen akan meninjau lamaran dan menghubungi Anda jika ada tahap lanjutan.</p>
                             </section>
                         ) : (
@@ -137,6 +161,16 @@ function JobApplication({ jobId }) {
                                         <label key={name} className={`block text-sm font-medium text-slate-800 ${type === "url" ? "sm:col-span-2" : ""}`}>
                                             {label}
                                             <input name={name} type={type} className={inputClass} {...props} />
+                                        </label>
+                                    ))}
+                                    <label className="flex items-center gap-2.5 text-sm font-medium text-slate-800 sm:col-span-2 cursor-pointer">
+                                        <input type="checkbox" name="lulusan_baru" className="h-4 w-4 rounded border-slate-300 text-blue-600" />
+                                        <span>Saya lulusan baru (Fresh Graduate)</span>
+                                    </label>
+                                    {textareaFields.map(({ name, label, placeholder, maxLength }) => (
+                                        <label key={name} className="block text-sm font-medium text-slate-800 sm:col-span-2">
+                                            {label}
+                                            <textarea name={name} rows={3} placeholder={placeholder} maxLength={maxLength} className={inputClass} />
                                         </label>
                                     ))}
                                     <label className="absolute -left-[10000px] top-auto h-px w-px overflow-hidden" aria-hidden="true">

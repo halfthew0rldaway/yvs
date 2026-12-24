@@ -10,6 +10,7 @@ import Pagination from "../../components/common/Pagination";
 import TableEmptyState from "../../components/common/TableEmptyState";
 import TableLoadingState from "../../components/common/TableLoadingState";
 import RestockManifestModal from "../../components/RestockManifestModal";
+import StockOpnameModal from "../../components/StockOpnameModal";
 import SparepartQrModal from "../../components/SparepartQrModal";
 import CameraScannerModal from "../../components/CameraScannerModal";
 import FilterPopover from "../../components/FilterPopover";
@@ -128,6 +129,7 @@ export default function SparepartList() {
 
     // Restock Manifest Modal State
     const [isRestockManifestOpen, setIsRestockManifestOpen] = useState(false);
+    const [isOpnameModalOpen, setIsOpnameModalOpen] = useState(false);
 
     // Pagination State
     const [currentPage, setCurrentPage] = useState(1);
@@ -571,6 +573,15 @@ export default function SparepartList() {
                     <>
                         {isAdmin && (
                             <>
+                                <button
+                                    type="button"
+                                    onClick={() => setIsOpnameModalOpen(true)}
+                                    className="h-9 inline-flex items-center justify-center gap-1.5 px-3 bg-white border border-slate-200 hover:bg-blue-50 text-blue-700 rounded-xl text-xs font-semibold transition-all shadow-2xs whitespace-nowrap shrink-0 cursor-pointer"
+                                    title="Stock Opname Mobile via Scan QR"
+                                >
+                                    <QrCode className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                                    <span>Stock Opname</span>
+                                </button>
                                 <button
                                     type="button"
                                     onClick={handleOpenGlobalRestock}
@@ -2204,6 +2215,13 @@ export default function SparepartList() {
             <RestockManifestModal
                 isOpen={isRestockManifestOpen}
                 onClose={() => setIsRestockManifestOpen(false)}
+            />
+
+            {/* QR Stock Opname Modal */}
+            <StockOpnameModal
+                isOpen={isOpnameModalOpen}
+                onClose={() => setIsOpnameModalOpen(false)}
+                onSuccess={fetchSpareparts}
             />
 
             {/* Sparepart Label & QR Code Printing Modal */}

@@ -2,7 +2,7 @@ const express = require("express");
 const { body } = require("express-validator");
 const validate = require("../middleware/validate");
 const { authenticate, requirePermission } = require("../middleware/auth");
-const { getAll, create, update, getById, getReport, saveCustomerSignature, saveAdminSignature } = require("../controllers/invoice.controller");
+const { getAll, create, update, getById, getReport, saveCustomerSignature, saveAdminSignature, voidInvoice } = require("../controllers/invoice.controller");
 
 const router = express.Router();
 
@@ -34,5 +34,6 @@ router.post("/", requirePermission("invoices.manage"), invoiceValidation, valida
 router.put("/:id", requirePermission("invoices.manage"), update);
 router.post("/:id/signature", requirePermission("invoices.manage"), saveCustomerSignature);
 router.post("/:id/admin-signature", requirePermission("invoices.manage"), saveAdminSignature);
+router.post("/:id/void", requirePermission("invoices.manage"), voidInvoice);
 
 module.exports = router;

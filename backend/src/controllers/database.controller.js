@@ -87,7 +87,13 @@ async function getStats(req, res) {
             loanerCount,
             rmaCount,
             wikiCount,
-            sopCount
+            sopCount,
+            jobCount,
+            applicantCount,
+            promotionCount,
+            campaignNoteCount,
+            attendanceCount,
+            leaveCount
         ] = await Promise.all([
             prisma.customer.count().catch(() => 0),
             prisma.perangkat.count().catch(() => 0),
@@ -99,11 +105,18 @@ async function getStats(req, res) {
             prisma.loanerDevice.count().catch(() => 0),
             prisma.supplierRma.count().catch(() => 0),
             prisma.repairWiki.count().catch(() => 0),
-            prisma.sopDocument.count().catch(() => 0)
+            prisma.sopDocument.count().catch(() => 0),
+            prisma.jobPosting.count().catch(() => 0),
+            prisma.applicant.count().catch(() => 0),
+            prisma.promotion.count().catch(() => 0),
+            prisma.campaignNote.count().catch(() => 0),
+            prisma.attendanceRecord.count().catch(() => 0),
+            prisma.leaveRequest.count().catch(() => 0)
         ]);
 
         const totalRecords = customerCount + perangkatCount + tiketCount + invoiceCount + 
-            sparepartCount + restockCount + activityLogCount + loanerCount + rmaCount + wikiCount + sopCount;
+            sparepartCount + restockCount + activityLogCount + loanerCount + rmaCount + wikiCount + sopCount +
+            jobCount + applicantCount + promotionCount + campaignNoteCount + attendanceCount + leaveCount;
 
         // 4. Last backup activity
         let lastBackup = null;
@@ -133,6 +146,11 @@ async function getStats(req, res) {
                 activityLog: activityLogCount,
                 loaner: loanerCount,
                 rma: rmaCount,
+                wiki: wikiCount,
+                sop: sopCount,
+                recruitment: jobCount + applicantCount,
+                marketing: promotionCount + campaignNoteCount,
+                attendance: attendanceCount + leaveCount,
                 wiki: wikiCount,
                 sop: sopCount
             },
@@ -425,6 +443,81 @@ async function exportData(req, res) {
         if (modules.includes("sops")) {
             const sops = await prisma.sopDocument.findMany({ orderBy: { id: "asc" } });
             dataMap["Dokumen_SOP"] = sops;
+        }
+
+        // 10. Rekrutmen & HR (Lowongan & Kandidat)
+        if (modules.includes("recruitment") || modules.includes("all")) {
+            const jobs = await prisma.jobPosting.findMany({ orderBy: { id: "asc" } });
+            const applicants = await prisma.applicant.findMany({
+                where: dateFilter ? { created_at: dateFilter } : undefined,
+                include: { job_posting: { select: { kode_posisi: true, judul_posisi: true } } },
+                orderBy: { id: "asc" }
+            });
+            dataMap["Lowongan_Kerja"] = jobs;
+            dataMap["Kandidat_Rekrutmen"] = applicants.map((a) => ({
+                id: a.id,
+                kode_kandidat: a.kode_kandidat || "-",
+                posisi: a.job_posting?.judul_posisi || "-",
+                nama_lengkap: a.nama_lengkap,
+                nomor_telepon: a.nomor_telepon,
+                email: a.email || "-",
+                pendidikan: a.pendidikan || "-",
+                nama_sekolah: a.nama_sekolah || "-",
+                jurusan: a.jurusan || "-",
+                sumber_lamaran: a.sumber_lamaran || "-",
+                status: a.status,
+                nilai_akhir: a.nilai_akhir || 0,
+                rekomendasi: a.rekomendasi || "Ditahan",
+                status_referensi: a.status_referensi || "Menunggu",
+                status_uji_coba: a.status_uji_coba || "Menunggu",
+                resume_url: a.resume_url || "-",
+                tanggal_lamar: a.created_at
+            }));
+        }
+
+        // 11. Marketing & Promosi
+        if (modules.includes("marketing") || modules.includes("all")) {
+            const promotions = await prisma.promotion.findMany({ orderBy: { id: "asc" } });
+            const campaigns = await prisma.campaignNote.findMany({
+                where: dateFilter ? { tanggal_publikasi: dateFilter } : undefined,
+                orderBy: { id: "desc" }
+            });
+            dataMap["Promo_Toko"] = promotions;
+            dataMap["Catatan_Kampanye"] = campaigns;
+        }
+
+        // 12. Absensi & Cuti Staf
+        if (modules.includes("attendance") || modules.includes("all")) {
+            const attendances = await prisma.attendanceRecord.findMany({
+                where: dateFilter ? { tanggal: dateFilter } : undefined,
+                include: { user: { select: { nama: true, username: true } } },
+                orderBy: { id: "desc" }
+            });
+            const leaves = await prisma.leaveRequest.findMany({
+                where: dateFilter ? { created_at: dateFilter } : undefined,
+                include: { user: { select: { nama: true } } },
+                orderBy: { id: "desc" }
+            });
+            dataMap["Absensi_Staf"] = attendances.map((a) => ({
+                id: a.id,
+                staf: a.user?.nama || "-",
+                tanggal: a.tanggal,
+                jam_masuk: a.jam_masuk,
+                jam_pulang: a.jam_pulang,
+                status: a.status,
+                menit_keterlambatan: a.menit_keterlambatan,
+                durasi_kerja_menit: a.durasi_kerja_menit,
+                is_in_radius_masuk: a.is_in_radius_masuk
+            }));
+            dataMap["Pengajuan_Cuti"] = leaves.map((l) => ({
+                id: l.id,
+                staf: l.user?.nama || "-",
+                jenis: l.jenis,
+                tanggal_mulai: l.tanggal_mulai,
+                tanggal_selesai: l.tanggal_selesai,
+                status: l.status,
+                alasan: l.alasan || "-"
+            }));
         }
 
         // Record backup in Activity Log
